@@ -77,6 +77,17 @@ impl Canvas {
                     None => Vec::new(),
                 }
             });
+            if std::env::var_os("CS_DLG_DEBUG").is_some() {
+                eprintln!(
+                    "DLG_TEX at={} fmt={} size={} cells={} got={} nonzero={}",
+                    quad.tex.data_at,
+                    quad.tex.format,
+                    quad.tex.data_size,
+                    cells,
+                    texels.len(),
+                    texels.iter().filter(|&&v| v != 0).count()
+                );
+            }
             if texels.len() != cells as usize {
                 continue;
             }

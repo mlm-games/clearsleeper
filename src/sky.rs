@@ -49,6 +49,16 @@ pub fn draw_dialogue(canvas: &mut Canvas, line: usize) {
             y += 24.0;
         }
     }
+    if std::env::var_os("CS_DLG_DEBUG").is_some() {
+        let lit = canvas
+            .pixels
+            .chunks_exact(4)
+            .skip(box_bounds[1] as usize * canvas.width)
+            .take((box_bounds[3] as usize) * canvas.width)
+            .filter(|p| p[0] < 0x80 && p[3] > 0)
+            .count();
+        eprintln!("DLG_LIT {}", lit);
+    }
 }
 
 fn wrap(text: &str, width: usize) -> Vec<String> {
