@@ -323,7 +323,7 @@ pub fn draw_label(
         box_.set_font_size(size, size);
         let width = text.len() as f32 * size;
         let height = size * 1.4;
-        let layout = box_.draw_self(fonts, [x, y, x + width, y + height], x, y, 0xFF);
+        let layout = box_.draw_self(fonts, [0.0, 0.0, width, height], 0.0, 0.0, 0xFF);
         if let Some(font) = fonts.get(slot) {
             canvas.draw_layout(&layout, font, [x, y], 0xFF);
         }
