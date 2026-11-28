@@ -34,16 +34,16 @@ pub fn draw_dialogue(canvas: &mut Canvas, line: usize) {
     let Some(assets) = crate::panes::load() else {
         return;
     };
-    let mut y = box_bounds[1] + 26.0;
+    let mut y = box_bounds[1] + 20.0;
     for paragraph in text.split('\n') {
-        for chunk in wrap(paragraph, 32) {
-            crate::panes::draw_label(
+        for chunk in wrap(paragraph, 26) {
+            crate::panes::draw_label_left(
                 canvas,
                 assets,
                 &chunk,
-                box_bounds[0] + 22.0,
+                box_bounds[0] + 20.0,
                 y,
-                15.0,
+                20.0,
                 0x2a1c10ff,
             );
             y += 24.0;

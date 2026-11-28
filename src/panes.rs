@@ -300,7 +300,7 @@ fn with_fonts<R>(assets: &Assets, run: impl FnOnce(&mut FontBank) -> R) -> R {
 
 /// Draw a short label with the file-select font bank. Shell menus that have no BLO of
 /// their own use this instead of anonymous rectangles so their text is readable.
-pub fn draw_label(
+fn draw_label_with_binding(
     canvas: &mut Canvas,
     assets: &Assets,
     text: &str,
@@ -308,6 +308,7 @@ pub fn draw_label(
     y: f32,
     size: f32,
     color: u32,
+    binding_h: u8,
 ) {
     if text.is_empty() {
         return;
@@ -317,7 +318,7 @@ pub fn draw_label(
             return;
         };
         let mut box_ = TextBox::default();
-        box_.initiate(fonts, Some(slot), text.as_bytes(), 0, 0);
+        box_.initiate(fonts, Some(slot), text.as_bytes(), binding_h, 2);
         box_.set_char_color(color);
         box_.set_grad_color(color);
         box_.set_font_size(size, size);
@@ -328,6 +329,30 @@ pub fn draw_label(
             canvas.draw_layout(&layout, font, [x, y], 0xFF);
         }
     });
+}
+
+pub fn draw_label(
+    canvas: &mut Canvas,
+    assets: &Assets,
+    text: &str,
+    x: f32,
+    y: f32,
+    size: f32,
+    color: u32,
+) {
+    draw_label_with_binding(canvas, assets, text, x, y, size, color, 0);
+}
+
+pub fn draw_label_left(
+    canvas: &mut Canvas,
+    assets: &Assets,
+    text: &str,
+    x: f32,
+    y: f32,
+    size: f32,
+    color: u32,
+) {
+    draw_label_with_binding(canvas, assets, text, x, y, size, color, 2);
 }
 
 pub fn draw_file_select(canvas: &mut Canvas, panes: &FileSelectPanes, assets: &Assets) {
