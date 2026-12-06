@@ -238,6 +238,12 @@ impl MsgBox {
         self.message_code
     }
 
+    /// Internal progress for the capture trace: status, wait counter, text cursor and
+    /// text length.
+    pub fn debug_state(&self) -> (u8, i16, usize, usize) {
+        (self.status, self.wait_timer, self.cursor, self.data.len())
+    }
+
     pub fn is_demo(&self) -> bool {
         self.demo && self.active
     }
@@ -355,8 +361,13 @@ impl MsgBox {
         if self.demo {
             self.wait_timer = self.wait_timer.saturating_sub(1);
         }
-        if self.draw_type == 0 && pressed && !self.demo {
-            self.instant = true;
+        if self.draw_type == 0 && pressed {
+            // `dMesg_tSequenceProcessor::do_isReady` (`d_mesg.cpp:290-323`) sets the
+            // shortcut flag from A/B in a demo too, which is what skips a wait; only
+            // the non-demo press also reveals the text at once.
+            if !self.demo {
+                self.instant = true;
+            }
             if !self.auto_send && !self.hand_send && self.wait_timer != 0 {
                 self.wait_timer = 0;
             }

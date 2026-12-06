@@ -710,14 +710,17 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
             .get_resource::<sim::demo::DemoManager>()
             .and_then(|demo| demo.camera())
             .map(|camera| (camera.fovy(), camera.target()));
-        let msg = app
-            .sim
-            .world
-            .get_resource::<sim::msg::MsgBox>()
-            .map(|msg| (msg.message_code(), msg.status(), msg.is_demo()));
+        let msg = app.sim.world.get_resource::<sim::msg::MsgBox>().map(|msg| {
+            let (status, wait, cursor, len) = msg.debug_state();
+            (msg.message_code(), status, wait, cursor, len, msg.is_demo())
+        });
+        let intro = app
+            .intro
+            .as_ref()
+            .map(|stage| (stage.intro.state, stage.intro.timer));
         let state = (
             app.menu.screen,
-            msg.map(|(code, status, _)| (code, status)),
+            msg.map(|(code, status, ..)| (code, status)),
             demo.is_some(),
         );
         let periodic =
@@ -734,7 +737,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         eprintln!("clearsleeper: capture write {}: {error}", path.display());
                     }
                     eprintln!(
-                        "[capture] retrace={retrace} screen={:?} demo_cam={demo:?} msg={msg:?}",
+                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_cam={demo:?} msg={msg:?}",
                         app.menu.screen
                     );
                 }
