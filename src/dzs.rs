@@ -128,6 +128,7 @@ pub struct StageHeader {
     pub stage_type: u32,
     pub schbit_sec: u8,
     pub schbit_enable: u8,
+    pub near_plane: f32,
     pub far_plane: f32,
     /// `stage_stag_info_class::mCameraMapToolID`, `d_stage.h:69`, the `CAMR` row the camera
     /// starts on, `d_camera.cpp:203-213`.
@@ -557,7 +558,9 @@ fn parse_stag(data: &[u8], offset: u32) -> Result<StageHeader, DzsError> {
         stage_type: (type_and_schbit >> 16) & 7,
         schbit_sec: (type_and_schbit & 0xFF) as u8,
         schbit_enable: (enable_and_far >> 16) as u8,
-        far_plane: (enable_and_far & 0xFFFF) as u16 as f32,
+        // tww/include/d/d_stage.h:66-76; wwhd/wwhd_src/include/d/d_stage.h:356.
+        near_plane: read_f32(data, at)?,
+        far_plane: read_f32(data, at + 4)?,
         camera_map_tool_id: read_u8(data, at + 0x08)?,
         particle_scene_no: read_u16(data, at + 0x0A)?,
     })

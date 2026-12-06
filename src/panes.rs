@@ -16,6 +16,7 @@ use crate::ui_menu_save::{Pane, SavePanes};
 const NESTED_ARCHIVE: &str = "dat/file_select.arc";
 const FONT_ARCHIVE: &str = "files/res/Msg/fontres.arc";
 const MENU_ARCHIVE: &str = "files/res/Msg/menures.arc";
+const MSG_ARCHIVE: &str = "files/res/Msg/msgres.arc";
 
 /// `yazirushi_012.bti` is stored Yaz0-compressed inside `optres.arc`, just like
 /// `option.blo` is; the resource loader decompresses before handing the TIMG to
@@ -196,7 +197,7 @@ impl Assets {
         // `dMenu_Option_c::screenSet` resolves PIC1 textures through the global
         // resource loader (`d_menu_option.cpp:47-48`), so the note/cursor pictures
         // come from `menures.arc`, not from `optres.arc` or the font archive.
-        for texture_archive in [FONT_ARCHIVE, MENU_ARCHIVE] {
+        for texture_archive in [FONT_ARCHIVE, MENU_ARCHIVE, MSG_ARCHIVE] {
             let Ok(font_archive) = root.read_archive(texture_archive) else {
                 continue;
             };

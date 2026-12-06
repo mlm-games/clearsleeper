@@ -2435,6 +2435,8 @@ pub trait DemoTimeline: Send + Sync {
         false
     }
 
+    fn resume_message(&mut self) {}
+
     /// The per-command gaps recorded since the last call. Retail has no equivalent; this is the
     /// port's reporting surface where a command's value is unrepresentable.
     fn take_gaps(&mut self) -> Vec<DemoCommandGap> {
@@ -2476,6 +2478,11 @@ pub struct DemoMount {
 /// `update` is the whole per-step surface: the reference calls it once a frame from
 /// `dScnPly_Execute` *before* the event manager runs (`d_s_play.cpp:1100-1101`), which is the order
 /// [`control`] keeps.
+/// `ENABLE_SHAPE` on the player's demo slot: retail swaps Link's face texture and
+/// draws the casual wig when the shape is `1` (`d_a_player_main.cpp:10345-10352`).
+#[derive(Resource, Default, Clone, Copy)]
+pub struct DemoPlayerShape(pub u32);
+
 #[derive(Resource, Default)]
 pub struct DemoManager {
     object: DemoObject,
@@ -2735,6 +2742,9 @@ impl DemoManager {
             let Some(timeline) = self.timeline.as_mut() else {
                 return true;
             };
+            if stage.messages.take_demo_close() {
+                timeline.resume_message();
+            }
             if self.started {
                 advanced = timeline.forward(stage);
             } else {
@@ -2932,11 +2942,13 @@ pub fn control(
     mut particles: ResMut<Jpa>,
     mut link_anm: ResMut<super::link_demo::PlayerAnm>,
     partner: Option<Res<super::event::ItemPartner>>,
+    mut player_shape: ResMut<DemoPlayerShape>,
 ) {
     // `update()`'s own first test (`d_demo.cpp:757-759`): with no file mounted the manager has
     // nothing to step, which also keeps the per-step actor sweep below off the frame.
     if demo.cur_file.is_none() {
         link_anm.apply(None, false);
+        player_shape.0 = 0;
         return;
     }
     let mut rows = actor_rows(&mut actors);
@@ -2978,6 +2990,9 @@ pub fn control(
                 msg_table: &msg_table,
                 particles: &mut particles,
             };
+            if stage.messages.take_demo_close() {
+                timeline.resume_message();
+            }
             let advanced = if *started {
                 timeline.forward(&mut stage)
             } else {
@@ -3013,6 +3028,16 @@ pub fn control(
     // demo_actor_p->getAnmId()` (`d_a_player_main.cpp:10325`) is the `daPy_demo_c::Mode_e`
     // value `changeDemoProc` dispatches on (`:5379-5400`), and each process init selects the
     // `mAnmDataTable` row behind the stem [`super::link_demo::stem`] answers.
+    player_shape.0 = demo
+        .drives_player()
+        .then(|| {
+            demo.object()
+                .get_actor(demo.player_id)
+                .filter(|slot| slot.check(ACTOR_ENABLE_SHAPE) != 0)
+                .map(|slot| slot.shape_id())
+        })
+        .flatten()
+        .unwrap_or(0);
     let mode = demo.drives_player().then(|| {
         demo.object()
             .get_actor(demo.player_id)
@@ -3023,6 +3048,25 @@ pub fn control(
         .is_some_and(|partner| partner.demo_stick.is_some_and(|stick| stick > 0.0));
     link_anm.apply(mode.flatten(), moving);
     apply_assigned(&mut actors, assigned);
+    // `dDemo_setDemoData` is called by each demo-driven NPC's own `demo` method with
+    // `TRANS|ROTATE|ANM`. The port's Ls1/Ba1 bodies read `Actor::demo_actor_id`, so
+    // apply the same slot to their actor here (tww d_demo.cpp:186-256, d_a_npc_ls1.cpp:1783).
+    for row in &rows {
+        if row.demo_actor_id == 0 {
+            continue;
+        }
+        let Some(slot) = demo.object().get_actor(row.demo_actor_id).cloned() else {
+            continue;
+        };
+        let Ok((_, mut actor)) = actors.get_mut(row.entity) else {
+            continue;
+        };
+        apply_transform(
+            &mut actor,
+            &slot,
+            ACTOR_ENABLE_TRANS | ACTOR_ENABLE_ROTATE | ACTOR_ENABLE_ANM,
+        );
+    }
 }
 
 pub fn init(world: &mut World) {

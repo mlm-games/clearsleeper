@@ -180,6 +180,8 @@ pub struct AnimBinding {
 pub struct RoomMesh {
     pub groups: Vec<RoomGroup>,
     pub textures: Vec<RoomTexture>,
+    /// TEX1's `JUTNameTab`, in texture order (`J3DModelLoader.cpp:493-502`).
+    pub texture_names: Vec<String>,
     pub uv_placements: Vec<[f32; 4]>,
     pub animations: Vec<crate::j3d::btk::TextureAnimation>,
     /// `J3DModelData`'s material table (`J3DMaterialAttach`): one [`MaterialSlot`] per `MAT3`
@@ -407,6 +409,7 @@ impl RoomMesh {
         self.groups.append(&mut part.groups);
         self.materials.append(&mut part.materials);
         self.textures.append(&mut part.textures);
+        self.texture_names.append(&mut part.texture_names);
         self.joints.append(&mut part.joints);
         self.joint_matrices.append(&mut part.joint_matrices);
         self.inverse_bind.append(&mut part.inverse_bind);
@@ -434,7 +437,7 @@ pub fn parse(
     let inverse_bind = read_inverse_bind(data, &blocks, worlds.len())?;
     let vertices = read_vertex_arrays(data, &blocks)?;
     let materials = read_materials(data, &blocks)?;
-    let textures = read_textures(data, &blocks)?;
+    let (textures, texture_names) = read_textures(data, &blocks)?;
     let (sin, cos) = angle.sin_cos();
     let context = ShapeContext {
         data,
@@ -449,6 +452,7 @@ pub fn parse(
     mesh.joint_parents = parents;
     mesh.joint_names = names;
     mesh.materials = materials.iter().map(MaterialBinding::slot).collect();
+    mesh.texture_names = texture_names;
     if let Some(animation) = animation {
         mesh.animations.push(animation.clone());
     }
@@ -1662,12 +1666,21 @@ fn texture_palette(data: &[u8], entry: usize) -> Result<Vec<[u8; 4]>, BdlError> 
     Ok(out)
 }
 
-fn read_textures(data: &[u8], blocks: &Blocks) -> Result<Vec<NativeTexture>, BdlError> {
+fn read_textures(
+    data: &[u8],
+    blocks: &Blocks,
+) -> Result<(Vec<NativeTexture>, Vec<String>), BdlError> {
     let Some((start, end)) = blocks.get(b"TEX1") else {
         return Ok(Vec::new());
     };
     let count = usize::from(read_u16(data, at(start, 8)?)?);
     let entries = at(start, read_u32(data, at(start, 0x0C)?)? as usize)?;
+    let name_table = read_u32(data, at(start, 0x10)?)?;
+    let names = if name_table == 0 {
+        Vec::new()
+    } else {
+        read_material_names(data, start, end, name_table as usize, count)?
+    };
     let mut textures = Vec::with_capacity(count);
     for index in 0..count {
         let entry = at(entries, index * TEXTURE_STRIDE)?;
@@ -1705,7 +1718,7 @@ fn read_textures(data: &[u8], blocks: &Blocks) -> Result<Vec<NativeTexture>, Bdl
             rgba: decode_texture(format, width, height, &data[image_at..image_end], &palette)?,
         });
     }
-    Ok(textures)
+    Ok((textures, names))
 }
 
 fn decode_texture(

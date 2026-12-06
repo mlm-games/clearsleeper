@@ -2845,6 +2845,7 @@ pub struct Msg<'w, 's> {
 pub fn control(
     mut world: World,
     mut msg: Msg,
+    pad: Res<super::intent::PadButtons>,
     camera: Res<super::camera::Camera>,
     mut scope: Option<ResMut<super::scope::Scope>>,
     others: Query<(Entity, &Actor), Without<Aryll>>,
@@ -2852,6 +2853,8 @@ pub fn control(
     mut actors: Query<(Entity, &mut Actor, &mut Aryll)>,
 ) {
     let player = msg.players.iter().next().copied();
+    let talk_target = msg.attention.lockon_target(0);
+    let event_running = msg.info.event_run_check();
     let frame = world.frame.0 as u32;
     let clear_count = msg.text_flags.clear_count;
     for (entity, mut actor, mut aryll) in &mut actors {
@@ -2892,7 +2895,7 @@ pub fn control(
             talk_xy: false,
             present_done: false,
             present_item: ITEM_NONE,
-            demo_actor: None,
+            demo_actor: Some(i32::from(actor.demo_actor_id)),
             partner_chirp: false,
             partner_odoroki: false,
             scope_zoom,
@@ -2907,6 +2910,7 @@ pub fn control(
             cut_action: None,
             cut_advance: false,
             cut_proc: false,
+            talk_command: pad.trig.a && !event_running && talk_target == Some(entity),
             stories: &mut world.stories,
             list: &world.list,
             active: &mut world.active,

@@ -1,16 +1,41 @@
-use bevy_ecs::world::World;
+use std::fmt::Write;
+
+use bevy_ecs::prelude::{Resource, World};
 
 use super::font::{FontBank, ResFont};
-use super::msgbox::PaneSetup;
-use super::msgbox::TextPrint;
+use super::msgbox::{
+    HBIND_CENTER, HBIND_LEFT, PaneSetup, PaneState, TextBox, TextPrint, VBIND_TOP,
+};
 use super::raster::Canvas;
+use crate::j2d::{Screen, ScreenPane};
+use crate::panes::{Assets, draw_picture_image_tinted};
+use crate::sim::msg::{
+    MSG_BOX_CLOSING, MSG_BOX_OPENING, MSG_CLOSE_WAIT, MSG_DISPLAYED, MSG_STOP, MSG_TYPING, MsgBox,
+};
 use crate::text::driver::COLOR_TABLE;
 
 const WHITE: u32 = 0xFFFF_FFFF;
+const TALK_WHITE: u32 = 0x1E1E_1ED7;
+const TALK_BLACK: u32 = 0x1E1E_4B00;
+const TALK_TEXT: [&str; 4] = ["tx02", "tx03", "txt0", "tx01"];
+const SELECT_TEXT: [&str; 4] = ["txc2", "tec3", "txc0", "txc1"];
+
+#[derive(Resource, Default)]
+struct MessageScreens {
+    demo: Option<Assets>,
+    talk: Option<Assets>,
+}
 
 pub struct Overlay {
     pub canvas: Canvas,
     pub live: bool,
+}
+
+pub fn active(world: &World) -> bool {
+    world.get_resource::<MsgBox>().is_some_and(MsgBox::is_demo)
+        || world
+            .get_resource::<super::driver::TextDriver>()
+            .is_some_and(|driver| driver.live)
 }
 
 fn pane_origin(pane: &PaneSetup) -> Option<[f32; 2]> {
@@ -52,22 +77,38 @@ fn draw_pane(
 pub fn render(world: &mut World, width: usize, height: usize) -> Overlay {
     let mut canvas = Canvas::new(width, height);
     let mut fonts = world.remove_resource::<FontBank>().unwrap_or_default();
-    let live = world
-        .get_resource::<super::driver::TextDriver>()
-        .is_some_and(|driver| driver.live);
-    if live {
+    let screens = world.get_resource::<MessageScreens>();
+    let msg = world.get_resource::<MsgBox>().filter(|msg| msg.is_demo());
+    if let Some(msg) = msg {
+        if let Some(assets) = screens.and_then(|screens| screens.demo.as_ref()) {
+            let name = world
+                .get_resource::<super::driver::TextDriver>()
+                .map(|driver| driver.names.player[..driver.names.player_len.min(20)].to_vec())
+                .unwrap_or_default();
+            draw_demo(&mut canvas, &mut fonts, assets, msg, &name);
+        }
+    } else if let Some(driver) = world.get_resource::<super::driver::TextDriver>()
+        && driver.live
+    {
+        if let Some(assets) = screens.and_then(|screens| screens.talk.as_ref())
+            && let Some(one) = world.get_resource::<super::msgbox1::Msg1Box>()
+            && one.alive
+            && driver.phase1 != 0
+            && !matches!(one.mesg_entry.textbox_type, 1 | 5 | 9 | 0xE)
+        {
+            draw_talk(&mut canvas, &mut fonts, assets, one);
+        }
         draw_msg2(world, &mut canvas, &mut fonts);
-        draw_msg1(world, &mut canvas, &mut fonts);
     }
     world.insert_resource(fonts);
-    let lit = canvas.pixels.chunks_exact(4).any(|pixel| pixel[3] > 0);
-    Overlay {
-        canvas,
-        live: live && lit,
-    }
+    let live = canvas.pixels.chunks_exact(4).any(|pixel| pixel[3] > 0);
+    Overlay { canvas, live }
 }
 
-fn draw_msg2(world: &mut World, canvas: &mut Canvas, fonts: &mut FontBank) {
+fn draw_msg2(world: &World, canvas: &mut Canvas, fonts: &mut FontBank) {
+    if world.resource::<super::driver::TextDriver>().phase2 == 0 {
+        return;
+    }
     let Some(screen) = world.get_resource::<super::driver::TextScreen>() else {
         return;
     };
@@ -87,30 +128,370 @@ fn draw_msg2(world: &mut World, canvas: &mut Canvas, fonts: &mut FontBank) {
     }
 }
 
-fn draw_msg1(world: &mut World, canvas: &mut Canvas, fonts: &mut FontBank) {
-    let Some(screen) = world.get_resource::<super::driver::TextScreen>() else {
-        return;
-    };
-    let Some(one) = world.get_resource::<super::msgbox1::Msg1Box>() else {
-        return;
-    };
-    if one.output_text.is_empty() && one.select_text.is_empty() {
+fn draw_box(
+    canvas: &mut Canvas,
+    fonts: &mut FontBank,
+    text: &mut TextBox,
+    string: &[u8],
+    bounds: [f32; 4],
+    alpha: u8,
+) {
+    text.set_string(string);
+    if alpha == 0 || string.is_empty() || bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
         return;
     }
-    for index in 0..4 {
-        let Some(pane) = screen.msg1.text[index].as_ref() else {
-            continue;
-        };
-        let Some(origin) = pane_origin(pane) else {
-            continue;
-        };
-        let text = match index {
-            0 => one.output_text.clone(),
-            _ => one.select_text.clone(),
-        };
-        let width = pane.bounds[2] - pane.bounds[0];
-        draw_pane(canvas, fonts, 0, &text, origin, width);
+    let layout = text.draw_self(fonts, bounds, 0.0, 0.0, alpha);
+    if let Some(font) = fonts.get(text.font_slot()) {
+        canvas.draw_layout(&layout, font, [bounds[0], bounds[1]], 255);
     }
+}
+
+fn picture(
+    canvas: &mut Canvas,
+    assets: &Assets,
+    node: &ScreenPane,
+    rect: [f32; 4],
+    alpha: f32,
+    colors: [u32; 2],
+) {
+    if alpha <= 0.0 {
+        return;
+    }
+    if let Some(image) = node
+        .texture
+        .as_ref()
+        .and_then(|name| assets.textures.get(name))
+    {
+        draw_picture_image_tinted(
+            canvas,
+            image,
+            node,
+            rect,
+            node.rotation,
+            alpha,
+            unpack(colors[0]),
+            unpack(colors[1]),
+        );
+    }
+}
+
+fn talk_picture(
+    canvas: &mut Canvas,
+    assets: &Assets,
+    tag: &str,
+    state: &PaneState,
+    colors: Option<[u32; 2]>,
+) {
+    if let Some(node) = assets.screen.find(tag) {
+        picture(
+            canvas,
+            assets,
+            node,
+            [
+                state.pos_top_left[0],
+                state.pos_top_left[1],
+                state.size[0],
+                state.size[1],
+            ],
+            f32::from(state.now_alpha) / 255.0,
+            colors.unwrap_or([node.color_black, node.color_white]),
+        );
+    }
+}
+
+fn draw_talk(
+    canvas: &mut Canvas,
+    fonts: &mut FontBank,
+    assets: &Assets,
+    one: &super::msgbox1::Msg1Box,
+) {
+    // tww d_msg.cpp:309-340,3473-3506; wwhd hd_screen_msg_window_main.cpp.
+    talk_picture(
+        canvas,
+        assets,
+        "ms00",
+        &one.m049c,
+        Some([one.frame_black, one.frame_white]),
+    );
+    talk_picture(canvas, assets, "yz00", &one.m_pane_arrow, None);
+    talk_picture(
+        canvas,
+        assets,
+        "dt00",
+        &one.m050c,
+        Some([one.color_bc_now, one.color_white_now]),
+    );
+    for panes in [&one.m0544, &one.m011c] {
+        for pane in panes.iter().rev().filter(|pane| pane.is_visible()) {
+            let mut text = pane.text.clone();
+            let string = text.get_string().to_vec();
+            draw_box(
+                canvas,
+                fonts,
+                &mut text,
+                &string,
+                pane.state.pane.glb_bounds(),
+                pane.state.now_alpha,
+            );
+        }
+    }
+}
+
+fn draw_demo(
+    canvas: &mut Canvas,
+    fonts: &mut FontBank,
+    assets: &Assets,
+    msg: &MsgBox,
+    player_name: &[u8],
+) {
+    if !matches!(msg.textbox_type(), 0 | 9)
+        || msg.status() < MSG_BOX_OPENING
+        || msg.status() > MSG_BOX_CLOSING
+    {
+        return;
+    }
+    let item = msg.textbox_type() == 9;
+    let tags = if item {
+        ["ms90", "yz90", "ms90", "tx92", "tx90"]
+    } else {
+        ["ms00", "yz00", "dt00", "tx02", "txt0"]
+    };
+    let Some(frame) = assets.screen.find(tags[0]) else {
+        return;
+    };
+    // tww d_mesg.cpp:1737-1854 and 1958-2023; WWHD uses a different event window
+    // animation in hd_screen_msg_window_event_handlers.cpp:55-77. Use GZLE01's BLO and timing.
+    let (frame_y, arrow_y, text_y) = if item {
+        (frame.bounds.y + 1.0, 0.0, 0.0)
+    } else {
+        match msg.screen_position() {
+            1 => (21.0, 180.0, 64.0),
+            2 => (144.0, 303.0, 184.0),
+            _ => (273.0, 432.0, 318.0),
+        }
+    };
+    let time = f32::from(msg.phase_frame());
+    let width = frame.bounds.w;
+    let (frame_width, opacity) = match msg.status() {
+        MSG_BOX_OPENING if item => (
+            width
+                * if time < 5.0 {
+                    0.6 + 0.5 * (time / 5.0).powi(2)
+                } else {
+                    1.1 - 0.1 * ((time - 5.0) / 3.0).powi(2)
+                },
+            (time / 5.0).min(1.0).powi(2),
+        ),
+        MSG_BOX_OPENING => (
+            if time < 10.0 {
+                100.0 + (width - 100.0) * (time / 10.0).powi(2)
+            } else {
+                width + (580.0 - width) * ((time - 10.0) * std::f32::consts::TAU / 6.0).sin()
+            },
+            (time / 13.0).powi(2),
+        ),
+        MSG_BOX_CLOSING => (
+            width + (620.0 - width) * (time / 10.0).powi(2),
+            1.0 - (time / 10.0).powi(2),
+        ),
+        _ => (width, 1.0),
+    };
+    let frame_height = frame.bounds.h * frame_width / width;
+    picture(
+        canvas,
+        assets,
+        frame,
+        [
+            frame.bounds.x + (width - frame_width) / 2.0,
+            frame_y + (frame.bounds.h - frame_height) / 2.0,
+            frame_width,
+            frame_height,
+        ],
+        opacity * f32::from(frame.alpha) / 255.0,
+        if item {
+            [frame.color_black, frame.color_white]
+        } else {
+            [TALK_BLACK, TALK_WHITE]
+        },
+    );
+    if !(MSG_TYPING..MSG_BOX_CLOSING).contains(&msg.status()) {
+        return;
+    }
+    if let Some(indicator) = match msg.status() {
+        MSG_STOP => assets.screen.find(tags[1]),
+        MSG_DISPLAYED | MSG_CLOSE_WAIT => assets.screen.find(tags[2]),
+        _ => None,
+    } {
+        let y = if item {
+            indicator.bounds.y + 1.0
+        } else {
+            arrow_y
+        };
+        let mut rect = [
+            indicator.bounds.x,
+            y,
+            indicator.bounds.w,
+            indicator.bounds.h,
+        ];
+        let mut colors = [indicator.color_black, indicator.color_white];
+        let alpha = demo_indicator(
+            msg.status(),
+            msg.phase_frame(),
+            indicator,
+            &mut rect,
+            &mut colors,
+        );
+        picture(canvas, assets, indicator, rect, alpha, colors);
+    }
+    let (ink, shadow, lines) = demo_text(msg, player_name);
+    for (tag, string, y_offset) in [(tags[4], &shadow, 2.0), (tags[3], &ink, 0.0)] {
+        let Some(node) = assets.screen.find(tag) else {
+            continue;
+        };
+        let y = if item {
+            node.bounds.y - 5.0
+        } else {
+            text_y + y_offset
+        };
+        let mut text = TextBox::default();
+        text.initiate(
+            fonts,
+            Some(super::driver::MAIN_FONT),
+            string,
+            if msg.text_alignment() == 3 {
+                HBIND_CENTER
+            } else {
+                HBIND_LEFT
+            },
+            VBIND_TOP,
+        );
+        let size = msg.font_scale() as f32;
+        text.set_font_size(size, size);
+        text.set_line_space(30.0);
+        text.shift_set(0.0, 15.0 * f32::from(4 - lines));
+        draw_box(
+            canvas,
+            fonts,
+            &mut text,
+            string,
+            [node.bounds.x, y, node.bounds.right(), y + node.bounds.h],
+            node.alpha,
+        );
+    }
+}
+
+fn demo_indicator(
+    status: u8,
+    frame: u16,
+    node: &ScreenPane,
+    rect: &mut [f32; 4],
+    colors: &mut [u32; 2],
+) -> f32 {
+    // tww d_mesg.cpp:1572-1669; WWHD's continuation indicator is animated by its event window.
+    let alpha = f32::from(node.alpha) / 255.0;
+    if frame <= 10 {
+        return alpha * (f32::from(frame) / 10.0).powi(2);
+    }
+    if status == MSG_DISPLAYED || status == MSG_CLOSE_WAIT {
+        let t = (frame - 10) % 60;
+        let pulse = (f32::from(t.min(60 - t)) / 30.0).powi(2);
+        for (color, target) in colors
+            .iter_mut()
+            .zip([[150u8, 150, 150], [255u8, 255, 220]])
+        {
+            let mut rgba = color.to_be_bytes();
+            for (value, end) in rgba.iter_mut().zip(target.into_iter()) {
+                *value = (f32::from(*value) + (f32::from(end) - f32::from(*value)) * pulse) as u8;
+            }
+            *color = u32::from_be_bytes(rgba);
+        }
+        return alpha + (1.0 - alpha) * pulse;
+    }
+    let t = (frame - 10) % 77;
+    let steps = [60, 67, 71, 74, 76];
+    let scales = [[1.0, 1.0], [1.3, 0.3], [0.8, 1.1], [1.2, 0.8], [1.0, 1.0]];
+    for i in 1..steps.len() {
+        if (steps[i - 1] + 1..=steps[i]).contains(&t) {
+            let pulse = (f32::from(t - steps[i - 1]) / f32::from(steps[i] - steps[i - 1])).powi(2);
+            let w = rect[2] * (scales[i - 1][0] + (scales[i][0] - scales[i - 1][0]) * pulse);
+            let h = rect[3] * (scales[i - 1][1] + (scales[i][1] - scales[i - 1][1]) * pulse);
+            *rect = [rect[0] + (rect[2] - w) / 2.0, rect[1] + rect[3] - h, w, h];
+            break;
+        }
+    }
+    alpha
+}
+
+fn demo_text(msg: &MsgBox, player_name: &[u8]) -> (Vec<u8>, Vec<u8>, u16) {
+    // tww d_mesg.cpp:213-272,917-993,1509-1547; wwhd d_mesg_state.cpp::expandTagged.
+    const COLORS: [u32; 9] = [
+        0xFFFF_FFFF,
+        0xFF5A_5AFF,
+        0x78FF_78FF,
+        0x7878_FFFF,
+        0xFFFF_32FF,
+        0x82FF_FFFF,
+        0xDC6E_FFFF,
+        0xA0A0_A0FF,
+        0xFF82_00FF,
+    ];
+    let (page, visible, limit) = msg.page();
+    let mut ink_string = String::new();
+    let mut shadow_string = String::from("\u{1b}CC[000000ff]");
+    let mut lines = 1;
+    let mut at = 0;
+    while let Some(&byte) = page.get(at) {
+        if byte == 0 {
+            break;
+        }
+        if byte == b'\n' {
+            if lines == limit || page.get(at + 1) == Some(&0) {
+                break;
+            }
+            lines += 1;
+        }
+        if byte == 0x1A {
+            let len = usize::from(page.get(at + 1).copied().unwrap_or(0));
+            let Some(tag) = page.get(at..at + len).filter(|tag| tag.len() >= 5) else {
+                break;
+            };
+            if at < visible {
+                match tag {
+                    [0x1A, 5, 0, 0, 0, ..] => {
+                        ink_string.push_str(&String::from_utf8_lossy(player_name));
+                        shadow_string.push_str(&String::from_utf8_lossy(player_name));
+                    }
+                    [0x1A, 6, 0xFF, 0, 0, color, ..] => {
+                        if let Some(color) = COLORS.get(*color as usize) {
+                            let _ = write!(ink_string, "\u{1b}CC[{color:08x}]");
+                        }
+                    }
+                    [0x1A, 7, 0xFF, 0, 1 | 6, hi, lo, ..] => {
+                        let size = (u32::from(u16::from_be_bytes([*hi, *lo])) * 23 + 50) / 100;
+                        let _ = write!(ink_string, "\u{1b}FX[{size}]\u{1b}FY[{size}]");
+                        let _ = write!(shadow_string, "\u{1b}FX[{size}]\u{1b}FY[{size}]");
+                    }
+                    _ => {}
+                }
+            }
+            at += len;
+            continue;
+        }
+        if at < visible {
+            ink_string.push(char::from(byte));
+            shadow_string.push(char::from(byte));
+        }
+        at += 1;
+    }
+    (
+        ink_string.into_bytes(),
+        shadow_string.into_bytes(),
+        lines.min(4),
+    )
+}
+
+fn unpack(rgba: u32) -> [u8; 4] {
+    rgba.to_be_bytes()
 }
 
 pub fn fallback_font() -> ResFont {
@@ -121,51 +502,64 @@ pub fn table_name() -> &'static str {
     COLOR_TABLE
 }
 
-/// Bind the retail message window's own pane geometry into the `TextScreen` resource.
-/// Without this every dialogue line renders at (0,0) in the default 64px box
-/// (`d_msg.cpp:311` binds `hukidashi_00.blo`; HD drives the same panes through
-/// `hd_screen_msg_window_main.cpp`).
 pub fn bind_message_screens(world: &mut bevy_ecs::prelude::World) {
     use crate::assets::AssetRoot;
-    use crate::text::msgbox::MSG2_PANES;
 
     let Ok(root) = AssetRoot::from_env() else {
         return;
     };
-    let Ok(archive) = root.read_archive("files/res/Msg/msgres.arc") else {
-        return;
-    };
-    let msg2 = archive
-        .read("hukidashi_00.blo")
-        .ok()
-        .and_then(crate::j2d::parse);
-    let msg1 = archive
-        .read("hukidashi_09.blo")
-        .ok()
-        .and_then(crate::j2d::parse);
-    let Some(mut screens) = world.get_resource_mut::<super::driver::TextScreen>() else {
-        return;
-    };
-    if let Some(screen) = msg2 {
-        for (index, target) in screens.msg2.text.iter_mut().enumerate().take(MSG2_PANES) {
-            if let Some(pane) = screen.panes.get(index) {
-                let b = pane.bounds;
-                target.bounds = [b.x, b.y, b.x + b.w, b.y + b.h];
-                target.alpha = pane.alpha;
-                target.visible = pane.visible;
-            }
-        }
+    // tww d_mesg.cpp:1693-1704 and d_msg.cpp:309-337; wwhd hd_screen_msg_window_event.cpp
+    // and hd_screen_msg_window_main.cpp use separate event and regular windows as well.
+    let demo = Assets::load_from(
+        &root,
+        "files/res/Msg/dmsgres.arc",
+        None,
+        "hukidashi_d00.blo",
+    );
+    let talk = Assets::load_from(&root, "files/res/Msg/msgres.arc", None, "hukidashi_00.blo");
+    if let Some(talk) = &talk {
+        let screen = &talk.screen;
+        let mut driver = world.resource_mut::<super::driver::TextDriver>();
+        // tww d_meter.cpp:374-414; the port's generic `MsgHio` default is not the
+        // message window's HIO, so Grandma's text would otherwise be 1px tall.
+        let hio = &mut driver.msg1_hio;
+        hio.field_0x5 = 0x1E1E_1ED7;
+        hio.field_0x9 = 0x1E1E_4B00;
+        hio.field_0x58 = 0x1D;
+        hio.field_0x5a = 0;
+        hio.field_0x5c = 0;
+        hio.field_0x5e = 0x1E;
+        hio.field_0x60 = 0x0D;
+        hio.field_0x62 = 0;
+        hio.field_0x66 = 0;
+        hio.field_0x68 = 0x0F;
+        hio.field_0x6e = 0xF0;
+        hio.field_0x70 = 0x17;
+        driver.screen.msg1 = super::msgbox1::Msg1Screen {
+            frame: pane_setup(screen, "ms00"),
+            dot: pane_setup(screen, "dt00"),
+            arrow: pane_setup(screen, "yz00"),
+            text: TALK_TEXT.map(|tag| pane_setup(screen, tag)),
+            select: SELECT_TEXT.map(|tag| pane_setup(screen, tag)),
+            cursor1: pane_setup(screen, "cur1"),
+            cursor2: pane_setup(screen, "cur2"),
+            sub_frame: std::array::from_fn(|i| pane_setup(screen, &format!("mc{i:02}"))),
+            dot_black: screen.find("dt00").map_or(0, |pane| pane.color_black),
+            dot_white: screen.find("dt00").map_or(WHITE, |pane| pane.color_white),
+            text_binding_h: HBIND_LEFT,
+            text_binding_v: VBIND_TOP,
+            ..driver.screen.msg1
+        };
     }
-    if let Some(screen) = msg1 {
-        for (index, target) in screens.msg1.text.iter_mut().enumerate() {
-            if let Some(target) = target.as_mut() {
-                if let Some(pane) = screen.panes.get(index) {
-                    let b = pane.bounds;
-                    target.bounds = [b.x, b.y, b.x + b.w, b.y + b.h];
-                    target.alpha = pane.alpha;
-                    target.visible = pane.visible;
-                }
-            }
-        }
-    }
+    world.insert_resource(MessageScreens { demo, talk });
+}
+
+fn pane_setup(screen: &Screen, tag: &str) -> Option<PaneSetup> {
+    let pane = screen.find(tag)?;
+    let b = pane.bounds;
+    Some(PaneSetup {
+        bounds: [b.x, b.y, b.right(), b.bottom()],
+        alpha: pane.alpha,
+        visible: pane.visible,
+    })
 }

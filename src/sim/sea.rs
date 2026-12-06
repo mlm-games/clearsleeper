@@ -9,7 +9,7 @@ pub const GRID_SIZE: f32 = 800.0;
 pub const GRID_CELLS: usize = 65;
 
 const DRAW_HALF: f32 = 25_600.0;
-const BASE_HEIGHT: f32 = 1.0;
+pub const BASE_HEIGHT: f32 = 1.0;
 const FLAT_MARGIN: f32 = 12_800.0;
 const CULL_MARGIN: f32 = 25_600.0;
 const CHART_SPAN: f32 = 100_000.0;
@@ -106,6 +106,9 @@ pub struct Sea {
     tables: SeaTables,
     heights: Vec<f32>,
     counters: [i32; 4],
+    /// `mAnimCounter` in `d_a_sea.cpp`: the yura wave texture scrolls by
+    /// `counter / 300` and wraps back to zero (`:113-130` in both trees).
+    anim_counter: i32,
     cur_scale: f32,
     flat: f32,
     origin: Vec2,
@@ -118,6 +121,7 @@ impl Sea {
             tables,
             heights: vec![BASE_HEIGHT; GRID_CELLS * GRID_CELLS],
             counters: [0; 4],
+            anim_counter: 0,
             cur_scale: 1.0,
             flat: 0.0,
             origin: Vec2::ZERO,
@@ -186,6 +190,10 @@ impl Sea {
         self.counters[index] as f32 / OCEAN[index].counter_max as f32
     }
 
+    pub fn warp_phase(&self) -> f32 {
+        self.anim_counter as f32 / 300.0
+    }
+
     pub fn draw_contains(&self, x: f32, z: f32) -> bool {
         if wave_at(&self.tables, (chart_index(x), chart_index(z))) == 0 && self.culled {
             return false;
@@ -201,6 +209,7 @@ impl Sea {
     }
 
     fn advance_counters(&mut self) {
+        self.anim_counter = (self.anim_counter + 1) % 300;
         for index in 0..self.counters.len() {
             self.counters[index] += 1;
             if self.counters[index] >= OCEAN[index].counter_max {

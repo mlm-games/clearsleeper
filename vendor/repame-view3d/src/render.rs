@@ -1346,6 +1346,14 @@ pub fn material_uniform_for(
     }
 }
 
+fn material_slot_uniform(entry: &MaterialEntry) -> MaterialUniform {
+    let mut pages = [0; super::material::MAX_TEX_UNITS];
+    for stage in &entry.model.stages {
+        pages[usize::from(stage.tex_unit)] = stage.page;
+    }
+    material_uniform_for(&entry.uniform, &pages)
+}
+
 /// Frame light rig: one directional sun plus up to
 /// [`MAX_POINTS`](crate::MAX_POINTS) point lights. The directional light
 /// keeps its legacy role (diffuse + specular + single shadow map); point
@@ -3321,6 +3329,8 @@ struct SkinnedPending {
 
 /// One validated group awaiting [`SceneBatch::finish`].
 struct Pending {
+    background: bool,
+    depth_only: bool,
     positions: Vec<[f32; 3]>,
     colors: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
@@ -3362,6 +3372,7 @@ struct Pending {
 struct DrawRange {
     index_start: u32,
     index_end: u32,
+    depth_only: bool,
     depth_test: bool,
     transparent: bool,
     /// Which faces this range culls.
@@ -4388,6 +4399,8 @@ impl SceneBatch {
             ]
         });
         self.pending.push(Pending {
+            background: group.background,
+            depth_only: group.depth_only,
             positions: group.positions.clone(),
             colors: group.colors.clone(),
             normals: group.normals.clone(),
@@ -4435,7 +4448,7 @@ impl SceneBatch {
             .materials
             .iter()
             .enumerate()
-            .find(|(_, entry)| entry.cache_key == model.cache_key())
+            .find(|(_, entry)| &entry.model == model)
         {
             return slot as u32 + 1;
         }
@@ -4480,6 +4493,10 @@ impl SceneBatch {
                 .zip(self.materials.iter())
                 .any(|(gpu, entry)| gpu.key != entry.cache_key);
         if !rebuild {
+            for (gpu, entry) in res.material_pipelines.iter().zip(&self.materials) {
+                let uniform = material_slot_uniform(entry);
+                queue.write_buffer(&gpu.buffer, 0, bytemuck::bytes_of(&uniform));
+            }
             return;
         }
         let mut built = Vec::with_capacity(self.materials.len());
@@ -4545,12 +4562,6 @@ impl SceneBatch {
                     cache: res.pipeline_cache.as_ref(),
                 })
             };
-            let mut pages: Vec<u32> = vec![0; super::material::MAX_TEX_UNITS];
-            for stage in &entry.model.stages {
-                if let Some(slot) = pages.get_mut(usize::from(stage.tex_unit)) {
-                    *slot = stage.page as u32;
-                }
-            }
             let buffer = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("repame_view3d_material_program"),
                 size: size_of::<MaterialUniform>() as u64,
@@ -4565,8 +4576,8 @@ impl SceneBatch {
                     resource: buffer.as_entire_binding(),
                 }],
             });
-            let uniform = material_uniform_for(&entry.uniform, &pages);
-            queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&[uniform]));
+            let uniform = material_slot_uniform(entry);
+            queue.write_buffer(&buffer, 0, bytemuck::bytes_of(&uniform));
             let gbuffer_module = shader_compat::module(
                 device,
                 "repame_view3d_gbuffer_material",
@@ -6795,6 +6806,7 @@ impl SceneBatch {
         // Stable partition: opaque keep submission order; transparent sort
         // back-to-front by AABB-center distance (descending). `sort_by`
         // (stable) on a pre-partitioned vec keeps both contracts.
+        let mut background = Vec::new();
         let mut opaque: Vec<Pending> = Vec::with_capacity(self.pending.len());
         let mut transparent: Vec<(Pending, f32)> = Vec::new();
         for mut g in self.pending.drain(..) {
@@ -6824,7 +6836,9 @@ impl SceneBatch {
                     continue;
                 }
             }
-            if g.transparent {
+            if g.background {
+                background.push(g);
+            } else if g.transparent {
                 let d = g
                     .center
                     .map(|c| (glam::Vec3::from(c) - eye).length_squared());
@@ -6837,10 +6851,10 @@ impl SceneBatch {
         }
         transparent.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
         opaque.sort_by_key(|g| !g.depth_test);
-        let ordered: Vec<Pending> = opaque
+        let ordered = background
             .into_iter()
-            .chain(transparent.into_iter().map(|(g, _)| g))
-            .collect();
+            .chain(opaque)
+            .chain(transparent.into_iter().map(|(g, _)| g));
         for g in ordered {
             if g.indices.len() < 3 {
                 continue; // all triangles culled as degenerate: draw nothing
@@ -6899,6 +6913,7 @@ impl SceneBatch {
             self.ranges.push(DrawRange {
                 index_start: start,
                 index_end: end,
+                depth_only: g.depth_only,
                 depth_test: g.depth_test,
                 transparent: g.transparent,
                 cull_mode: g.cull_mode,
@@ -7651,6 +7666,7 @@ impl SceneBatch {
         let mk_with = |module: &wgpu::ShaderModule,
                        depth_test: bool,
                        transparent: bool,
+                       depth_only: bool,
                        cull: super::mesh::CullMode| {
             let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("repame_view3d_pipeline"),
@@ -7668,12 +7684,18 @@ impl SceneBatch {
                         format: screen.target_format,
                         // Transparent pass blends source alpha over the
                         // scene (ghosts, glass, water); opaque replaces.
-                        blend: Some(if transparent {
-                            wgpu::BlendState::ALPHA_BLENDING
+                        blend: if depth_only {
+                            None
+                        } else if transparent {
+                            Some(wgpu::BlendState::ALPHA_BLENDING)
                         } else {
-                            wgpu::BlendState::REPLACE
-                        }),
-                        write_mask: wgpu::ColorWrites::ALL,
+                            Some(wgpu::BlendState::REPLACE)
+                        },
+                        write_mask: if depth_only {
+                            wgpu::ColorWrites::NONE
+                        } else {
+                            wgpu::ColorWrites::ALL
+                        },
                     })],
                     compilation_options: Default::default(),
                 }),
@@ -7695,7 +7717,7 @@ impl SceneBatch {
                 // behind a wall stays behind the wall).
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: wgpu::TextureFormat::Depth24PlusStencil8,
-                    depth_write_enabled: Some(!transparent),
+                    depth_write_enabled: Some(!transparent || depth_only),
                     depth_compare: Some(if depth_test {
                         wgpu::CompareFunction::LessEqual
                     } else {
@@ -7730,6 +7752,19 @@ impl SceneBatch {
                     &shader,
                     depth_test,
                     transparent,
+                    false,
+                    super::mesh::CullMode::ALL[i],
+                )
+                .0
+            })
+        };
+        let mk_depth_only = || {
+            std::array::from_fn(|i| {
+                mk_with(
+                    &shader,
+                    true,
+                    false,
+                    true,
                     super::mesh::CullMode::ALL[i],
                 )
                 .0
@@ -8076,6 +8111,7 @@ impl SceneBatch {
         let entry = SceneEntry {
             key,
             pipeline_depth: mk("repame_view3d_depth", true, false),
+            pipeline_depth_only: mk_depth_only(),
             pipeline_flat: mk("repame_view3d_flat", false, false),
             pipeline_transparent: mk("repame_view3d_transparent", true, true),
             pipeline_transparent_flat: mk("repame_view3d_transparent_flat", false, true),
@@ -8455,6 +8491,7 @@ type SceneKey = (
 struct SceneEntry {
     key: SceneKey,
     pipeline_depth: [wgpu::RenderPipeline; 3],
+    pipeline_depth_only: [wgpu::RenderPipeline; 3],
     pipeline_flat: [wgpu::RenderPipeline; 3],
     pipeline_transparent: [wgpu::RenderPipeline; 3],
     pipeline_transparent_flat: [wgpu::RenderPipeline; 3],
@@ -8646,6 +8683,7 @@ pub fn prepare_scene_with_id(
         vert_base: u64,
         index_base: u64,
         pipeline_depth: [wgpu::RenderPipeline; 3],
+        pipeline_depth_only: [wgpu::RenderPipeline; 3],
         pipeline_flat: [wgpu::RenderPipeline; 3],
         pipeline_transparent: [wgpu::RenderPipeline; 3],
         pipeline_transparent_flat: [wgpu::RenderPipeline; 3],
@@ -8862,6 +8900,7 @@ pub fn prepare_scene_with_id(
             vert_base: res.vert_base,
             index_base: res.index_base,
             pipeline_depth: res.pipeline_depth.clone(),
+            pipeline_depth_only: res.pipeline_depth_only.clone(),
             pipeline_flat: res.pipeline_flat.clone(),
             pipeline_transparent: res.pipeline_transparent.clone(),
             pipeline_transparent_flat: res.pipeline_transparent_flat.clone(),
@@ -9175,7 +9214,7 @@ pub fn prepare_scene_with_id(
                 for r in snap
                     .ranges
                     .iter()
-                    .filter(|r| r.pass == 0 && r.depth_test && !r.transparent)
+                    .filter(|r| r.pass == 0 && r.depth_test && !r.transparent && !r.depth_only)
                 {
                     let program = snap
                         .material_pipelines
@@ -9336,6 +9375,11 @@ pub fn prepare_scene_with_id(
                 }
                 bound_material = Some(r.material);
             }
+            if r.depth_only {
+                pass.set_pipeline(&snap.pipeline_depth_only[r.cull_mode.index()]);
+                pass.draw_indexed(r.index_start..r.index_end, 0, 0..1);
+                continue;
+            }
             pass.set_pipeline(match (r.transparent, r.depth_test) {
                 (true, true) => match program {
                     Some(pipes) => &pipes.transparent,
@@ -9408,6 +9452,11 @@ pub fn prepare_scene_with_id(
                     }
                 }
                 bound_material = Some(r.material);
+            }
+            if r.depth_only {
+                pass.set_pipeline(&snap.pipeline_depth_only[r.cull_mode.index()]);
+                pass.draw_indexed(r.index_start..r.index_end, 0, 0..1);
+                continue;
             }
             pass.set_pipeline(match (r.transparent, r.depth_test) {
                 (true, true) => match program {
@@ -9919,6 +9968,11 @@ pub fn prepare_scene_with_id(
                 .material_pipelines
                 .get(r.material.saturating_sub(1) as usize)
                 .filter(|_| r.material > 0);
+            if r.depth_only {
+                pass.set_pipeline(&snap.pipeline_depth_only[r.cull_mode.index()]);
+                pass.draw_indexed(r.index_start..r.index_end, 0, 0..1);
+                continue;
+            }
             pass.set_pipeline(match (r.transparent, r.depth_test) {
                 (true, true) => match program {
                     Some(pipes) => &pipes.transparent,

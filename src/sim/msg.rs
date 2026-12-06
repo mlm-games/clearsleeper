@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use bevy_ecs::prelude::*;
 
-use super::intent::DoIntent;
+use super::intent::{DoIntent, PadButtons};
 
 pub const MSG_PREPARING: u8 = 0x01;
 pub const MSG_BOX_OPENING: u8 = 0x02;
@@ -32,6 +32,18 @@ const CTRL_WAIT_AUTO_A: u8 = 0x03;
 const CTRL_WAIT_AUTO_B: u8 = 0x04;
 const CTRL_WAIT_HAND: u8 = 0x05;
 const CTRL_WAIT: u8 = 0x07;
+const WHITE: u32 = 0xFFFF_FFFF;
+const COLORS: [u32; 9] = [
+    WHITE,
+    0xFF5A_5AFF,
+    0x78FF_78FF,
+    0x7878_FFFF,
+    0xFFFF_32FF,
+    0x82FF_FFFF,
+    0xDC6E_FFFF,
+    0xA0A0_A0FF,
+    0xFF82_00FF,
+];
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MsgEntry {
@@ -45,6 +57,8 @@ pub struct MsgEntry {
     pub text: Vec<u8>,
     pub draw_type: u8,
     pub textbox_type: u8,
+    pub textbox_position: u8,
+    pub text_alignment: u8,
     pub lines: u16,
 }
 
@@ -108,12 +122,18 @@ pub struct MsgBox {
     /// (`JStudio_JMessage/object-message.cpp:22-30`), whose two halves are stored on the control
     /// before `setMessageCode_flush_` loads the entry (`JMessage/control.cpp:100-111`).
     message_code: u32,
+    demo: bool,
     data: Vec<u8>,
     draw_type: u8,
     textbox_type: u8,
+    textbox_position: u8,
+    text_alignment: u8,
     lines: u16,
+    font_scale: u32,
+    color: u32,
     frame: u16,
     cursor: usize,
+    page_start: usize,
     line_count: u16,
     wait_timer: i16,
     instant: bool,
@@ -130,12 +150,18 @@ impl Default for MsgBox {
             status: MSG_DESTROYED,
             msg_no: 0,
             message_code: 0,
+            demo: false,
             data: Vec::new(),
             draw_type: 0,
             textbox_type: 0,
+            textbox_position: 0,
+            text_alignment: 0,
             lines: 0,
+            font_scale: 23,
+            color: WHITE,
             frame: 0,
             cursor: 0,
+            page_start: 0,
             line_count: 0,
             wait_timer: 0,
             instant: false,
@@ -193,26 +219,78 @@ impl MsgBox {
     /// difference, builds the screen and re-reads the control's text (`d_mesg.cpp:2361-2445`),
     /// which is the reload below.
     pub fn message_set_code(&mut self, code: u32, table: &MsgTable) {
-        let changed = !self.active || self.message_code != code;
-        self.message_code = code;
-        if !changed {
+        if self.demo && self.message_code == code {
             return;
         }
-        let held = self.held;
-        *self = Self::default();
-        self.held = held;
-        self.active = true;
-        self.message_code = code;
         let group = (code >> 16) as u16;
         let index = code & 0xFFFF;
-        self.msg_no = index;
-        self.load_entry(table.entry_at(group, index));
-        self.status = MSG_PREPARING;
+        let Some(entry) = table.entry_at(group, index) else {
+            return;
+        };
+        // tww d_mesg.cpp:2369-2440; wwhd JSystem/JMessage/control.cpp:34-47.
+        self.open((code & 0xFFFF_0000) | entry.msg_no, Some(entry));
+        self.demo = true;
+        self.message_code = code;
     }
 
     /// The packed code the last [`MsgBox::message_set_code`] carried.
     pub fn message_code(&self) -> u32 {
         self.message_code
+    }
+
+    pub fn is_demo(&self) -> bool {
+        self.demo && self.active
+    }
+
+    pub fn take_demo_close(&mut self) -> bool {
+        if !self.is_demo() || self.status != MSG_BOX_CLOSED {
+            return false;
+        }
+        self.active = false;
+        self.demo = false;
+        true
+    }
+
+    pub fn cancel_demo(&mut self) {
+        if self.demo {
+            let held = self.held;
+            *self = Self {
+                held,
+                ..Self::default()
+            };
+        }
+    }
+
+    pub fn page(&self) -> (&[u8], usize, u16) {
+        (
+            &self.data[self.page_start..],
+            self.cursor - self.page_start,
+            self.lines,
+        )
+    }
+
+    pub fn textbox_type(&self) -> u8 {
+        self.textbox_type
+    }
+
+    pub fn font_scale(&self) -> u32 {
+        self.font_scale
+    }
+
+    pub fn color(&self) -> u32 {
+        self.color
+    }
+
+    pub fn screen_position(&self) -> u8 {
+        self.textbox_position
+    }
+
+    pub fn text_alignment(&self) -> u8 {
+        self.text_alignment
+    }
+
+    pub fn phase_frame(&self) -> u16 {
+        self.frame
     }
 
     /// The box's shared open: the `held` flag survives the reset, the entry's fields become the
@@ -233,9 +311,14 @@ impl MsgBox {
         self.data = entry.text;
         self.draw_type = entry.draw_type;
         self.textbox_type = entry.textbox_type;
+        self.textbox_position = entry.textbox_position;
+        self.text_alignment = entry.text_alignment;
         self.lines = entry.lines;
+        self.font_scale = 23;
+        self.color = WHITE;
         self.frame = 0;
         self.cursor = 0;
+        self.page_start = 0;
         self.line_count = 0;
         self.wait_timer = 0;
         self.instant = false;
@@ -248,10 +331,7 @@ impl MsgBox {
         if self.data.first() == Some(&0x1A) {
             let len = usize::from(self.data.get(1).copied().unwrap_or(0));
             let tag = self.data.get(2).copied();
-            let color = tag == Some(CTRL_COLOR)
-                && self.data.get(3) == Some(&0)
-                && self.data.get(4) == Some(&0);
-            if len > 0 && (tag == Some(CTRL_CAMERA) || color) {
+            if len > 0 && tag == Some(CTRL_CAMERA) {
                 self.cursor = len.min(self.data.len());
             }
         }
@@ -264,15 +344,18 @@ impl MsgBox {
         } else {
             OPEN_TALK_FRAMES
         };
+        self.frame += 1;
         if self.frame >= target {
             self.status = MSG_TYPING;
-        } else {
-            self.frame += 1;
+            self.frame = 0;
         }
     }
 
     fn typing_tick(&mut self, pressed: bool) {
-        if self.draw_type == 0 && pressed {
+        if self.demo {
+            self.wait_timer = self.wait_timer.saturating_sub(1);
+        }
+        if self.draw_type == 0 && pressed && !self.demo {
             self.instant = true;
             if !self.auto_send && !self.hand_send && self.wait_timer != 0 {
                 self.wait_timer = 0;
@@ -285,7 +368,7 @@ impl MsgBox {
         } else {
             self.string_set();
         }
-        if self.status == MSG_STOP || self.status == MSG_CLOSE_WAIT {
+        if self.status != MSG_TYPING {
             self.frame = 0;
         }
     }
@@ -299,11 +382,16 @@ impl MsgBox {
                 self.status = MSG_TYPING;
             }
         } else if pressed {
+            self.page_start = self.cursor;
+            self.line_count = 0;
             self.status = MSG_TYPING;
+        } else {
+            self.frame = self.frame.saturating_add(1);
         }
     }
 
     fn close_wait_tick(&mut self, pressed: bool) {
+        self.frame = self.frame.saturating_add(1);
         if self.wait_timer > 0 {
             self.wait_timer -= 1;
         }
@@ -325,6 +413,7 @@ impl MsgBox {
         }
         self.frame = 0;
         self.cursor = 0;
+        self.page_start = 0;
         self.line_count = 0;
         self.wait_timer = 0;
         self.instant = false;
@@ -338,6 +427,8 @@ impl MsgBox {
         if pressed {
             self.status = MSG_BOX_CLOSING;
             self.frame = 0;
+        } else {
+            self.frame = self.frame.saturating_add(1);
         }
     }
 
@@ -400,9 +491,6 @@ impl MsgBox {
                 return;
             }
         }
-        if self.typing_gate() {
-            return;
-        }
         if self.auto_send || self.hand_send {
             self.status = MSG_CLOSE_WAIT;
         } else {
@@ -421,23 +509,47 @@ impl MsgBox {
             return false;
         }
         let kind = self.data.get(cursor + 2).copied().unwrap_or(0);
+        let op = self.data.get(cursor + 4).copied().unwrap_or(0);
+        let payload = self
+            .data
+            .get(cursor + 5..cursor + 7)
+            .filter(|_| len >= 7)
+            .map_or(0, |bytes| i16::from_be_bytes([bytes[0], bytes[1]]).max(0));
+        self.cursor = (cursor + usize::from(len)).min(self.data.len());
+        // tww d_mesg.cpp:695-715,942-984,2519-2533. WWHD handles these through
+        // hd_screen_msg_window_event_handlers.cpp and the HD message tags.
+        if self.demo {
+            return match (kind, op, len) {
+                (0xFF, 1 | 6, 7) => {
+                    self.font_scale = ((payload.clamp(0, 200) as u32 * 23) + 50) / 100;
+                    true
+                }
+                (0xFF, 0, 6) => {
+                    let color = self.data.get(cursor + 5).copied().unwrap_or(0);
+                    self.color = COLORS.get(color as usize).copied().unwrap_or(WHITE);
+                    true
+                }
+                (0xFF, _, 7) => true,
+                (0, 0, 5) => true,
+                (0, CTRL_WAIT_AUTO_B, 7) => {
+                    self.wait_timer = payload;
+                    self.auto_send = true;
+                    self.status = MSG_CLOSE_WAIT;
+                    false
+                }
+                (0, CTRL_WAIT, 7) => {
+                    self.wait_timer = payload;
+                    false
+                }
+                _ => true,
+            };
+        }
         if kind == 0x01 {
-            self.cursor = (cursor + usize::from(len)).min(self.data.len());
             return false;
         }
-        if kind == CTRL_CAMERA || kind == CTRL_COLOR {
-            self.cursor = (cursor + usize::from(len)).min(self.data.len());
+        if kind == CTRL_CAMERA || kind == CTRL_COLOR || (kind == 0 && len == 5) {
             return true;
         }
-        let op = self.data.get(cursor + 4).copied().unwrap_or(0);
-        let payload = match (
-            self.data.get(cursor + 5).copied(),
-            self.data.get(cursor + 6).copied(),
-        ) {
-            (Some(hi), Some(lo)) => i16::from_be_bytes([hi, lo]),
-            _ => 0,
-        };
-        self.cursor = (cursor + usize::from(len)).min(self.data.len());
         match op {
             CTRL_INSTANT_ON => {
                 self.instant2 = true;
@@ -466,18 +578,21 @@ impl MsgBox {
     }
 }
 
-pub fn control(do_intent: Res<DoIntent>, mut msg: ResMut<MsgBox>) {
+pub fn control(do_intent: Res<DoIntent>, pad: Res<PadButtons>, mut msg: ResMut<MsgBox>) {
     let pressed = do_intent.0 && !msg.held;
     msg.held = do_intent.0;
     if !msg.active {
         return;
     }
+    // tww d_mesg.cpp:2493-2514,2536-2550; wwhd hd_screen_msg_only2.cpp:242-286.
+    let pressed = pressed || (msg.is_demo() && (pad.trig.a || pad.trig.b));
     match msg.status {
         MSG_PREPARING => msg.prepare(),
         MSG_BOX_OPENING => msg.open_tick(),
         MSG_TYPING => msg.typing_tick(pressed),
         MSG_STOP => msg.stop_tick(pressed),
         MSG_CLOSE_WAIT => msg.close_wait_tick(pressed),
+        MSG_DISPLAYED if msg.is_demo() => msg.ends_tick(pressed),
         MSG_CONTINUES => msg.continue_tick(pressed),
         MSG_ENDS => msg.ends_tick(pressed),
         MSG_BOX_CLOSING => msg.closing_tick(),

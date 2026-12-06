@@ -106,7 +106,7 @@ fn layout(format: TexFmt) -> Option<Layout> {
         TexFmt::I4 | TexFmt::C4 => (2, 1, 8, 8),
         TexFmt::I8 | TexFmt::C8 | TexFmt::Ia4 => (1, 1, 8, 4),
         TexFmt::Ia8 | TexFmt::Rgb565 | TexFmt::Rgb5a3 => (1, 2, 4, 4),
-        TexFmt::Rgba8 => (1, 4, 1, 1),
+        TexFmt::Rgba8 => (1, 4, 4, 4),
         _ => return None,
     };
     Some(Layout {
@@ -185,13 +185,6 @@ fn read_texel(src: &[u8], at: usize, format: TexFmt, x: usize) -> u32 {
             u32::from((byte >> if x & 1 == 0 { 4 } else { 0 }) & 0x0F)
         }
         TexFmt::I8 | TexFmt::C8 | TexFmt::Ia4 => u32::from(src.get(at + x).copied().unwrap_or(0)),
-        TexFmt::Rgba8 => {
-            let mut bytes = [0_u8; 4];
-            for (index, slot) in bytes.iter_mut().enumerate() {
-                *slot = src.get(at + x * 4 + index).copied().unwrap_or(0);
-            }
-            u32::from_le_bytes(bytes)
-        }
         _ => {
             let high = src.get(at + x * 2).copied().unwrap_or(0);
             let low = src.get(at + x * 2 + 1).copied().unwrap_or(0);
@@ -235,14 +228,8 @@ fn shade(format: TexFmt, raw: u32, pal: &[[u8; 4]]) -> [u8; 4] {
         }
         TexFmt::Rgb565 => rgb565(raw as u16),
         TexFmt::Rgb5a3 => rgb5a3(raw as u16),
-        TexFmt::Rgba8 => [
-            (raw >> 24) as u8,
-            (raw >> 16) as u8,
-            (raw >> 8) as u8,
-            raw as u8,
-        ],
         TexFmt::C4 | TexFmt::C8 => pal.get(raw as usize).copied().unwrap_or([0, 0, 0, 0x00]),
-        TexFmt::Cmpr | TexFmt::Unknown => [0, 0, 0, 0x00],
+        TexFmt::Rgba8 | TexFmt::Cmpr | TexFmt::Unknown => [0, 0, 0, 0x00],
     }
 }
 
@@ -260,39 +247,13 @@ pub fn decode(src: &[u8]) -> Option<Image> {
     };
     let data = src.get(base..)?;
 
-    let mut pixels = vec![0_u8; head.width * head.height * 4];
-    let mut at = 0_usize;
-    let mut width = head.width;
-    let mut height = head.height;
-
-    for mip in 0..head.mip_count {
-        let blocks_across = width.div_ceil(blocks.block_width);
-        let blocks_down = height.div_ceil(blocks.block_height);
-        for block_y in 0..blocks_down {
-            let rows = (height - block_y * blocks.block_height).min(blocks.block_height);
-            for block_x in 0..blocks_across {
-                let cols = (width - block_x * blocks.block_width).min(blocks.block_width);
-                for row in 0..rows {
-                    for col in 0..cols {
-                        if mip == 0 {
-                            let raw = read_texel(data, at, head.format, col);
-                            let px = shade(head.format, raw, &pal);
-                            let target = (block_y * blocks.block_height + row) * head.width
-                                + block_x * blocks.block_width
-                                + col;
-                            pixels[target * 4..target * 4 + 4].copy_from_slice(&px);
-                        }
-                    }
-                    at += blocks.block_width * blocks.texel_bytes / blocks.frac;
-                }
-                at += blocks.block_width * blocks.texel_bytes * (blocks.block_height - rows)
-                    / blocks.frac;
-            }
-        }
-        width = (width / 2).max(1);
-        height = (height / 2).max(1);
-    }
-
+    // The Vrkumo RGBA8 sheets use GX's split AR/GB tiles (tww d_kankyo_rain.cpp:5642;
+    // wwhd d_kankyo_rain_drawVrkumo.cpp:152-166).
+    let pixels = if head.format == TexFmt::Rgba8 {
+        crate::assets::gc_texture_to_rgba(6, head.width, head.height, data, &[])?
+    } else {
+        decode_first_level(data, &head, &blocks, &pal)
+    };
     Some(Image {
         width: head.width,
         height: head.height,
@@ -302,4 +263,31 @@ pub fn decode(src: &[u8]) -> Option<Image> {
         wrap_t: head.wrap_t,
         alpha_enabled: head.alpha_enabled,
     })
+}
+
+fn decode_first_level(data: &[u8], head: &Header, blocks: &Layout, pal: &[[u8; 4]]) -> Vec<u8> {
+    let mut pixels = vec![0_u8; head.width * head.height * 4];
+    let mut at = 0_usize;
+    let width = head.width;
+    let height = head.height;
+    for block_y in 0..height.div_ceil(blocks.block_height) {
+        let rows = (height - block_y * blocks.block_height).min(blocks.block_height);
+        for block_x in 0..width.div_ceil(blocks.block_width) {
+            let cols = (width - block_x * blocks.block_width).min(blocks.block_width);
+            for row in 0..rows {
+                for col in 0..cols {
+                    let raw = read_texel(data, at, head.format, col);
+                    let px = shade(head.format, raw, pal);
+                    let target = (block_y * blocks.block_height + row) * width
+                        + block_x * blocks.block_width
+                        + col;
+                    pixels[target * 4..target * 4 + 4].copy_from_slice(&px);
+                }
+                at += blocks.block_width * blocks.texel_bytes / blocks.frac;
+            }
+            at += blocks.block_width * blocks.texel_bytes * (blocks.block_height - rows)
+                / blocks.frac;
+        }
+    }
+    pixels
 }

@@ -261,7 +261,7 @@ pub struct TevStage {
     /// Texture unit this stage samples.
     pub tex_unit: u8,
     /// Texture array layer that unit samples.
-    pub page: u8,
+    pub page: u32,
     /// Color-channel arguments `a`, `b`, `c`, `d`.
     pub color_arg: [TevArg; 4],
     /// Alpha-channel arguments `a`, `b`, `c`, `d`.
@@ -570,6 +570,7 @@ impl Default for AlphaTest {
 /// constant registers, up to eight lights and optional material fog.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShadingModel {
+    pub forward_fragment: Option<&'static str>,
     pub stages: Vec<TevStage>,
     pub kcolors: KColors,
     pub lights: Vec<Light>,
@@ -587,6 +588,7 @@ pub struct ShadingModel {
 impl Default for ShadingModel {
     fn default() -> Self {
         Self {
+            forward_fragment: None,
             stages: vec![TevStage::default()],
             kcolors: DEFAULT_KCOLORS,
             lights: Vec::new(),
@@ -673,13 +675,13 @@ impl ShadingModel {
 
     /// Stable identity of a registered material.
     ///
-    /// A slot owns both the lowered shader *and* the constant uniform written
-    /// for it, so every field that reaches either must be in here. Hashing
-    /// only `lights.len()` and the fog window made two materials that differ
-    /// in colour collapse onto one slot, and the second one then rendered
-    /// with the first one's `kcolors` and `ao`.
+    /// The key covers every field that changes the lowered shader. Constant
+    /// registers are uploaded per slot separately, so they do not belong in
+    /// the shader key; hashing only `lights.len()` and the fog window once
+    /// made two programs with different stage chains collapse onto one.
     pub fn cache_key(&self) -> u64 {
         let mut hasher = DefaultHasher::new();
+        self.forward_fragment.hash(&mut hasher);
         self.stages.hash(&mut hasher);
         for light in &self.lights {
             light.colors.hash(&mut hasher);

@@ -54,7 +54,6 @@ pub mod report;
 pub mod save;
 pub mod shot;
 pub mod sim;
-pub mod sky;
 pub mod source;
 pub mod start_ui;
 pub mod text;
@@ -194,6 +193,10 @@ pub struct App {
     pub amos_knight_model: Option<assets::ActorModel>,
     pub helmaroc_model: Option<assets::ActorModel>,
     pub phantom_ganon_model: Option<assets::ActorModel>,
+    pub katsura_model: Option<j3d::bdl::RoomMesh>,
+    /// `linktexbci4.bti`, the casual face sheet swapped into `cl.bdl`'s
+    /// second `linktexS3TC` header (`d_a_player_main.cpp:12349-12385`).
+    pub casual_face: Option<j3d::bdl::RoomTexture>,
     pub actor_models: std::collections::HashMap<&'static str, assets::ActorModel>,
     /// The 16x4 `blur.bti` swirl used for the sword trail (Link.arc id 0x70).
     pub blur_texture: Option<(Vec<u8>, u32, u32)>,
@@ -201,6 +204,8 @@ pub struct App {
     /// `b_sea_tex0and2.bti` from `Always.arc`, decoded to RGBA for the water surface
     /// (`d_a_sea.cpp:750-810` loads it as the sea's indirect/warp texture).
     pub sea_texture: Option<(Vec<u8>, u32, u32)>,
+    /// `b_wyurayura_tex1.bti`, the indirect warp sheet (`d_a_sea.cpp:726-760`).
+    pub sea_yura_texture: Option<(Vec<u8>, u32, u32)>,
     /// Bottle contents models, shown inside the held bottle (`d_a_player_bottle.inc:32-78`).
     pub bottle_liquid_model: Option<j3d::bdl::RoomMesh>,
     pub bottle_fairy_model: Option<j3d::bdl::RoomMesh>,
@@ -274,7 +279,6 @@ pub struct App {
     pending_slot: Option<usize>,
     dialogue_canvas: text::raster::Canvas,
     dialogue_live: bool,
-    prologue_line: usize,
     dialogue_image: Cell<Option<repose_core::ImageHandle>>,
     dialogue_uploaded: Cell<u64>,
     dialogue_revision: u64,
@@ -698,10 +702,13 @@ impl App {
             amos_knight_model: None,
             helmaroc_model: None,
             phantom_ganon_model: None,
+            katsura_model: None,
+            casual_face: None,
             actor_models: std::collections::HashMap::new(),
             blur_texture: None,
             weather_textures: Vec::new(),
             sea_texture: assets::load_sea_texture(),
+            sea_yura_texture: assets::load_sea_yura_texture(),
             bottle_liquid_model: None,
             bottle_fairy_model: None,
             camera_model: None,
@@ -754,7 +761,6 @@ impl App {
             pending_slot: None,
             dialogue_canvas: text::raster::Canvas::new(640, 480),
             dialogue_live: false,
-            prologue_line: 0,
             dialogue_image: Cell::new(None),
             dialogue_uploaded: Cell::new(0),
             dialogue_revision: 0,
@@ -849,6 +855,8 @@ impl App {
         app.amos_knight_model = assets::load_amos_knight_model();
         app.helmaroc_model = assets::load_helmaroc_model();
         app.phantom_ganon_model = assets::load_phantom_ganon_model();
+        app.katsura_model = assets::load_actor_model_entry(view::LINK_ARCHIVE, "katsura.bdl");
+        app.casual_face = assets::load_casual_face();
         app.actor_models = assets::load_actor_models();
         app.player_anim = app.actor_model.as_ref().and_then(assets::load_link_idle);
         if app.player_anim.is_none() {
@@ -1307,6 +1315,10 @@ impl App {
                 if !name.is_empty() {
                     self.name = name;
                 }
+                self.sim
+                    .world
+                    .resource_mut::<text::driver::TextDriver>()
+                    .set_player_name(&self.name);
                 self.menu.screen = menus::Screen::Playing;
                 self.reset_world_at(assets::PROLOGUE_STAGE, assets::PROLOGUE_SPAWN_POINT);
                 self.open_new_slot(slot);
@@ -1332,6 +1344,10 @@ impl App {
                     if !name.is_empty() {
                         self.name = name;
                     }
+                    self.sim
+                        .world
+                        .resource_mut::<text::driver::TextDriver>()
+                        .set_player_name(&self.name);
                     self.menu.screen = menus::Screen::Playing;
                     self.reset_world_at(assets::PROLOGUE_STAGE, assets::PROLOGUE_SPAWN_POINT);
                     self.open_new_slot(slot);
@@ -1661,29 +1677,6 @@ impl App {
         text::driver::load_fonts(&mut fonts);
         let mut machine = intro::Intro::default();
         machine.start(&mut fonts, &archives);
-        // The opening keeps the full cloud dome (`g_env_light.mVrkumoCount = 70` in
-        // the Name scene, and the prologue shows the same sky). The storybook does
-        // not run the weather processes, so seed the ring directly the way
-        // `vrkumo_move` (`d_kankyo_rain.cpp:2755-2947`) leaves it once armed.
-        if let Some(mut weather) = self.sim.world.get_resource_mut::<sim::weather::Weather>() {
-            weather.vrkumo_strength = 1.0;
-            weather.vrkumo_count = 70;
-            weather.vrkumo_status = 1;
-            for (index, cloud) in weather.vrkumo.inst.iter_mut().enumerate() {
-                let bearing = index as f32 * std::f32::consts::TAU / 70.0;
-                let distance = 12000.0 + (index % 7) as f32 * 300.0;
-                cloud.status = 1;
-                cloud.position = glam::Vec3::new(
-                    distance * bearing.sin(),
-                    700.0 + (index % 5) as f32 * 180.0,
-                    distance * bearing.cos(),
-                );
-                cloud.height = 400.0 + (index % 3) as f32 * 200.0;
-                cloud.alpha = if index < 70 { 0.85 } else { 0.0 };
-                cloud.dist_falloff = 0.8;
-                cloud.speed = 0.5 + (index % 4) as f32 * 0.2;
-            }
-        }
         self.intro_clock = 0.0;
         self.intro = Some(IntroStage {
             intro: machine,
@@ -1759,6 +1752,30 @@ impl App {
         let Some(index) = list.event_index(&name) else {
             return;
         };
+        // The storybook does not run the weather processes. Arm the full Vrkumo
+        // ring the way `wether_move_vrkumo` (`d_kankyo_wether.cpp:764-846`) leaves
+        // it once the prologue's sky is up, before the demo timeline starts.
+        if name == "awake" {
+            if let Some(mut weather) = self.sim.world.get_resource_mut::<sim::weather::Weather>() {
+                weather.vrkumo_strength = 1.0;
+                weather.vrkumo_count = 70;
+                weather.vrkumo_status = 1;
+                for (index, cloud) in weather.vrkumo.inst.iter_mut().enumerate() {
+                    let bearing = index as f32 * std::f32::consts::TAU / 70.0;
+                    let distance = 14000.0 + (index % 7) as f32 * 300.0;
+                    cloud.status = 1;
+                    cloud.position = glam::Vec3::new(
+                        distance * bearing.sin(),
+                        700.0 + (index % 5) as f32 * 180.0,
+                        distance * bearing.cos(),
+                    );
+                    cloud.height = 0.3 + (index % 3) as f32 * 0.2;
+                    cloud.alpha = 0.85;
+                    cloud.dist_falloff = 0.8;
+                    cloud.speed = 0.5 + (index % 4) as f32 * 0.2;
+                }
+            }
+        }
         let player = {
             let mut players = self
                 .sim
@@ -1935,28 +1952,6 @@ impl App {
         // The full HUD animates every frame, so repaint the whole canvas rather than
         // early-outing on the heart row's key.
         stage.canvas.clear();
-        // The 3D Vrkumo quads never reach the compositor, so put the cloud layer
-        // in front of the flat sky the same way retail's own 2D overlay sits over
-        // the world. It moves slowly with the frame counter like the real dome.
-        if self.stage_name == "sea" {
-            let tick = self.sim.world.resource::<sim::frame::CurrentFrame>().0;
-            sky::draw_clouds(&mut stage.canvas, tick as u32);
-            // While the prologue's wake-up cutscene runs, show the sister's lines
-            // directly in the overlay. The port's demo timeline has no JMSG blocks.
-            let event_running = self
-                .sim
-                .world
-                .get_resource::<sim::event::ActiveEvent>()
-                .is_some_and(|event| event.running_front().is_some());
-            if event_running && self.prologue_line < sky::PROLOGUE_LINES.len() {
-                sky::draw_dialogue(&mut stage.canvas, self.prologue_line);
-                // Advance every three seconds so the six lines read in order.
-                let line_ticks = 3u64 * (crate::SIM_HZ as u64);
-                if tick > 0 && tick % line_ticks == 0 {
-                    self.prologue_line += 1;
-                }
-            }
-        }
         stage.hud.step(&stage.assets, &facts, &mut stage.canvas);
         stage.meter.render(&mut stage.canvas, &stage.assets);
         stage.revision = stage.revision.wrapping_add(1);
@@ -2126,12 +2121,7 @@ impl App {
     }
 
     fn pump_dialogue(&mut self) {
-        let live = self
-            .sim
-            .world
-            .get_resource::<text::driver::TextDriver>()
-            .is_some_and(|driver| driver.live);
-        if !live {
+        if !text::overlay::active(&self.sim.world) {
             self.dialogue_live = false;
             return;
         }
@@ -2325,7 +2315,7 @@ impl App {
             yaw: offset.z.atan2(offset.x),
             pitch: (offset.y / dist).clamp(-1.0, 1.0).asin(),
             dist,
-            fov_y_deg: view.fovy.to_degrees().clamp(20.0, 100.0),
+            fov_y_deg: view.fovy.to_degrees(),
         })
     }
 
@@ -2438,6 +2428,11 @@ impl App {
                 }),
             player_speed,
             item_in_use,
+            casual_clothes: self
+                .sim
+                .world
+                .get_resource::<sim::demo::DemoPlayerShape>()
+                .is_some_and(|shape| shape.0 == 1),
             player_no_draw: player.is_some_and(|player| player.no_draw)
                 || self
                     .sim
@@ -2795,6 +2790,7 @@ impl App {
                     page: assets::WeatherPage::LenzB,
                     textured: true,
                     depth_test: true,
+                    background: false,
                 });
             }
         }
@@ -2829,14 +2825,24 @@ impl App {
                     page: assets::WeatherPage::Rain,
                     textured: true,
                     depth_test: true,
+                    background: false,
                 });
                 let _ = index;
             }
         }
-        // Vrkumo: cloud layers on a world-space dome, drawn with depth test off the way HD does
-        // (`wwhd/wwhd_src/d/d_kankyo_rain_drawVrkumo.cpp:152-166`).
+        // Vrkumo: three texture layers on a camera-centred dome, drawn before the
+        // world with depth test off (`tww d_kankyo_rain.cpp:5545-5870`,
+        // `wwhd d_kankyo_rain_drawVrkumo.cpp:150-220`). The radius is the stage's
+        // far clip minus the reference's 10000-unit inset.
         let vrkumo_count = weather.vrkumo_count.max(0) as usize;
         if vrkumo_count > 0 {
+            let radius = self
+                .stage
+                .as_ref()
+                .and_then(|tables| tables.stag())
+                .map_or(100_000.0, |stag| (stag.far_plane - 10_000.0).max(10_000.0));
+            let sky_eye = self.game_camera().unwrap_or_else(|| self.cam.get()).eye();
+            let envelope = 0.45 + 0.55 * weather.vrkumo_strength.clamp(0.0, 1.0);
             for (index, cloud) in weather.vrkumo.inst.iter().take(vrkumo_count).enumerate() {
                 if cloud.alpha <= 0.0 {
                     continue;
@@ -2846,33 +2852,51 @@ impl App {
                     + cloud.position.z * cloud.position.z)
                     .sqrt();
                 let pitch = cloud.position.y.atan2(horizontal);
-                let radius = 8000.0;
-                let direction = glam::Vec3::new(
-                    pitch.cos() * yaw.sin(),
-                    pitch.sin(),
-                    pitch.cos() * yaw.cos(),
-                );
-                let center = eye + direction * radius;
-                let right = glam::Vec3::Y.cross(direction).normalize_or(glam::Vec3::X);
-                let up = direction.cross(right).normalize_or(glam::Vec3::Y);
-                let size = 400.0 + cloud.height + cloud.dist_falloff * 200.0;
-                let corner = |x: f32, y: f32| {
-                    let p = center + right * x + up * y;
-                    [p.x, p.y, p.z]
-                };
-                out.push(view::OrientedWeatherView {
-                    corners: [
-                        corner(-size, -size),
-                        corner(size, -size),
-                        corner(size, size),
-                        corner(-size, size),
-                    ],
-                    color: [0.85, 0.87, 0.92],
-                    alpha: cloud.alpha.clamp(0.0, 1.0),
-                    page: assets::WeatherPage::vrkumo(index % 3),
-                    textured: true,
-                    depth_test: false,
-                });
+                let seed = f32::from(((index + 1) & 15) as u8) / 16.0;
+                let inner = 1.0 - seed.powi(3);
+                let base = inner * envelope * cloud.dist_falloff;
+                let q = (pitch / 1.9).clamp(0.0, 1.0).powi(3);
+                for layer in 0..3 {
+                    let offsets = match index & 3 {
+                        0 => [(0.0, 0.0), (0.15, 0.25), (0.25, 0.15)],
+                        1 => [(0.0, 0.0), (-0.15, 0.25), (-0.25, 0.15)],
+                        2 => [(0.0, 0.0), (0.25, -0.15), (0.15, -0.25)],
+                        _ => [(0.0, 0.0), (-0.25, -0.15), (-0.15, -0.25)],
+                    };
+                    let (yaw_offset, pitch_offset) = offsets[layer];
+                    let bearing = yaw + yaw_offset * base;
+                    let elevation = (pitch + pitch_offset * base).min(1.21);
+                    let direction = glam::Vec3::new(
+                        elevation.cos() * bearing.sin(),
+                        elevation.sin(),
+                        elevation.cos() * bearing.cos(),
+                    );
+                    let center = sky_eye + direction * radius;
+                    let right = glam::Vec3::Y.cross(direction).normalize_or(glam::Vec3::X);
+                    let up = direction.cross(right).normalize_or(glam::Vec3::Y);
+                    let top = radius * 0.6 * base * (1.0 + 16.0 * q);
+                    let height = radius * 0.9 * base * (1.0 + cloud.height) * (1.0 - 4.0 * q);
+                    let bottom = radius * 0.6 * base * (1.0 + 2.0 * q);
+                    let corner = |x: f32, y: f32| {
+                        let p = center + right * x + up * y;
+                        [p.x, p.y, p.z]
+                    };
+                    out.push(view::OrientedWeatherView {
+                        // GC's texcoords put (0,0) on the top edge (`d_kankyo_rain.cpp:5873`).
+                        corners: [
+                            corner(-top, height),
+                            corner(top, height),
+                            corner(bottom, 0.0),
+                            corner(-bottom, 0.0),
+                        ],
+                        color: [0.85, 0.87, 0.92],
+                        alpha: (cloud.alpha * if layer == 0 { 1.0 } else { 0.5 }).clamp(0.0, 1.0),
+                        page: assets::WeatherPage::vrkumo(layer),
+                        textured: true,
+                        depth_test: false,
+                        background: true,
+                    });
+                }
             }
         }
         out
@@ -2920,6 +2944,7 @@ impl App {
                 page: assets::WeatherPage::Rain,
                 textured: false,
                 depth_test: true,
+                background: false,
             });
         }
         out
@@ -4684,7 +4709,8 @@ impl App {
             side: sim::sea::GRID_CELLS,
             heights: sea.heights().to_vec(),
             color,
-            scroll: [phase, phase * 0.5],
+            scroll: [phase, sea.warp_phase()],
+            flat: sea.flat(),
         })
     }
 
@@ -5558,10 +5584,12 @@ pub fn root_view(
             .child([app.ending_view(ctx), app.touch.view(ctx)]);
     }
     let snapshot = app.snapshot();
-    let mut camera = app.game_camera().unwrap_or_else(|| app.cam.get());
-    if app.camera_underground(&camera, &snapshot) {
-        camera = app.fallback_camera(&snapshot);
-    }
+    let game_camera = app.game_camera();
+    let demo_camera = app.sim.world.resource::<sim::demo::DemoManager>().camera();
+    // tww d_camera.cpp:7881-7910; wwhd d_camera_proc.cpp:1028-1118.
+    let game_camera = game_camera
+        .filter(|camera| demo_camera.is_some() || !app.camera_underground(camera, &snapshot));
+    let camera = game_camera.unwrap_or_else(|| app.fallback_camera(&snapshot));
     // The held sword/grip/shield follow `getSelectEquip(0/1)` (tww/src/d/actor/d_a_player_main.cpp:1945-1964).
     // The blade/grip use the left hand, the shield the right or the back. A missing model or
     // NO_ITEM simply contributes nothing.
@@ -6058,29 +6086,81 @@ pub fn root_view(
             height: *height,
         })
     });
-    let frame = match &app.dff {
+    // tww d_a_player_main.cpp:1901 and wwhd d_a_player_main_01.cpp:3729: the
+    // casual wig is only drawn while the outfit flag is set.
+    let hair = app.hair_model.as_ref().or_else(|| {
+        if snapshot.casual_clothes {
+            app.katsura_model.as_ref()
+        } else {
+            None
+        }
+    });
+    // The awake cut's `ENABLE_SHAPE` 1 swaps the second `linktexS3TC` header
+    // for the casual face sheet (`d_a_player_main.cpp:12349-12385`).
+    let casual_mesh = if snapshot.casual_clothes
+        && app
+            .sim
+            .world
+            .get_resource::<text::driver::TextFlags>()
+            .is_some_and(|flags| flags.clear_count == 0)
+        && let (Some(base), Some(face)) = (app.actor_model.as_ref(), app.casual_face.as_ref())
+    {
+        let mut mesh = base.clone();
+        let mut seen = 0;
+        for (index, name) in mesh.texture_names.iter().enumerate() {
+            if name == "linktexS3TC" {
+                seen += 1;
+                if seen == 2 {
+                    if let Some(texture) = mesh.textures.get_mut(index) {
+                        *texture = face.clone();
+                    }
+                    break;
+                }
+            }
+        }
+        Some(mesh)
+    } else {
+        None
+    };
+    let player_mesh = casual_mesh.as_ref().or(app.actor_model.as_ref());
+    let mut frame = match &app.dff {
         Some(presented) => j3d::present::frame(presented, camera),
         None => view::build_frame_with_actor(
             &snapshot,
             camera,
             app.room.as_ref(),
-            app.actor_model.as_ref(),
+            player_mesh,
             app.player_anim.as_ref(),
-            app.hair_model.as_ref(),
+            hair,
             app.hands_model.as_ref(),
             &held,
             &npcs,
             blur.as_ref(),
             &app.weather_textures,
             app.sea_texture.as_ref(),
+            app.sea_yura_texture.as_ref(),
         ),
     };
+    if app.dff.is_none() {
+        // tww d_camera.cpp:7845,7924-7935; wwhd d_camera_proc.cpp:1119-1149.
+        if game_camera.is_some() {
+            frame.view_matrix = app
+                .sim
+                .world
+                .resource::<sim::camera::Camera>()
+                .view()
+                .map(|view| view.view);
+        }
+        if let Some(stage) = app.stage.as_ref().and_then(dzs::StageTables::stag) {
+            frame.clip = Some([stage.near_plane, stage.far_plane]);
+        }
+    }
     let desc = match &app.dff {
         Some(_) => view::batch_desc(app.room.as_ref()),
         None => view::batch_desc_with_actor(
             app.room.as_ref(),
-            app.actor_model.as_ref(),
-            app.hair_model.as_ref(),
+            player_mesh,
+            hair,
             app.hands_model.as_ref(),
             &held,
             &npcs,
@@ -6090,7 +6170,11 @@ pub fn root_view(
             } else {
                 app.weather_textures.len()
             },
-            usize::from(app.sea_texture.is_some()),
+            if app.sea_texture.is_some() && app.sea_yura_texture.is_some() {
+                2
+            } else {
+                usize::from(app.sea_texture.is_some())
+            },
         ),
     };
     let cam = app.cam.clone();

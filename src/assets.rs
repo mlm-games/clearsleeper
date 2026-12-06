@@ -30,6 +30,7 @@ const ROOM_MODELS: [&str; 4] = [
 const RAD_PER_UNIT: f32 = std::f32::consts::TAU / 65536.0;
 const OBJECT_ALWAYS: &str = "files/res/Object/Always.arc";
 const SEA_TEXTURE_ENTRY: &str = "tex/b_sea_tex0and2.bti";
+const SEA_YURA_ENTRY: &str = "tex/b_wyurayura_tex1.bti";
 const BTI_IMAGE_OFFSET: usize = 0x1C;
 
 /// The asset tree the `load_*` functions read: a disc image installed before boot (the web drop
@@ -924,6 +925,18 @@ pub fn load_armos_model() -> Option<ActorModel> {
     })
 }
 
+/// `linktexbci4.bti` from `Link.arc`, the casual clothes face sheet.
+pub fn load_casual_face() -> Option<crate::j3d::bdl::RoomTexture> {
+    let root = AssetRoot::from_env().ok()?;
+    let archive = root.read_archive("files/res/Object/Link.arc").ok()?;
+    let image = crate::bti::decode(archive.read("linktexbci4.bti").ok()?)?;
+    Some(crate::j3d::bdl::RoomTexture {
+        width: image.width as u32,
+        height: image.height as u32,
+        rgba: image.pixels,
+    })
+}
+
 pub fn load_ba_model() -> Option<ActorModel> {
     let mesh = load_actor_model_entry(BA_ARCHIVE, BA_MODEL_ENTRY)?;
     let anms = AnmArchive::open(BA_OBJECT_ARCHIVE).ok()?;
@@ -1552,13 +1565,7 @@ pub fn msg_table_from_bmg(data: &[u8], table: &mut crate::sim::msg::MsgTable) ->
     for index in 0..count {
         let entry = info + 0x10 + index * 0x18;
         let offset = read_u32(data, entry)?;
-        let msg_no = read_u16(data, entry + 4)?;
-        let (Some(textbox_type), Some(draw_type)) = (
-            data.get(entry + 0x0C).copied(),
-            data.get(entry + 0x0D).copied(),
-        ) else {
-            return None;
-        };
+        let header = crate::text::MesgEntry::parse(data, entry)?;
         let text = match usize::try_from(offset)
             .ok()
             .filter(|&offset| offset < blob.len())
@@ -1570,11 +1577,13 @@ pub fn msg_table_from_bmg(data: &[u8], table: &mut crate::sim::msg::MsgTable) ->
         table.insert(
             group,
             crate::sim::msg::MsgEntry {
-                msg_no: u32::from(msg_no),
+                msg_no: u32::from(header.msg_no),
                 data_offs: offset,
                 text,
-                draw_type,
-                textbox_type,
+                draw_type: header.draw_type,
+                textbox_type: header.textbox_type,
+                textbox_position: header.textbox_position,
+                text_alignment: header.text_alignment,
                 lines: MSG_LINE_MAX,
             },
         );
@@ -1774,6 +1783,15 @@ pub fn load_weather_textures(stage: &str) -> Vec<Option<(Vec<u8>, u32, u32)>> {
         pages.push(cloud_tex(&name).or_else(|| cloud_tex(&fallback)));
     }
     pages
+}
+
+/// `b_wyurayura_tex1.bti`, the indirect wave sheet sampled through
+/// `GXSetTevIndWarp` (`d_a_sea.cpp:726-760`; HD `d_a_sea.cpp:1514-1560`).
+pub fn load_sea_yura_texture() -> Option<(Vec<u8>, u32, u32)> {
+    let root = AssetRoot::from_env().ok()?;
+    let archive = root.read_archive(OBJECT_ALWAYS).ok()?;
+    let image = crate::bti::decode(archive.read(SEA_YURA_ENTRY).ok()?)?;
+    Some((image.pixels, image.width as u32, image.height as u32))
 }
 
 pub fn load_sea_shade() -> Option<f32> {

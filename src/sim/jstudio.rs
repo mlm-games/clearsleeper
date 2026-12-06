@@ -190,7 +190,7 @@ struct SequenceState {
     sequence: Option<usize>,
     sequence_next: Option<usize>,
     wait: u32,
-    suspend: u32,
+    suspend: i32,
 }
 
 impl SequenceState {
@@ -2975,6 +2975,11 @@ impl DemoTimeline for Timeline {
         self.suspended_at_start
     }
 
+    fn resume_message(&mut self) {
+        // tww d_mesg.cpp:2585-2586 and stb.h:144-146; wwhd JStudio/JST_timeline.cpp:189,242.
+        self.control.suspend = self.control.suspend.wrapping_sub(1);
+    }
+
     fn take_gaps(&mut self) -> Vec<DemoCommandGap> {
         std::mem::take(&mut self.gaps)
     }
@@ -3203,7 +3208,7 @@ fn process_sequence<H: TrackHooks + ?Sized>(
             }
         }
         // `suspend(val)` - `stb.h:72`: `_20` is a u32 that wraps.
-        4 => state.suspend = state.suspend.wrapping_add(sign_extend_24(param) as u32),
+        4 => state.suspend = state.suspend.wrapping_add(sign_extend_24(param)),
         0x80 => {
             let start = sequence + 4;
             let end = start + param as usize;

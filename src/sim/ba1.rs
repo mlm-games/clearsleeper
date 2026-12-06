@@ -3015,10 +3015,13 @@ pub struct Msg<'w, 's> {
 pub fn control(
     mut world: World,
     mut msg: Msg,
+    pad: Res<super::intent::PadButtons>,
     others: Query<(Entity, &Actor, Option<&super::npc_fa1::NpcFa1>), Without<Ba1>>,
     mut actors: Query<(Entity, &mut Actor, &mut Ba1)>,
 ) {
     let mut player = msg.players.iter_mut().next();
+    let talk_target = world.attention.lockon_target(0);
+    let event_running = msg.info.event_run_check();
     let clear_count = msg.text_flags.clear_count;
     let archive = msg
         .archive
@@ -3079,7 +3082,7 @@ pub fn control(
             text: &mut text,
             attention: world.attention.chk_attention(entity),
             demo_accept: false,
-            talk_command: false,
+            talk_command: pad.trig.a && !event_running && talk_target == Some(entity),
             talk_xy: false,
             present_done: false,
             present_item: ITEM_NONE,

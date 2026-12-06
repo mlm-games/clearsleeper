@@ -267,6 +267,9 @@ pub fn load_fonts(fonts: &mut FontBank) {
 
 pub fn control(
     archive: Option<Res<crate::assets::MsgArchives>>,
+    pad: Res<crate::sim::intent::PadButtons>,
+    move_intent: Res<crate::sim::intent::MoveIntent>,
+    c_stick: Res<crate::sim::intent::CStick>,
     mut procs: ResMut<MsgProcs>,
     mut info: ResMut<MsgGameInfo>,
     mut driver: ResMut<TextDriver>,
@@ -275,6 +278,17 @@ pub fn control(
     mut fonts: ResMut<FontBank>,
 ) {
     load_fonts(&mut fonts);
+    // tww d_mesg.cpp:2493-2514 and wwhd hd_screen_msg_only2.cpp:242-286 read the
+    // live pad before they advance a message. The sim keeps the trigger edge in
+    // `PadButtons`, so mirror it into the text driver's stick snapshot here.
+    driver.stick = Stick {
+        pad0_y: move_intent.axis.y,
+        pad3_y: c_stick.axis.y,
+        pad0_x: move_intent.axis.x,
+        trig_a: pad.trig.a,
+        trig_b: pad.trig.b,
+        trigger: MsgStickFlags::default(),
+    };
     let pending = procs.procs().last().and_then(|proc| {
         let msg_no = match &proc.append {
             super::msgproc::MsgAppend::Class(params) => params.m_msg_no,

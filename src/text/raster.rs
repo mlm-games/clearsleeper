@@ -124,7 +124,7 @@ impl Canvas {
                     // produced (`JUTResFont.cpp:209-214`). The vertex alpha already
                     // carries the print's draw alpha (`J2DPrint.cpp:171-172`), so
                     // `alpha` is only the extra fade a caller adds on top.
-                    let coverage = f32::from(index) / 15.0 * vertex_alpha * (alpha as f32 / 255.0);
+                    let coverage = f32::from(index) / 255.0 * vertex_alpha * (alpha as f32 / 255.0);
                     self.blend(x, y, [color[0], color[1], color[2], 255], coverage);
                 }
             }
@@ -133,33 +133,14 @@ impl Canvas {
 }
 
 fn unswizzle_coverage(page: &[u8], width: usize, height: usize, format: u16) -> Vec<u8> {
-    const TILE: usize = 8;
-    let mut out = vec![0_u8; width * height];
-    let mut tile = 0_usize;
-    for block_y in 0..height / TILE {
-        for block_x in 0..width / TILE {
-            for row in 0..TILE {
-                for col in 0..TILE {
-                    let value = match format {
-                        0 => {
-                            let at = tile * TILE * TILE / 2 + row * (TILE / 2) + col / 2;
-                            let byte = page.get(at).copied().unwrap_or(0);
-                            if col % 2 == 0 { byte >> 4 } else { byte & 0x0F }
-                        }
-                        1 | 2 => {
-                            let at = tile * TILE * TILE + row * TILE + col;
-                            let byte = page.get(at).copied().unwrap_or(0);
-                            if format == 1 { byte >> 4 } else { byte & 0x0F }
-                        }
-                        _ => return Vec::new(),
-                    };
-                    out[(block_y * TILE + row) * width + block_x * TILE + col] = value;
-                }
-            }
-            tile += 1;
-        }
-    }
-    out
+    // tww JUTResFont.cpp:305-323 and wwhd JUTResFont.cpp's loadImage, GLY1 texture format.
+    let Ok(format) = u8::try_from(format) else {
+        return Vec::new();
+    };
+    crate::assets::gc_texture_to_rgba(format, width, height, page, &[])
+        .map_or_else(Vec::new, |rgba| {
+            rgba.chunks_exact(4).map(|pixel| pixel[3]).collect()
+        })
 }
 
 fn sample_uv(quad: &super::font::CharQuad, fx: f32, fy: f32, tex_w: f32, tex_h: f32) -> (i32, i32) {

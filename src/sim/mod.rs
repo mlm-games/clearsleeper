@@ -629,13 +629,13 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world.spawn((actor, sage2)).id()
     } else if aryll::is_aryll(&source.name) {
         let seer = aryll::Aryll::spawn(source.parameters);
-        world.spawn((actor, seer)).id()
+        world.spawn((actor, seer, lock::AttentionTarget)).id()
     } else if helmaroc::is_helmaroc(&source.name) {
         let bird = helmaroc::Helmaroc::spawn(source.parameters);
         world.spawn((actor, bird)).id()
     } else if ba1::is_ba1(&source.name) {
         let grandma = ba1::Ba1::spawn(source.parameters);
-        world.spawn((actor, grandma)).id()
+        world.spawn((actor, grandma, lock::AttentionTarget)).id()
     } else if floormaster::is_floormaster(&source.name) {
         let robot = floormaster::Floormaster::spawn(source.parameters);
         match crate::assets::load_actor_joints_entry(FLOORMASTER_ARCHIVE, FLOORMASTER_MODEL_ENTRY) {
@@ -1986,6 +1986,7 @@ pub fn build(
     sim.world
         .insert_resource(crate::assets::load_ba_anms().unwrap_or_default());
     sim.world.insert_resource(msg::MsgBox::default());
+    sim.world.insert_resource(demo::DemoPlayerShape::default());
     sim.world
         .insert_resource(event::PlaceNameRequest::default());
     sim.world

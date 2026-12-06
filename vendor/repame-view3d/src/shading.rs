@@ -170,6 +170,9 @@ impl ShadedBatch {
 /// frame state, not model state, so it has no place in that reference.
 pub fn material_fragment(model: &ShadingModel) -> Result<String, ShadingError> {
     model.validate()?;
+    if let Some(fragment) = model.forward_fragment {
+        return Ok(fragment.to_owned());
+    }
     let mut units: Vec<u8> = Vec::new();
     for stage in &model.stages {
         if !units.contains(&stage.tex_unit) {

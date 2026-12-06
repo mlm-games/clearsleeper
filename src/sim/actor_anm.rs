@@ -296,25 +296,53 @@ publish_actor!(
 // bind pose of the selected animation. Still far more faithful than a coloured box.
 // `a_resID_tbl`: sim `bck` → `dRes_ID_LS_BCK_*`
 // (tww/src/d/actor/d_a_npc_ls1.cpp:403-418).
-publish_actor!(
-    aryll,
-    super::aryll::Aryll,
-    "Ls",
-    |c: &super::aryll::Aryll| {
-        const IDS: [i32; 14] = [
-            0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB, 0x2, 0x4, 0x3, 0x1F, 0x1E, 0x1, 0x0,
-        ];
-        usize::try_from(c.bck)
+pub fn aryll(
+    entities: Query<(Entity, &super::actor::Actor, &super::aryll::Aryll)>,
+    demo: Option<Res<super::demo::DemoManager>>,
+    mut anms: ResMut<ActorAnms>,
+) {
+    const IDS: [i32; 14] = [
+        0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB, 0x2, 0x4, 0x3, 0x1F, 0x1E, 0x1, 0x0,
+    ];
+    for (entity, actor, aryll) in &entities {
+        // `daNpc_Ls1_c::demo` reads the demo slot's own BCK and frame while the
+        // awake cut drives her (tww d_a_npc_ls1.cpp:1783-1816, d_demo.cpp:186-256).
+        if let Some(demo) = demo.as_deref()
+            && actor.demo_actor_id != 0
+            && let Some(slot) = demo.actor(actor.demo_actor_id)
+            && slot.check(super::demo::ACTOR_ENABLE_ANM) != 0
+        {
+            let frame = if slot.check(super::demo::ACTOR_ENABLE_ANM_FRAME) != 0 {
+                slot.anm_frame()
+            } else {
+                0.0
+            };
+            anms.0.push(ActorAnm {
+                entity,
+                archive: "Ls",
+                bck: slot.anm_id() as i32,
+                frame,
+                looping: true,
+            });
+            continue;
+        }
+        let bck = usize::try_from(aryll.bck)
             .ok()
             .and_then(|i| IDS.get(i))
             .copied()
-            .unwrap_or(-1)
-    },
-    |_c: &super::aryll::Aryll| 0.0,
-    |_c: &super::aryll::Aryll| false,
-    0x0,
-    0x1F
-);
+            .unwrap_or(-1);
+        if bck < 0 || bck > 0x1F {
+            continue;
+        }
+        anms.0.push(ActorAnm {
+            entity,
+            archive: "Ls",
+            bck,
+            frame: 0.0,
+            looping: false,
+        });
+    }
+}
 publish_actor!(
     sage,
     super::sage::Sage,

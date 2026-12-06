@@ -3972,6 +3972,7 @@ fn package(
                     let angle = list.cut_float(cut, "OffsetAngY").unwrap_or(0.0);
                     pos.map(|pos| (pos, angle))
                 };
+                msg.cancel_demo();
                 match file_name {
                     Some(name) => {
                         // `demo_data` is the room's demo archive first and the stage archive
@@ -4048,6 +4049,7 @@ fn package(
                     run.wipe = 1;
                 } else {
                     props.demo.remove(props.actors);
+                    msg.cancel_demo();
                 }
             }
             if props.demo.mode() == demo::MODE_NONE {

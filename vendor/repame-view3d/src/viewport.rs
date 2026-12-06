@@ -69,6 +69,7 @@ pub struct Frame3d {
     /// default [`NEAR`](crate::NEAR)/[`FAR`](crate::FAR). Raise `far` for scenes whose
     /// geometry extends past the default 2000-unit horizon.
     pub clip: Option<[f32; 2]>,
+    pub view_matrix: Option<Mat4>,
     /// World-space mesh groups. Depth-tested groups occlude; groups with
     /// `depth_test = false` always draw (ground decals, editor gizmos).
     pub groups: Vec<MeshGroup>,
@@ -246,6 +247,7 @@ impl Default for Frame3d {
         Self {
             cam: OrbitCamera::default(),
             clip: None,
+            view_matrix: None,
             groups: Vec::new(),
             materials: Vec::new(),
             uploads: Vec::new(),
@@ -288,10 +290,12 @@ impl Frame3d {
     /// the depth range. The viewport draws with this same matrix, so a game that sets
     /// `clip` sees exactly the projection it asked for.
     pub fn view_proj(&self, aspect: f32) -> Mat4 {
-        match self.clip {
-            Some([near, far]) => self.cam.view_proj_clipped(aspect, near, far),
-            None => self.cam.view_proj(aspect),
-        }
+        let [near, far] = self.clip.unwrap_or([crate::NEAR, crate::FAR]);
+        self.cam.proj_matrix_clipped(aspect, near, far) * self.view_matrix()
+    }
+
+    fn view_matrix(&self) -> Mat4 {
+        self.view_matrix.unwrap_or_else(|| self.cam.view_matrix())
     }
 
     /// Push one mesh group into the snapshot.
@@ -1048,7 +1052,7 @@ impl WgpuCallback for GpuViewport3d {
                 batch.set_rig_clipped(
                     &rig,
                     eye.into(),
-                    self.input.cam.view_matrix(),
+                    self.input.view_matrix(),
                     view_proj.inverse(),
                     near,
                     far,

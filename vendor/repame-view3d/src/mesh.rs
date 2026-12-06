@@ -101,6 +101,9 @@ pub struct MeshGroup {
     pub indices: Vec<u32>,
     /// Opaque geometry occludes when true. False draws on top.
     pub depth_test: bool,
+    /// Depth-only prepass: writes depth with no colour (the GC Vrkumo pass).
+    pub depth_only: bool,
+    pub background: bool,
     /// Which faces this group culls. Defaults to back faces.
     pub cull_mode: CullMode,
 }
@@ -124,6 +127,8 @@ impl Default for MeshGroup {
             material_index: usize::MAX,
             indices: Vec::new(),
             depth_test: false,
+            depth_only: false,
+            background: false,
             cull_mode: CullMode::default(),
         }
     }

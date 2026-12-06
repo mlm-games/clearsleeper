@@ -591,7 +591,8 @@ fn store_demo_view(demo: &DemoCamera, camera: &mut Camera) {
         bank = -demo.roll().to_radians();
     }
     if demo.check(CAMERA_ENABLE_PROJ_FOVY) {
-        fovy = demo.fovy();
+        // tww/d_camera.cpp:7900-7902; wwhd/d_camera_proc.cpp:1054-1055.
+        fovy = demo.fovy().to_radians();
     }
     view.aim_rolled(eye, center, up, fovy, bank);
 }

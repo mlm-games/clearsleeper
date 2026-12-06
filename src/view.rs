@@ -1,7 +1,7 @@
 use glam::{Mat4, Vec2, Vec3};
 use repame_view3d::{
     BatchDesc, CullMode, Frame3d, MeshGroup, OrbitCamera, Rgb, SceneFilter, SceneUpload,
-    SkinnedMesh,
+    ShadingModel, SkinnedMesh, TevStage,
 };
 
 use crate::assets::WeatherPage;
@@ -14,6 +14,30 @@ const GROUND: Rgb = [0.24, 0.42, 0.22];
 const WALL: Rgb = [0.48, 0.20, 0.20];
 const WALL_HEIGHT: f32 = 30.0;
 const WALL_THICKNESS: f32 = 8.0;
+
+/// `b_sea_tex0and2.bti` is 256x256 and `b_wyurayura_tex1.bti` is 64x64 inside
+/// the renderer's 512x512 page. The yura scroll rides in `kcolors[3].y` and
+/// the cell's flatness in `.z`.
+const SEA_WARP_FRAGMENT: &str = r#"
+@fragment
+fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+    let sea_page = i32(page_of(0u) + 0.5);
+    let yura_page = i32(page_of(1u) + 0.5);
+    let scroll = material.kcolors[3];
+    let yura_uv = fract(in.uv + vec2<f32>(scroll.x, scroll.y)) * vec2<f32>(0.125, 0.125);
+    let yura = textureSampleLevel(scene_tex, scene_smp, yura_uv, yura_page, 0.0);
+    let delta = (yura.rg * 2.0 - vec2<f32>(1.0, 1.0)) * 0.15;
+    let warped = fract(in.uv + delta) * vec2<f32>(0.5, 0.5);
+    let wave = textureSampleLevel(scene_tex, scene_smp, warped, sea_page, 0.0);
+    let flat = clamp(scroll.z, 0.0, 1.0);
+    let tint = mix(vec3<f32>(1.0), in.color, 0.4 + 0.6 * flat);
+    var outColor = in.color * wave.rgb * mix(vec3<f32>(0.85), tint, wave.r);
+    let fog_t = clamp((in.view_depth - material.fog_range.x) / max(material.fog_range.y - material.fog_range.x, 1e-6), 0.0, 1.0) * material.fog.a;
+    outColor = mix(outColor, vec4<f32>(material.fog.rgb, outColor.a), fog_t);
+    let rgb = repame_tonemap(outColor.rgb, camera.fog_range.z, camera.fog_range.w);
+    return vec4<f32>(rgb, in.alpha);
+}
+"#;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActorKind {
@@ -183,6 +207,8 @@ pub struct SceneSnapshot {
     /// the sword to its back scabbard (`tww/src/d/actor/d_a_player_main.cpp:1269-1276`).
     pub item_in_use: bool,
     pub player_anm: Option<PlayerAnm>,
+    /// The demo's `ENABLE_SHAPE` value; `1` is Link's casual outfit with the wig.
+    pub casual_clothes: bool,
     /// `checkPlayerNoDraw()` (`d_a_player_main.h:1980`), the gate the player's own draw takes
     /// before it submits its model: something raised `daPyFlg0_NO_DRAW`, or the camera carries
     /// `dCamAttnStts_SUBJECT_e` ([`crate::sim::camera::Camera::publish_attention`]).
@@ -248,6 +274,7 @@ pub struct OrientedWeatherView {
     pub page: WeatherPage,
     pub textured: bool,
     pub depth_test: bool,
+    pub background: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -258,6 +285,8 @@ pub struct SeaView {
     pub color: [f32; 3],
     /// UV scroll for the wave texture, from the frame counter (`d_a_sea.cpp:113-130`).
     pub scroll: [f32; 2],
+    /// The cell's flatness, used for the retail KCOLOR blend.
+    pub flat: f32,
 }
 
 pub fn sim_yaw_for_camera(cam_yaw: f32) -> f32 {
@@ -471,6 +500,7 @@ pub fn build_frame_with_actor(
     blur: Option<&SwordBlurDraw<'_>>,
     weather_textures: &[Option<(Vec<u8>, u32, u32)>],
     sea_texture: Option<&(Vec<u8>, u32, u32)>,
+    sea_yura_texture: Option<&(Vec<u8>, u32, u32)>,
 ) -> Frame3d {
     let mut frame = Frame3d {
         cam,
@@ -492,7 +522,11 @@ pub fn build_frame_with_actor(
             } else {
                 weather_textures.len()
             },
-            usize::from(sea_texture.is_some()),
+            if sea_texture.is_some() && sea_yura_texture.is_some() {
+                2
+            } else {
+                usize::from(sea_texture.is_some())
+            },
         ),
         // Retail culls by the view frustum (`J3DShape` / `J3DViewMtx`); the GameCube has
         // no hierarchical-Z test, so the engine's armed-by-default occlusion feed would
@@ -509,13 +543,40 @@ pub fn build_frame_with_actor(
         + hair.map_or(0, |h| used_pages(h).len()) as u32
         + hands.map_or(0, |h| used_pages(h).len()) as u32
         + held.iter().map(|p| used_pages(p.mesh).len()).sum::<usize>() as u32
-        + npcs.iter().map(|n| used_pages(n.mesh).len()).sum::<usize>() as u32
+        + npcs
+            .iter()
+            .map(|n| {
+                used_pages(n.mesh).len() + n.cloth.map_or(0, |(_, mesh)| used_pages(mesh).len())
+            })
+            .sum::<usize>() as u32
         + u32::from(blur.is_some())
         + if snapshot.billboards.is_empty() && snapshot.oriented_weather.is_empty() {
             0
         } else {
             weather_textures.len() as u32
         };
+    // `GXSetTevIndWarp` on the sea material (tww d_a_sea.cpp:726-760, HD
+    // d_a_sea.cpp:1514-1560). Unit 0 is the sea sheet, unit 1 the yura sheet;
+    // the fragment warps unit 0's UVs by the yura texel through GX's 0.3
+    // matrix with exponent -1, i.e. a 0.15 offset from the signed texel.
+    let sea_material = if sea_texture.is_some() && sea_yura_texture.is_some() {
+        let mut model = ShadingModel::default();
+        model.stages[0].page = sea_page;
+        model.stages.push(TevStage {
+            tex_unit: 1,
+            page: sea_page + 1,
+            ..TevStage::default()
+        });
+        if let Some(sea) = &snapshot.sea {
+            model.kcolors[3] = [sea.scroll[0], sea.scroll[1], sea.flat, 0.0];
+        }
+        model.forward_fragment = Some(SEA_WARP_FRAGMENT);
+        let index = frame.materials.len();
+        frame.materials.push(model);
+        Some(index)
+    } else {
+        None
+    };
     match room {
         Some(room) => {
             for group in &room.groups {
@@ -540,11 +601,34 @@ pub fn build_frame_with_actor(
         None => frame.push(ground_group(snapshot)),
     }
     if let Some(sea) = &snapshot.sea {
-        frame.push(sea_group(sea, eye, sea_texture.map(|_| sea_page)));
+        // tww d_a_sea.cpp:680-812 draws a flat far surface beyond the wave grid;
+        // the grid alone stops at 52 units of 800 and leaves the horizon empty.
+        frame.push(sea_far_group(
+            sea,
+            eye,
+            sea_texture.map(|_| sea_page),
+            sea_material,
+        ));
+        frame.push(sea_group(
+            sea,
+            eye,
+            sea_texture.map(|_| sea_page),
+            sea_material,
+        ));
     }
     if let Some((rgba, width, height)) = sea_texture {
         frame.uploads.push(SceneUpload {
             page: sea_page,
+            x: 0,
+            y: 0,
+            w: *width,
+            h: *height,
+            rgba: rgba.clone(),
+        });
+    }
+    if let Some((rgba, width, height)) = sea_yura_texture {
+        frame.uploads.push(SceneUpload {
+            page: sea_page + 1,
             x: 0,
             y: 0,
             w: *width,
@@ -876,6 +960,16 @@ pub fn build_frame_with_actor(
             }
         }
         let eye = cam.eye();
+        let page_uv = |page: crate::assets::WeatherPage| {
+            let (width, height) = weather_textures
+                .get(page.index())
+                .and_then(|texture| texture.as_ref())
+                .map(|(_, width, height)| (*width, *height))
+                .unwrap_or((LAYER_SIZE as u32, LAYER_SIZE as u32));
+            let u = width as f32 / LAYER_SIZE as f32;
+            let v = height as f32 / LAYER_SIZE as f32;
+            [[0.0, 0.0], [u, 0.0], [u, v], [0.0, v]]
+        };
         for board in &snapshot.billboards {
             let forward = (eye - board.pos).normalize_or(Vec3::Z);
             let right = Vec3::Y.cross(forward);
@@ -907,7 +1001,7 @@ pub fn build_frame_with_actor(
                     [c.x, c.y, c.z],
                     [d.x, d.y, d.z],
                     board.color,
-                    [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+                    page_uv(board.page),
                 );
             } else {
                 group.push_quad(
@@ -921,11 +1015,35 @@ pub fn build_frame_with_actor(
             frame.push(group);
         }
         for quad in &snapshot.oriented_weather {
+            // GC's Vrkumo pass 0 writes depth with colour updates off for
+            // cloud texels whose alpha is at least 0.2 (`d_kankyo_rain.cpp:5619-5630`).
+            if quad.background && quad.textured && quad.alpha >= 0.2 {
+                let mut prepass = MeshGroup {
+                    alpha: quad.alpha,
+                    alpha_cutoff: 0.2,
+                    texture_page: weather_base + quad.page.index() as u32,
+                    depth_test: true,
+                    depth_only: true,
+                    background: true,
+                    cull_mode: CullMode::None,
+                    ..MeshGroup::default()
+                };
+                prepass.push_quad_textured(
+                    quad.corners[0],
+                    quad.corners[1],
+                    quad.corners[2],
+                    quad.corners[3],
+                    quad.color,
+                    page_uv(quad.page),
+                );
+                frame.push(prepass);
+            }
             let mut group = MeshGroup {
                 alpha: quad.alpha,
                 texture_page: weather_base + quad.page.index() as u32,
                 transparent: true,
                 depth_test: quad.depth_test,
+                background: quad.background,
                 cull_mode: CullMode::None,
                 ..MeshGroup::default()
             };
@@ -936,7 +1054,7 @@ pub fn build_frame_with_actor(
                     quad.corners[2],
                     quad.corners[3],
                     quad.color,
-                    [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+                    page_uv(quad.page),
                 );
             } else {
                 group.push_quad(
@@ -1543,11 +1661,89 @@ fn room_group(room: &RoomMesh, group: &RoomGroup, tick: u64) -> MeshGroup {
     }
 }
 
-fn sea_group(sea: &SeaView, eye: Vec3, page: Option<u32>) -> MeshGroup {
+fn sea_far_group(
+    sea: &SeaView,
+    eye: Vec3,
+    page: Option<u32>,
+    material: Option<usize>,
+) -> MeshGroup {
+    // tww d_a_sea.cpp:927-1190 and wwhd d_a_sea.cpp:1514-1810: four flat
+    // skirt bands carry the surface from the wave grid to the horizon.
+    use crate::sim::sea::{BASE_HEIGHT, GRID_CELLS, GRID_SIZE};
+    let mut group = MeshGroup {
+        alpha: 1.0,
+        texture_page: page.unwrap_or(0),
+        material_index: material.unwrap_or(usize::MAX),
+        ..MeshGroup::default()
+    };
+    let half_grid = GRID_CELLS as f32 * GRID_SIZE * 0.5;
+    let far = 450_000.0;
+    let step = 225_000.0;
+    let normal = [0.0, 1.0, 0.0];
+    let uv = |x: f32, z: f32| {
+        let wrap = |value: f32| (value / 2000.0).rem_euclid(1.0);
+        [wrap(x), wrap(z)]
+    };
+    let mut strip = |x0: f32, z0: f32, x1: f32, z1: f32| {
+        let corners = [
+            [x0, BASE_HEIGHT, z0],
+            [x1, BASE_HEIGHT, z0],
+            [x1, BASE_HEIGHT, z1],
+            [x0, BASE_HEIGHT, z1],
+        ];
+        let tex = [uv(x0, z0), uv(x1, z0), uv(x1, z1), uv(x0, z1)];
+        if page.is_some() {
+            group.push_quad_lit_textured(
+                corners[0], corners[1], corners[2], corners[3], sea.color, normal, tex,
+            );
+        } else {
+            group.push_quad_lit(
+                corners[0], corners[1], corners[2], corners[3], sea.color, normal,
+            );
+        }
+    };
+    for sign in [-1.0, 1.0] {
+        for band in 0..2 {
+            let near = half_grid + band * step;
+            let far_edge = (near + step).min(far);
+            if near >= far_edge {
+                continue;
+            }
+            let (z0, z1) = if sign < 0.0 {
+                (-far_edge, -near)
+            } else {
+                (near, far_edge)
+            };
+            strip(
+                sea.origin.x - far,
+                z0 + sea.origin.y,
+                sea.origin.x + far,
+                z1 + sea.origin.y,
+            );
+            let (x0, x1) = if sign < 0.0 {
+                (-far_edge, -near)
+            } else {
+                (near, far_edge)
+            };
+            strip(
+                x0 + sea.origin.x,
+                sea.origin.y - far,
+                x1 + sea.origin.x,
+                sea.origin.y + far,
+            );
+        }
+    }
+    let _ = eye;
+    group
+}
+
+fn sea_group(sea: &SeaView, eye: Vec3, page: Option<u32>, material: Option<usize>) -> MeshGroup {
     use crate::sim::sea::GRID_SIZE;
-    let reach = repame_view3d::FAR + GRID_SIZE;
-    let reach = reach * reach;
-    let mut group = MeshGroup::default();
+    let reach = 450_000.0f32 * 450_000.0;
+    let mut group = MeshGroup {
+        material_index: material.unwrap_or(usize::MAX),
+        ..MeshGroup::default()
+    };
     for z in 0..sea.side.saturating_sub(1) {
         for x in 0..sea.side.saturating_sub(1) {
             let x0 = sea.origin.x + x as f32 * GRID_SIZE;
@@ -1585,13 +1781,15 @@ fn sea_group(sea: &SeaView, eye: Vec3, page: Option<u32>) -> MeshGroup {
             let normal = [normal[0] / length, normal[1] / length, normal[2] / length];
             // One texture repeat per grid cell, scrolled by the frame's wave phase so the
             // surface reads as moving water rather than a flat sheet (`d_a_sea.cpp:113-130`).
-            let u0 = x as f32 + sea.scroll[0];
-            let v0 = z as f32 + sea.scroll[1];
+            // Retail tex0 uses world XZ scaled by 1/2000 (`d_a_sea.cpp:866`);
+            // the warp and both scrolls are applied by the fragment stage.
+            let u0 = x0 / 2000.0;
+            let v0 = z0 / 2000.0;
             let uv = [
                 [u0, v0],
-                [u0 + 1.0, v0],
-                [u0 + 1.0, v0 + 1.0],
-                [u0, v0 + 1.0],
+                [u0 + GRID_SIZE / 2000.0, v0],
+                [u0 + GRID_SIZE / 2000.0, v0 + GRID_SIZE / 2000.0],
+                [u0, v0 + GRID_SIZE / 2000.0],
             ];
             if page.is_some() {
                 group.push_quad_lit_textured(

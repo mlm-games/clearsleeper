@@ -117,7 +117,17 @@ pub struct Lock {
 /// `attention_info` - its flags, its attention point and its own distance row - and the port
 /// has none of that, so it stands the registration in with the hit points a foe carries and
 /// reads the actor's own position for the attention point.
-type Registered<'w, 's, 'a> = Query<'w, 's, (Entity, &'a Actor), (Without<Ship>, With<HitPoints>)>;
+/// A non-hostile actor that the attention manager can still lock onto for
+/// speech (`d_a_npc_ba1.cpp:226-228`, `d_a_npc_ls1.cpp` attention flags).
+#[derive(Component, Debug, Default)]
+pub struct AttentionTarget;
+
+type Registered<'w, 's, 'a> = Query<
+    'w,
+    's,
+    (Entity, &'a Actor),
+    (Without<Ship>, Or<(With<HitPoints>, With<AttentionTarget>)>),
+>;
 
 impl Lock {
     /// `dAttention_c::LockonTarget`, `d_attention.cpp:995-1004`.
@@ -484,7 +494,7 @@ pub fn control(
     swim: Res<Swim>,
     jump: Res<Jump>,
     proc: Option<Res<super::link_proc::LinkProc>>,
-    actors: Query<(Entity, &Actor), (Without<Ship>, With<HitPoints>)>,
+    actors: Registered<'_, '_, '_>,
     mut lock: ResMut<Lock>,
     mut players: Query<&mut Player>,
 ) {
