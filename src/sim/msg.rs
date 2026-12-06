@@ -359,7 +359,7 @@ impl MsgBox {
 
     fn typing_tick(&mut self, pressed: bool) {
         if self.demo {
-            self.wait_timer = self.wait_timer.saturating_sub(1);
+            self.wait_timer = self.wait_timer.saturating_sub(1).max(0);
         }
         if self.draw_type == 0 && pressed {
             // `dMesg_tSequenceProcessor::do_isReady` (`d_mesg.cpp:290-323`) sets the
@@ -368,13 +368,13 @@ impl MsgBox {
             if !self.demo {
                 self.instant = true;
             }
-            if !self.auto_send && !self.hand_send && self.wait_timer != 0 {
+            if !self.auto_send && !self.hand_send && self.wait_timer > 0 {
                 self.wait_timer = 0;
             }
         } else if self.draw_type == 1 {
             self.instant = true;
         }
-        if !self.auto_send && !self.hand_send && self.wait_timer != 0 {
+        if !self.auto_send && !self.hand_send && self.wait_timer > 0 {
             self.wait_timer -= 1;
         } else {
             self.string_set();
