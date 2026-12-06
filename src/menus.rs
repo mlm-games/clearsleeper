@@ -110,6 +110,8 @@ pub struct Menu {
     pub name_entry: String,
     pub name_confirm: Rc<Cell<bool>>,
     pub name_slot: usize,
+    /// The pad has moved the name cursor to the END cell (`d_s_name.cpp:1327-1342`).
+    pub name_end: bool,
     pub fs: crate::ui_file_select::FileSelect,
     pub card: crate::ui_menu_save::MemCard,
     pub shot: std::cell::Cell<Option<repose_core::ImageHandle>>,
@@ -138,6 +140,7 @@ impl Menu {
             name_entry: String::new(),
             name_confirm: Rc::new(Cell::new(false)),
             name_slot: 0,
+            name_end: false,
             fs: crate::ui_file_select::FileSelect::default(),
             card: crate::ui_menu_save::MemCard::default(),
             shot: std::cell::Cell::new(None),
@@ -520,7 +523,9 @@ pub fn name_entry_view(menu: &Menu) -> View {
             .size(Sp(28.0))
             .color(Color::from_hex(CURSOR_HEX)),
         Text(name).size(Sp(36.0)).color(Color::from_hex(TITLE_HEX)),
-        hint("A-Z: type   Backspace: delete   Enter: confirm   Escape: cancel"),
+        hint(
+            "A-Z: type   Backspace: delete   Enter: confirm   Escape: cancel   Pad: A type, START end",
+        ),
         Button(
             Modifier::new(),
             {

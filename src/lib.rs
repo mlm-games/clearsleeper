@@ -1452,11 +1452,30 @@ impl App {
             }
         }
         if self.menu.screen == menus::Screen::NameEntry && window_focused {
-            for key in held
+            let pad = self.sim.world.resource::<sim::intent::PadButtons>().trig;
+            if pad.start {
+                self.menu.name_end = true;
+            }
+            let mut pressed: Vec<PhysicalKey> = held
                 .iter()
                 .copied()
                 .filter(|key| !self.menu_prev.contains(key))
-            {
+                .collect();
+            if pad.a {
+                if self.menu.name_end {
+                    pressed.push(PhysicalKey::Enter);
+                } else if self.menu.name_entry.len() < 8 {
+                    self.menu.name_entry.push('A');
+                }
+            }
+            if pad.b {
+                if self.menu.name_end {
+                    self.menu.name_end = false;
+                } else {
+                    pressed.push(PhysicalKey::Backspace);
+                }
+            }
+            for key in pressed {
                 if let Some(letter) = letter_key(key) {
                     if self.menu.name_entry.len() < 8 {
                         self.menu.name_entry.push(letter);
@@ -1763,6 +1782,7 @@ impl App {
         // (tww d_s_name.cpp:1165-1171, HD d_file_select.cpp:669-678).
         self.menu.name_entry = save::DEFAULT_NAME.to_owned();
         self.menu.name_slot = slot;
+        self.menu.name_end = false;
         self.menu.screen = menus::Screen::NameEntry;
     }
 
