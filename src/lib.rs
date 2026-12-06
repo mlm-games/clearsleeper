@@ -622,6 +622,120 @@ fn open_input_log() -> Option<std::fs::File> {
     Some(file)
 }
 
+/// The tape `CS_INPUT` names: the same lines BlueWake prints under
+/// `BLUEWAKE_PAD_TRACE=1`, replayed one retrace at a time instead of the live pad.
+#[cfg(not(target_arch = "wasm32"))]
+fn open_input_tape() -> Option<input_tape::InputTape> {
+    let path = std::env::var_os("CS_INPUT").filter(|value| !value.is_empty())?;
+    let parsed = std::fs::read_to_string(&path)
+        .map_err(|error| error.to_string())
+        .and_then(|text| input_tape::InputTape::parse(&text).map_err(|error| error.to_string()));
+    match parsed {
+        Ok(tape) => Some(tape),
+        Err(error) => {
+            eprintln!("clearsleeper: CS_INPUT {}: {error}", path.to_string_lossy());
+            std::process::exit(1);
+        }
+    }
+}
+
+/// `CS_CAPTURE_DIR` turns a run into a headless frame dump: the tape is stepped at the
+/// retail 60 Hz and the composed frame is rendered offscreen every `CS_CAPTURE_INTERVAL`
+/// retraces, into a PPM series `CS_CAPTURE_START`..`CS_CAPTURE_LIMIT`.
+#[cfg(not(target_arch = "wasm32"))]
+struct CaptureOptions {
+    dir: std::path::PathBuf,
+    start: u64,
+    interval: u64,
+    limit: u64,
+    width: u32,
+    height: u32,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn capture_options() -> Option<CaptureOptions> {
+    let dir = std::path::PathBuf::from(std::env::var_os("CS_CAPTURE_DIR")?);
+    let number = |key: &str, default: u64| {
+        std::env::var(key)
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(default)
+    };
+    let size = std::env::var("CS_WINDOW")
+        .ok()
+        .and_then(|value| {
+            let (width, height) = value.split_once('x')?;
+            Some((width.parse().ok()?, height.parse().ok()?))
+        })
+        .unwrap_or((1280, 720));
+    Some(CaptureOptions {
+        dir,
+        start: number("CS_CAPTURE_START", 0),
+        interval: number("CS_CAPTURE_INTERVAL", 30).max(1),
+        limit: number("CS_CAPTURE_LIMIT", 24_000),
+        width: size.0,
+        height: size.1,
+    })
+}
+
+/// Replays the tape one line per retrace and dumps the composed frames. No window, no
+/// audio: the offscreen renderer is the only output.
+#[cfg(not(target_arch = "wasm32"))]
+fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: CaptureOptions) {
+    use std::time::Duration;
+
+    let _ = std::fs::create_dir_all(&capture.dir);
+    let mut sched = repose_core::runtime::Scheduler::new();
+    sched.size = (capture.width, capture.height);
+    let mut shot = match shot::Shot::new(capture.width, capture.height) {
+        Ok(shot) => shot,
+        Err(error) => {
+            eprintln!("clearsleeper: capture renderer unavailable: {error}");
+            return;
+        }
+    };
+    let dt = Duration::from_secs_f64(1.0 / 60.0);
+    loop {
+        let retrace = app.frame;
+        if let Some(tape) = &tape {
+            app.stage_pad_state(&tape.state_at(retrace));
+        }
+        app.stage_camera();
+        app.advance(dt);
+        if retrace >= capture.start && (retrace - capture.start) % capture.interval == 0 {
+            let ctx = repose_core::RenderContext::new();
+            match shot.app_rgba(&app, &mut sched, &ctx) {
+                Ok(rgba) => {
+                    let path = capture.dir.join(format!("frame-{retrace:06}.ppm"));
+                    if let Err(error) = shot::write_ppm(&path, capture.width, capture.height, &rgba)
+                    {
+                        eprintln!("clearsleeper: capture write {}: {error}", path.display());
+                    }
+                    let demo = app
+                        .sim
+                        .world
+                        .get_resource::<sim::demo::DemoManager>()
+                        .and_then(|demo| demo.camera())
+                        .map(|camera| (camera.fovy(), camera.target()));
+                    let msg = app
+                        .sim
+                        .world
+                        .get_resource::<sim::msg::MsgBox>()
+                        .map(|msg| (msg.message_code(), msg.status(), msg.is_demo()));
+                    eprintln!(
+                        "[capture] retrace={retrace} screen={:?} demo_cam={demo:?} msg={msg:?}",
+                        app.menu.screen
+                    );
+                }
+                Err(error) => eprintln!("clearsleeper: capture {retrace} failed: {error}"),
+            }
+        }
+        if retrace >= capture.limit {
+            break;
+        }
+    }
+}
+
 /// The held keys with the on-screen controls' keys added, or nothing when the controls
 /// are not standing in for a key.
 fn virtual_keys(held: &HashSet<PhysicalKey>, keys: &[PhysicalKey]) -> Option<HashSet<PhysicalKey>> {
@@ -5480,6 +5594,17 @@ pub fn run() {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    let tape = open_input_tape();
+    #[cfg(target_arch = "wasm32")]
+    let tape: Option<input_tape::InputTape> = None;
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if let Some(capture) = capture_options() {
+            run_capture(App::new_live(), tape, capture);
+            return;
+        }
+    }
     let mut app = App::new_live();
     let mut last = Instant::now();
     let root = move |sched: &mut repose_core::runtime::Scheduler,
@@ -5488,7 +5613,11 @@ pub fn run() {
         let now = Instant::now();
         let dt = now.duration_since(last).min(Duration::from_secs_f32(0.25));
         last = now;
-        app.stage_polled(sched);
+        if let Some(tape) = &tape {
+            app.stage_pad_state(&tape.state_at(app.frame));
+        } else {
+            app.stage_polled(sched);
+        }
         app.stage_camera();
         app.advance(dt);
         app.pump_audio(dt);
