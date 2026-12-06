@@ -1835,7 +1835,7 @@ pub fn build(
     sim.world
         .insert_resource(crate::text::driver::TextScreen::default());
     sim.world
-        .insert_resource(crate::text::driver::TextDriver::default());
+        .get_resource_or_insert_with(crate::text::driver::TextDriver::default);
     sim.world
         .insert_resource(crate::text::msgproc::MsgFlags::default());
     sim.world

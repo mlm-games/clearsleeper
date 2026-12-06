@@ -5252,8 +5252,8 @@ impl App {
         // `dScnKy_env_light_c::init`'s time arms (`d_kankyo.cpp:467-481`): the pending time a cut
         // asked for with `dKy_set_nexttime` (`d_event_data.cpp:45-46`) becomes the clock as the
         // next stage mounts and the pending slot goes back to `-1.0f`, then the new stage's own
-        // `dStage_stagInfo_GetTimeH` write (`:472-475`), then the event-night-stop zero
-        // (`:479-481`).
+        // `dStage_stagInfo_GetTimeH` write (`d_kankyo.cpp:472-475`), then the event-night-stop
+        // zero (`d_kankyo.cpp:479-481`).
         let flags = self
             .sim
             .world

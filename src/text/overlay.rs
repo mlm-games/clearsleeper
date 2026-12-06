@@ -519,7 +519,7 @@ pub fn bind_message_screens(world: &mut bevy_ecs::prelude::World) {
     let talk = Assets::load_from(&root, "files/res/Msg/msgres.arc", None, "hukidashi_00.blo");
     if let Some(talk) = &talk {
         let screen = &talk.screen;
-        let mut driver = world.resource_mut::<super::driver::TextDriver>();
+        let mut driver = world.get_resource_or_insert_with(super::driver::TextDriver::default);
         // tww d_meter.cpp:374-414; the port's generic `MsgHio` default is not the
         // message window's HIO, so Grandma's text would otherwise be 1px tall.
         let hio = &mut driver.msg1_hio;
