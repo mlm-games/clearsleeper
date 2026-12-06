@@ -308,33 +308,7 @@ impl Intro {
         if self.done {
             return;
         }
-        let trace = std::env::var_os("CS_INTRO_TRACE").is_some();
-        if trace {
-            eprintln!(
-                "[exec] in state={} phase={} timer={} max={} repeat={} alpha={:.2} next={}",
-                self.state,
-                self.text.phase,
-                self.text.timer,
-                self.text.timer_max,
-                self.text.repeat,
-                self.text.alpha,
-                self.text.next
-            );
-        }
-        let advanced = self.text.exec(fonts);
-        if trace {
-            eprintln!(
-                "[exec] out advanced={} state={} phase={} timer={} repeat={} alpha={:.2} next={}",
-                advanced,
-                self.state,
-                self.text.phase,
-                self.text.timer,
-                self.text.repeat,
-                self.text.alpha,
-                self.text.next
-            );
-        }
-        if advanced {
+        if self.text.exec(fonts) {
             self.text.set(self.text.msg_no + 1, 0, fonts, archive);
         }
 
@@ -469,17 +443,8 @@ impl Intro {
                     self.text.set(0x57E, 2, fonts, archive);
                     self.panes[D3].alpha = 1.0;
                     self.state = 19;
-                    if trace {
-                        eprintln!(
-                            "[case18] next={} repeat={} phase={} timer_max={}",
-                            self.text.next, self.text.repeat, self.text.phase, self.text.timer_max
-                        );
-                    }
                 }
                 19 => {
-                    if trace {
-                        eprintln!("[case19] next={}", self.text.next);
-                    }
                     if self.text.next {
                         self.state = 20;
                     }
