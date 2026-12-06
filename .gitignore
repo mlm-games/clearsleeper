@@ -2,3 +2,4 @@ target/
 dist/
 packaging/assets/
 packaging/*.keystore
+.playwright-mcp/
