@@ -117,6 +117,8 @@ pub struct Menu {
     pub shot: std::cell::Cell<Option<repose_core::ImageHandle>>,
     pub uploaded: std::cell::Cell<u64>,
     pub revision: std::cell::Cell<u64>,
+    pub name_shot: std::cell::Cell<Option<repose_core::ImageHandle>>,
+    pub name_uploaded: std::cell::Cell<u64>,
     pub title_click: Rc<Cell<Option<usize>>>,
 }
 
@@ -146,6 +148,8 @@ impl Menu {
             shot: std::cell::Cell::new(None),
             uploaded: std::cell::Cell::new(u64::MAX),
             revision: std::cell::Cell::new(0),
+            name_shot: std::cell::Cell::new(None),
+            name_uploaded: std::cell::Cell::new(u64::MAX),
             title_click: Rc::new(Cell::new(None)),
         }
     }
@@ -509,10 +513,33 @@ fn setting_value_text(row: usize, value: u8) -> String {
         .map_or_else(|| value.to_string(), |name| (*name).to_string())
 }
 
-/// The new-file name entry panel (`tww/src/d/d_s_name.cpp:1312-1370`; HD
-/// `wwhd_src/d/d_file_select.cpp:669-678`). The shell has no text-field widget, so the
-/// letters come from physical key edges staged by `stage_menu`.
-pub fn name_entry_view(menu: &Menu) -> View {
+/// The new-file name entry screen (`tww/src/d/d_s_name.cpp:1312-1370`; HD
+/// `wwhd_src/d/d_file_select.cpp:669-678`), drawn from the retail
+/// `name_input.blo` when the name archive is available. Letters come from
+/// physical key edges or the pad, staged by `stage_menu`.
+pub fn name_entry_view(menu: &Menu, ctx: &repose_core::RenderContext) -> View {
+    let Some(assets) = crate::panes::name_assets() else {
+        return name_entry_fallback(menu);
+    };
+    let handle = match menu.name_shot.get() {
+        Some(handle) => handle,
+        None => {
+            let handle = ctx.alloc_image_handle();
+            menu.name_shot.set(Some(handle));
+            handle
+        }
+    };
+    let revision = (menu.name_entry.len() as u64) << 1 | if menu.name_end { 1 } else { 0 };
+    if menu.name_uploaded.get() != revision {
+        let mut canvas = crate::text::raster::Canvas::new(640, 480);
+        crate::panes::draw_name_entry(&mut canvas, assets, &menu.name_entry, menu.name_end);
+        ctx.set_image_rgba8(handle, 640, 480, canvas.pixels, true);
+        menu.name_uploaded.set(revision);
+    }
+    Image(Modifier::new().fill_max_size(), handle).image_fit(repose_core::ImageFit::Contain)
+}
+
+fn name_entry_fallback(menu: &Menu) -> View {
     let name = if menu.name_entry.is_empty() {
         "_".to_string()
     } else {
@@ -525,18 +552,6 @@ pub fn name_entry_view(menu: &Menu) -> View {
         Text(name).size(Sp(36.0)).color(Color::from_hex(TITLE_HEX)),
         hint(
             "A-Z: type   Backspace: delete   Enter: confirm   Escape: cancel   Pad: A type, START end",
-        ),
-        Button(
-            Modifier::new(),
-            {
-                let confirm = menu.name_confirm.clone();
-                move || confirm.set(true)
-            },
-            ButtonConfig {
-                modifier: Modifier::new().width(260.dp()),
-                ..Default::default()
-            },
-            || Text("Use default name / Continue".to_string()).size(Sp(20.0)),
         ),
     ])
 }

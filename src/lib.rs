@@ -5739,7 +5739,7 @@ pub fn root_view(
     }
     if app.menu.screen == menus::Screen::NameEntry {
         return ZStack(Modifier::new().fill_max_size())
-            .child([menus::name_entry_view(&app.menu), app.touch.view(ctx)]);
+            .child([menus::name_entry_view(&app.menu, ctx), app.touch.view(ctx)]);
     }
     if app.menu.screen == menus::Screen::Title {
         let mut stack = Vec::new();

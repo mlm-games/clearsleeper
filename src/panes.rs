@@ -60,6 +60,52 @@ pub fn load() -> Option<&'static Assets> {
     CACHE.get_or_init(build).as_ref()
 }
 
+const NAME_ARCHIVE: &str = "files/res/Msg/nameres.arc";
+
+/// The new-file name-entry screen: `name_input.blo` and its textures, from the
+/// archive `d_s_logo.cpp:905` mounts as the name resource.
+pub struct NameAssets {
+    pub assets: Assets,
+}
+
+impl NameAssets {
+    pub fn load(root: &AssetRoot) -> Option<Self> {
+        Some(Self {
+            assets: Assets::load_from(root, NAME_ARCHIVE, None, "name_input.blo")?,
+        })
+    }
+}
+
+pub fn name_assets() -> Option<&'static NameAssets> {
+    static CACHE: OnceLock<Option<NameAssets>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            AssetRoot::from_env()
+                .ok()
+                .and_then(|root| NameAssets::load(&root))
+        })
+        .as_ref()
+}
+
+/// Draws the retail name-entry screen with the typed name in its `name` pane
+/// (`d_name.cpp:1477`) and the END cell tinted when the pad has moved there.
+pub fn draw_name_entry(canvas: &mut Canvas, assets: &NameAssets, name: &str, end: bool) {
+    crate::cloth::draw_backdrop(canvas, true, 0.0);
+    draw_screen(canvas, &assets.assets, &HashMap::new());
+    if let Some(pane) = assets.assets.screen.find("name") {
+        let bounds = pane.bounds;
+        draw_label_left(
+            canvas,
+            &assets.assets,
+            name,
+            bounds.x,
+            bounds.y,
+            24.0,
+            if end { 0xFF808080 } else { 0xFFFFFFFF },
+        );
+    }
+}
+
 fn build() -> Option<Assets> {
     let root = AssetRoot::from_env().ok()?;
     Assets::load_from(&root, SCREEN_ARCHIVE, Some(NESTED_ARCHIVE), SCREEN_LABEL)
