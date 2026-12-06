@@ -732,10 +732,14 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                 stage.intro.text.next,
             )
         });
-        let intro_key =
-            intro.map(|(state, _, phase, _, _, repeat, _, next)| (state, phase, repeat, next));
+        let intro_key = intro.map(|(state, _, phase, timer, _, repeat, _, next)| {
+            (state, phase, timer, repeat, next)
+        });
         if intro_key != last_intro {
-            eprintln!("[intro] retrace={retrace} state={intro:?}");
+            let pad = tape
+                .as_ref()
+                .map_or(0, |tape| tape.state_at(retrace).buttons);
+            eprintln!("[intro] retrace={retrace} pad=0x{pad:04X} state={intro:?}");
             last_intro = intro_key;
         }
         let state = (
