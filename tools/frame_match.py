@@ -52,7 +52,7 @@ def align(retail, port, args):
     for i in range(1, rows + 1):
         reference = retail[i - 1][2]
         for j in range(1, columns + 1):
-            cost = float(np.mean(np.abs(reference - port[j - 1][2])))
+            cost = float(np.mean(np.abs(reference - port[j - 1][2]))) + 1e-4 * j
             options = (dp[i - 1, j - 1] + cost, dp[i - 1, j] + gap, dp[i, j - 1] + gap)
             best = int(np.argmin(options))
             dp[i, j] = options[best]
