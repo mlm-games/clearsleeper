@@ -714,10 +714,18 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
             let (status, wait, cursor, len) = msg.debug_state();
             (msg.message_code(), status, wait, cursor, len, msg.is_demo())
         });
-        let intro = app
-            .intro
-            .as_ref()
-            .map(|stage| (stage.intro.state, stage.intro.timer));
+        let intro = app.intro.as_ref().map(|stage| {
+            (
+                stage.intro.state,
+                stage.intro.timer,
+                stage.intro.text.phase,
+                stage.intro.text.timer,
+                stage.intro.text.timer_max,
+                stage.intro.text.repeat,
+                stage.intro.text.alpha,
+                stage.intro.text.next,
+            )
+        });
         let state = (
             app.menu.screen,
             msg.map(|(code, status, ..)| (code, status)),
