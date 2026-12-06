@@ -467,8 +467,17 @@ impl Intro {
                     self.text.set(0x57E, 2, fonts, archive);
                     self.panes[D3].alpha = 1.0;
                     self.state = 19;
+                    if trace {
+                        eprintln!(
+                            "[case18] next={} repeat={} phase={} timer_max={}",
+                            self.text.next, self.text.repeat, self.text.phase, self.text.timer_max
+                        );
+                    }
                 }
                 19 => {
+                    if trace {
+                        eprintln!("[case19] next={}", self.text.next);
+                    }
                     if self.text.next {
                         self.state = 20;
                     }
