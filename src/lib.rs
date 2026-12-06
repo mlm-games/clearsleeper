@@ -694,6 +694,8 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
             return;
         }
     };
+    let on_change = std::env::var_os("CS_CAPTURE_ON_CHANGE").is_some();
+    let mut last: Option<(menus::Screen, Option<(u32, u8)>, bool)> = None;
     let dt = Duration::from_secs_f64(1.0 / 60.0);
     loop {
         let retrace = app.frame;
@@ -702,7 +704,27 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
         }
         app.stage_camera();
         app.advance(dt);
-        if retrace >= capture.start && (retrace - capture.start) % capture.interval == 0 {
+        let demo = app
+            .sim
+            .world
+            .get_resource::<sim::demo::DemoManager>()
+            .and_then(|demo| demo.camera())
+            .map(|camera| (camera.fovy(), camera.target()));
+        let msg = app
+            .sim
+            .world
+            .get_resource::<sim::msg::MsgBox>()
+            .map(|msg| (msg.message_code(), msg.status(), msg.is_demo()));
+        let state = (
+            app.menu.screen,
+            msg.map(|(code, status, _)| (code, status)),
+            demo.is_some(),
+        );
+        let periodic =
+            retrace >= capture.start && (retrace - capture.start) % capture.interval == 0;
+        let changed = on_change && last != Some(state);
+        if periodic || changed {
+            last = Some(state);
             let ctx = repose_core::RenderContext::new();
             match shot.app_rgba(&app, &mut sched, &ctx) {
                 Ok(rgba) => {
@@ -711,17 +733,6 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                     {
                         eprintln!("clearsleeper: capture write {}: {error}", path.display());
                     }
-                    let demo = app
-                        .sim
-                        .world
-                        .get_resource::<sim::demo::DemoManager>()
-                        .and_then(|demo| demo.camera())
-                        .map(|camera| (camera.fovy(), camera.target()));
-                    let msg = app
-                        .sim
-                        .world
-                        .get_resource::<sim::msg::MsgBox>()
-                        .map(|msg| (msg.message_code(), msg.status(), msg.is_demo()));
                     eprintln!(
                         "[capture] retrace={retrace} screen={:?} demo_cam={demo:?} msg={msg:?}",
                         app.menu.screen

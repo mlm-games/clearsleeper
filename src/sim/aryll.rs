@@ -2891,7 +2891,6 @@ pub fn control(
             frame,
             attention: msg.attention.chk_attention(entity),
             demo_accept: false,
-            talk_command: false,
             talk_xy: false,
             present_done: false,
             present_item: ITEM_NONE,

@@ -1671,7 +1671,7 @@ fn read_textures(
     blocks: &Blocks,
 ) -> Result<(Vec<NativeTexture>, Vec<String>), BdlError> {
     let Some((start, end)) = blocks.get(b"TEX1") else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Vec::new()));
     };
     let count = usize::from(read_u16(data, at(start, 8)?)?);
     let entries = at(start, read_u32(data, at(start, 0x0C)?)? as usize)?;

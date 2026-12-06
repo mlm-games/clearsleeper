@@ -484,6 +484,7 @@ pub fn build_frame(snapshot: &SceneSnapshot, cam: OrbitCamera, room: Option<&Roo
         None,
         &[],
         None,
+        None,
     )
 }
 
@@ -1704,7 +1705,7 @@ fn sea_far_group(
     };
     for sign in [-1.0, 1.0] {
         for band in 0..2 {
-            let near = half_grid + band * step;
+            let near = half_grid + band as f32 * step;
             let far_edge = (near + step).min(far);
             if near >= far_edge {
                 continue;
@@ -1965,6 +1966,7 @@ pub fn build_title_frame(
         &npcs,
         None,
         &[],
+        None,
         None,
     )
 }
