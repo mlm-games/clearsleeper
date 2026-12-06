@@ -22,7 +22,19 @@ MATCH_SIZE = (160, 120)
 FRAME = re.compile(r"(\d+)\.ppm$")
 
 
-def load(directory):
+def crop_content(image):
+    """Cut the uniform black border a letterboxed cutscene frame carries."""
+    pixels = np.asarray(image, dtype=np.int32)
+    content = pixels.max(axis=2) > 16
+    rows, columns = np.where(content)
+    if len(rows) == 0:
+        return image
+    return image.crop(
+        (int(columns.min()), int(rows.min()), int(columns.max()) + 1, int(rows.max()) + 1)
+    )
+
+
+def load(directory, crop=False):
     frames = []
     for name in sorted(os.listdir(directory)):
         match = FRAME.search(name)
@@ -30,6 +42,8 @@ def load(directory):
             continue
         path = os.path.join(directory, name)
         image = Image.open(path).convert("RGB")
+        if crop:
+            image = crop_content(image)
         small = np.asarray(image.resize(MATCH_SIZE, Image.BILINEAR), dtype=np.float32)
         frames.append((int(match.group(1)), path, small))
     frames.sort(key=lambda frame: frame[0])
@@ -95,10 +109,12 @@ def main(argv):
                         help="monotonic sequence alignment instead of best match")
     parser.add_argument("--gap", type=float, default=12.0,
                         help="cost of skipping a frame in --align")
+    parser.add_argument("--crop", action="store_true",
+                        help="cut each frame's black letterbox border before matching")
     args = parser.parse_args(argv)
 
-    retail = load(args.retail)
-    port = load(args.port)
+    retail = load(args.retail, args.crop)
+    port = load(args.port, args.crop)
     if not retail or not port:
         raise SystemExit("both directories need at least one NNNN.ppm frame")
     if args.pairs:
