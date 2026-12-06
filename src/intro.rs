@@ -301,8 +301,8 @@ impl Intro {
     ///
     /// The decomp's `switch` falls out of a case into the next one wherever the case has
     /// no `break` (`d_s_open_sub.cpp:287-544`), so one frame runs several cases: state 2
-    /// runs 3, 4 and 5 with it, state 12 runs 13, 14 and 15. The cases that end a frame are
-    /// 1, 5, 7, 9, 11, 15, 17, 21, 23, 25, 27, 31, 33, 37, 39, 41, 43 and 44.
+    /// runs 3, 4 and 5 with it, state 12 runs 13, 14 and 15. Every odd state ends the
+    /// frame, as does 44; the even states between them fall through.
     #[allow(clippy::too_many_lines)]
     pub fn step(&mut self, fonts: &mut FontBank, archive: &dyn MsgArchive) {
         if self.done {
@@ -369,6 +369,7 @@ impl Intro {
                     if self.text.next {
                         self.state = 4;
                     }
+                    break;
                 }
                 4 => {
                     self.panes[TX1].offset_y = 0.0;
@@ -436,6 +437,7 @@ impl Intro {
                     if self.text.next {
                         self.state = 14;
                     }
+                    break;
                 }
                 14 => {
                     self.alpha = 1.0;
@@ -481,6 +483,7 @@ impl Intro {
                     if self.text.next {
                         self.state = 20;
                     }
+                    break;
                 }
                 20 => {
                     self.alpha = 1.0;
@@ -555,6 +558,7 @@ impl Intro {
                     if self.text.next {
                         self.state = 30;
                     }
+                    break;
                 }
                 30 => {
                     self.alpha = 1.0;
@@ -587,6 +591,7 @@ impl Intro {
                     if self.text.next {
                         self.state = 36;
                     }
+                    break;
                 }
                 36 => {
                     self.panes[TX1].offset_y = 0.0;
