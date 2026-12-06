@@ -97,6 +97,7 @@ pub mod dummy;
 pub mod eayogn;
 pub mod ebomzo;
 pub mod enemy;
+pub mod env_light;
 pub mod ep;
 pub mod esa;
 pub mod esekh;

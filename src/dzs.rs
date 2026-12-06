@@ -29,18 +29,20 @@ pub const DEFAULT_WAVE_MAX: u8 = 10;
 pub const NO_ROOM: i8 = -1;
 const BOOT_TIME: f32 = 165.0;
 const TIME_H_SCALE: f32 = 15.0;
-const SCHEDULE: [(f32, f32, u8); 11] = [
-    (0.0, 90.0, 5),
-    (90.0, 105.0, 5),
-    (105.0, 120.0, 0),
-    (120.0, 150.0, 1),
-    (150.0, 270.0, 2),
-    (270.0, 285.0, 2),
-    (285.0, 300.0, 3),
-    (300.0, 315.0, 4),
-    (315.0, 360.0, 5),
-    (360.0, 360.0, 5),
-    (360.0, 360.0, 5),
+/// `l_time_attribute` (`tww/src/d/d_kankyo_data.cpp:12-15`): the time range,
+/// then the two palette indices blended across it.
+const SCHEDULE: [(f32, f32, u8, u8); 11] = [
+    (0.0, 90.0, 5, 5),
+    (90.0, 105.0, 5, 0),
+    (105.0, 120.0, 0, 1),
+    (120.0, 150.0, 1, 2),
+    (150.0, 270.0, 2, 2),
+    (270.0, 285.0, 2, 3),
+    (285.0, 300.0, 3, 4),
+    (300.0, 315.0, 4, 5),
+    (315.0, 360.0, 5, 5),
+    (360.0, 360.0, 5, 5),
+    (360.0, 360.0, 5, 5),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,11 +70,22 @@ pub struct Placement {
     pub wave_max: u8,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PaletteEntry {
-    pub bg1_amb: [u8; 3],
-    pub bg1_dif: [u8; 3],
+    pub actor_c0: [u8; 3],
+    pub actor_k0: [u8; 3],
+    pub bg0_c0: [u8; 3],
+    pub bg0_k0: [u8; 3],
+    pub bg1_c0: [u8; 3],
+    pub bg1_k0: [u8; 3],
+    pub bg2_c0: [u8; 3],
+    pub bg2_k0: [u8; 3],
+    pub bg3_c0: [u8; 3],
+    pub bg3_k0: [u8; 3],
+    pub fog: [u8; 3],
     pub virt_idx: u8,
+    pub fog_start: f32,
+    pub fog_end: f32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -568,9 +581,20 @@ fn parse_stag(data: &[u8], offset: u32) -> Result<StageHeader, DzsError> {
 
 fn parse_palette(data: &[u8], at: usize) -> Result<PaletteEntry, DzsError> {
     Ok(PaletteEntry {
-        bg1_amb: read_array(data, at + 0x0C)?,
-        bg1_dif: read_array(data, at + 0x0F)?,
+        actor_c0: read_array(data, at)?,
+        actor_k0: read_array(data, at + 0x03)?,
+        bg0_c0: read_array(data, at + 0x06)?,
+        bg0_k0: read_array(data, at + 0x09)?,
+        bg1_c0: read_array(data, at + 0x0C)?,
+        bg1_k0: read_array(data, at + 0x0F)?,
+        bg2_c0: read_array(data, at + 0x12)?,
+        bg2_k0: read_array(data, at + 0x15)?,
+        bg3_c0: read_array(data, at + 0x18)?,
+        bg3_k0: read_array(data, at + 0x1B)?,
+        fog: read_array(data, at + 0x1E)?,
         virt_idx: read_u8(data, at + 0x21)?,
+        fog_start: read_f32(data, at + 0x24)?,
+        fog_end: read_f32(data, at + 0x28)?,
     })
 }
 
@@ -806,33 +830,94 @@ impl StageTables {
     }
 
     pub fn boot_sky(&self) -> Option<[f32; 4]> {
-        let entry = self
-            .boot_palette()
-            .and_then(|palette| self.skies.get(usize::from(palette.virt_idx)).copied())?;
-        Some([
-            entry[0] as f32 / 255.0,
-            entry[1] as f32 / 255.0,
-            entry[2] as f32 / 255.0,
-            1.0,
-        ])
+        self.env_sky(self.boot_time())
     }
 
     pub fn boot_sea_colors(&self) -> Option<([f32; 3], [f32; 3])> {
-        let palette = self.boot_palette()?;
-        Some((
-            bytes_to_unit(palette.bg1_amb),
-            bytes_to_unit(palette.bg1_dif),
-        ))
+        self.env_sea_colors(self.boot_time())
     }
 
-    fn boot_palette(&self) -> Option<&PaletteEntry> {
-        let schedule = SCHEDULE
+    /// The sky colour the Vrbox table gives at `time`, the two scheduled palettes
+    /// blended the way `setLight` blends their `mVirtIdx` entries
+    /// (`d_kankyo.cpp:1000-1020`).
+    pub fn env_sky(&self, time: f32) -> Option<[f32; 4]> {
+        let (first, second, blend) = self.env_palette_pair(time)?;
+        let a = self.skies.get(usize::from(first.virt_idx))?;
+        let b = self.skies.get(usize::from(second.virt_idx))?;
+        let mix = |channel: usize| {
+            (f32::from(a[channel]) + (f32::from(b[channel]) - f32::from(a[channel])) * blend)
+                / 255.0
+        };
+        Some([mix(0), mix(1), mix(2), 1.0])
+    }
+
+    /// `bg1`'s colour and light colour at `time`, the sea's ambient/diffuse pair.
+    pub fn env_sea_colors(&self, time: f32) -> Option<([f32; 3], [f32; 3])> {
+        let palette = self.env_palette(time)?;
+        Some((bytes_to_unit(palette.bg1_c0), bytes_to_unit(palette.bg1_k0)))
+    }
+
+    /// The two palettes `setLight_palno_get` selects for `time` and the blend
+    /// between them (`d_kankyo.cpp:676-702`): the schedule row names two
+    /// `pselect` entries, `EnvR` names the `Colo` record, and `Colo` names the
+    /// two `Pale` entries.
+    pub fn env_palette_pair(&self, time: f32) -> Option<(PaletteEntry, PaletteEntry, f32)> {
+        let (begin, end, first, second) = SCHEDULE
             .iter()
-            .find(|(begin, end, _)| self.boot_time() >= *begin && self.boot_time() <= *end)?;
+            .copied()
+            .find(|(begin, end, _, _)| time >= *begin && time <= *end)?;
         let envr = self.envr.first()?;
-        let colo = self.colo.get(usize::from(envr[0]))?;
-        self.palettes
-            .get(usize::from(colo[usize::from(schedule.2)]))
+        let pselect = self.colo.get(usize::from(envr[0]))?;
+        let a = *self
+            .palettes
+            .get(usize::from(pselect[usize::from(first)]))?;
+        let b = *self
+            .palettes
+            .get(usize::from(pselect[usize::from(second)]))?;
+        let blend = if end > begin {
+            ((time - begin) / (end - begin)).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        Some((a, b, blend))
+    }
+
+    /// One blended palette at `time`.
+    pub fn env_palette(&self, time: f32) -> Option<PaletteEntry> {
+        let (a, b, blend) = self.env_palette_pair(time)?;
+        Some(a.blend(b, blend))
+    }
+}
+
+impl PaletteEntry {
+    /// Linear blend of every colour field, the fog distances included.
+    fn blend(self, other: Self, t: f32) -> Self {
+        let color = |a: [u8; 3], b: [u8; 3]| -> [u8; 3] {
+            std::array::from_fn(|channel| {
+                (f32::from(a[channel]) + (f32::from(b[channel]) - f32::from(a[channel])) * t)
+                    .round() as u8
+            })
+        };
+        Self {
+            actor_c0: color(self.actor_c0, other.actor_c0),
+            actor_k0: color(self.actor_k0, other.actor_k0),
+            bg0_c0: color(self.bg0_c0, other.bg0_c0),
+            bg0_k0: color(self.bg0_k0, other.bg0_k0),
+            bg1_c0: color(self.bg1_c0, other.bg1_c0),
+            bg1_k0: color(self.bg1_k0, other.bg1_k0),
+            bg2_c0: color(self.bg2_c0, other.bg2_c0),
+            bg2_k0: color(self.bg2_k0, other.bg2_k0),
+            bg3_c0: color(self.bg3_c0, other.bg3_c0),
+            bg3_k0: color(self.bg3_k0, other.bg3_k0),
+            fog: color(self.fog, other.fog),
+            virt_idx: if t < 0.5 {
+                self.virt_idx
+            } else {
+                other.virt_idx
+            },
+            fog_start: self.fog_start + (other.fog_start - self.fog_start) * t,
+            fog_end: self.fog_end + (other.fog_end - self.fog_end) * t,
+        }
     }
 }
 

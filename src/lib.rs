@@ -6341,6 +6341,13 @@ pub fn root_view(
         if let Some(stage) = app.stage.as_ref().and_then(dzs::StageTables::stag) {
             frame.clip = Some([stage.near_plane, stage.far_plane]);
         }
+        // dScnKy_env_light_c::setLight (`tww/src/d/d_kankyo.cpp:829-1090`).
+        if let Some(stage) = app.stage.as_ref()
+            && let Some(day) = app.sim.world.get_resource::<sim::daynight::DayNight>()
+            && let Some(light) = sim::env_light::frame_light(stage, day)
+        {
+            frame.light = light;
+        }
     }
     let desc = match &app.dff {
         Some(_) => view::batch_desc(app.room.as_ref()),
