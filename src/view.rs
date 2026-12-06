@@ -31,11 +31,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let wave = textureSampleLevel(scene_tex, scene_smp, warped, sea_page, 0.0);
     let flat = clamp(scroll.z, 0.0, 1.0);
     let tint = mix(vec3<f32>(1.0), in.color, 0.4 + 0.6 * flat);
-    var outColor = in.color * wave.rgb * mix(vec3<f32>(0.85), tint, wave.r);
+    var outColor = vec4<f32>(in.color * wave.rgb * mix(vec3<f32>(0.85), tint, wave.r), in.alpha);
     let fog_t = clamp((in.view_depth - material.fog_range.x) / max(material.fog_range.y - material.fog_range.x, 1e-6), 0.0, 1.0) * material.fog.a;
     outColor = mix(outColor, vec4<f32>(material.fog.rgb, outColor.a), fog_t);
     let rgb = repame_tonemap(outColor.rgb, camera.fog_range.z, camera.fog_range.w);
-    return vec4<f32>(rgb, in.alpha);
+    return vec4<f32>(rgb, outColor.a);
 }
 "#;
 
