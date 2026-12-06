@@ -696,6 +696,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
     };
     let on_change = std::env::var_os("CS_CAPTURE_ON_CHANGE").is_some();
     let mut last: Option<(menus::Screen, Option<(u32, u8)>, bool)> = None;
+    let mut last_intro: Option<(u8, u8, i32, bool)> = None;
     let dt = Duration::from_secs_f64(1.0 / 60.0);
     loop {
         let retrace = app.frame;
@@ -710,6 +711,11 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
             .get_resource::<sim::demo::DemoManager>()
             .and_then(|demo| demo.camera())
             .map(|camera| (camera.fovy(), camera.target()));
+        let demo_frame = app
+            .sim
+            .world
+            .get_resource::<sim::demo::DemoManager>()
+            .map(|demo| (demo.frame(), demo.frame_no_msg(), demo.mode()));
         let msg = app.sim.world.get_resource::<sim::msg::MsgBox>().map(|msg| {
             let (status, wait, cursor, len) = msg.debug_state();
             (msg.message_code(), status, wait, cursor, len, msg.is_demo())
@@ -726,6 +732,12 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                 stage.intro.text.next,
             )
         });
+        let intro_key =
+            intro.map(|(state, _, phase, _, _, repeat, _, next)| (state, phase, repeat, next));
+        if intro_key != last_intro {
+            eprintln!("[intro] retrace={retrace} state={intro:?}");
+            last_intro = intro_key;
+        }
         let state = (
             app.menu.screen,
             msg.map(|(code, status, ..)| (code, status)),
@@ -745,7 +757,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         eprintln!("clearsleeper: capture write {}: {error}", path.display());
                     }
                     eprintln!(
-                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_cam={demo:?} msg={msg:?}",
+                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} msg={msg:?}",
                         app.menu.screen
                     );
                 }
