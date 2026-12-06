@@ -696,7 +696,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
     };
     let on_change = std::env::var_os("CS_CAPTURE_ON_CHANGE").is_some();
     let mut last: Option<(menus::Screen, Option<(u32, u8)>, bool)> = None;
-    let mut last_intro: Option<(u8, u8, i32, bool)> = None;
+    let mut last_intro: Option<(u8, u8, i32, i32, bool)> = None;
     let dt = Duration::from_secs_f64(1.0 / 60.0);
     loop {
         let retrace = app.frame;
