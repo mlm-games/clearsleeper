@@ -308,7 +308,33 @@ impl Intro {
         if self.done {
             return;
         }
-        if self.text.exec(fonts) {
+        let trace = std::env::var_os("CS_INTRO_TRACE").is_some();
+        if trace {
+            eprintln!(
+                "[exec] in state={} phase={} timer={} max={} repeat={} alpha={:.2} next={}",
+                self.state,
+                self.text.phase,
+                self.text.timer,
+                self.text.timer_max,
+                self.text.repeat,
+                self.text.alpha,
+                self.text.next
+            );
+        }
+        let advanced = self.text.exec(fonts);
+        if trace {
+            eprintln!(
+                "[exec] out advanced={} state={} phase={} timer={} repeat={} alpha={:.2} next={}",
+                advanced,
+                self.state,
+                self.text.phase,
+                self.text.timer,
+                self.text.repeat,
+                self.text.alpha,
+                self.text.next
+            );
+        }
+        if advanced {
             self.text.set(self.text.msg_no + 1, 0, fonts, archive);
         }
 
