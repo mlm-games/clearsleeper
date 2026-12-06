@@ -7050,6 +7050,7 @@ impl SceneBatch {
                 material: 0,
                 pass: s.pass,
                 hz_culled,
+                depth_only: false,
             });
         }
     }
@@ -7692,7 +7693,7 @@ impl SceneBatch {
                             Some(wgpu::BlendState::REPLACE)
                         },
                         write_mask: if depth_only {
-                            wgpu::ColorWrites::NONE
+                            wgpu::ColorWrites::empty()
                         } else {
                             wgpu::ColorWrites::ALL
                         },
