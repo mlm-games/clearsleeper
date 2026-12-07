@@ -3006,7 +3006,11 @@ impl App {
         // world with depth test off (`tww d_kankyo_rain.cpp:5545-5870`,
         // `wwhd d_kankyo_rain_drawVrkumo.cpp:150-220`). The radius is the stage's
         // far clip minus the reference's 10000-unit inset.
-        let vrkumo_count = weather.vrkumo_count.max(0) as usize;
+        let vrkumo_count = if std::env::var_os("CS_NO_VRKUMO").is_some() {
+            0
+        } else {
+            weather.vrkumo_count.max(0) as usize
+        };
         if vrkumo_count > 0 {
             let radius = self
                 .stage
