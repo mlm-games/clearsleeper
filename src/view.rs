@@ -226,6 +226,9 @@ pub struct SceneSnapshot {
     /// The stage palette's `BG1` light colour, the register the background and
     /// sea materials read (`setLight_bg`, `tww/src/d/d_kankyo.cpp:1093-1300`).
     pub env_tint: [f32; 3],
+    /// The stage palette's `BG0`..`BG3` light registers as unit floats, the
+    /// values `setLightTevColorType_sub` writes into a material's TEV bank.
+    pub env_kcolors: [[f32; 3]; 4],
     pub sea: Option<SeaView>,
     pub actors: Vec<ActorView>,
     pub particles: Vec<ParticleView>,
@@ -606,6 +609,11 @@ pub fn build_frame_with_actor(
                             {
                                 stage.page = u32::from(page);
                             }
+                        }
+                        // `setLightTevColorType_sub` (`d_kankyo.cpp:1764-1810`) writes the
+                        // palette's registers over the material's own TEV bank.
+                        for (register, color) in snapshot.env_kcolors.iter().enumerate() {
+                            model.kcolors[register] = [color[0], color[1], color[2], 1.0];
                         }
                         slots[material] = Some(frame.materials.len());
                         frame.materials.push(model);

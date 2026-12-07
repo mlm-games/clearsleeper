@@ -887,6 +887,33 @@ impl StageTables {
         let (a, b, blend) = self.env_palette_pair(time)?;
         Some(a.blend(b, blend))
     }
+
+    /// The stage palette's `BG0`..`BG3` colour and light registers at `time`,
+    /// the banks `setLight_bg` (`tww/src/d/d_kankyo.cpp:1093-1300`) hands to
+    /// each material's TEV registers.
+    pub fn env_registers(&self, time: f32) -> Option<([[u8; 3]; 4], [[u8; 3]; 4])> {
+        let (a, b, blend) = self.env_palette_pair(time)?;
+        let mix = |first: [u8; 3], second: [u8; 3]| -> [u8; 3] {
+            std::array::from_fn(|channel| {
+                (f32::from(first[channel])
+                    + (f32::from(second[channel]) - f32::from(first[channel])) * blend)
+                    .round() as u8
+            })
+        };
+        let colors = [
+            mix(a.bg0_c0, b.bg0_c0),
+            mix(a.bg1_c0, b.bg1_c0),
+            mix(a.bg2_c0, b.bg2_c0),
+            mix(a.bg3_c0, b.bg3_c0),
+        ];
+        let lights = [
+            mix(a.bg0_k0, b.bg0_k0),
+            mix(a.bg1_k0, b.bg1_k0),
+            mix(a.bg2_k0, b.bg2_k0),
+            mix(a.bg3_k0, b.bg3_k0),
+        ];
+        Some((colors, lights))
+    }
 }
 
 impl PaletteEntry {
