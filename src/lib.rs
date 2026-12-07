@@ -2691,6 +2691,18 @@ impl App {
                 .as_ref()
                 .and_then(dzs::StageTables::boot_sky)
                 .unwrap_or(view::SKY),
+            env_tint: self
+                .stage
+                .as_ref()
+                .and_then(|tables| {
+                    let time = self
+                        .sim
+                        .world
+                        .get_resource::<sim::daynight::DayNight>()
+                        .map_or_else(|| tables.boot_time(), |day| day.time);
+                    tables.env_sea_colors(time).map(|(_, diffuse)| diffuse)
+                })
+                .unwrap_or([1.0, 1.0, 1.0]),
             sea: self.sea_view(),
             actors: self.actor_views(),
             particles: self.particle_views(),

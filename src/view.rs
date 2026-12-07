@@ -223,6 +223,9 @@ pub struct SceneSnapshot {
     pub walls: bool,
     pub tick: u64,
     pub sky: [f32; 4],
+    /// The stage palette's `BG1` light colour, the register the background and
+    /// sea materials read (`setLight_bg`, `tww/src/d/d_kankyo.cpp:1093-1300`).
+    pub env_tint: [f32; 3],
     pub sea: Option<SeaView>,
     pub actors: Vec<ActorView>,
     pub particles: Vec<ParticleView>,
@@ -585,7 +588,13 @@ pub fn build_frame_with_actor(
     match room {
         Some(room) => {
             for (index, group) in room.groups.iter().enumerate() {
-                frame.push(room_group(room, group, index, snapshot.tick));
+                frame.push(room_group(
+                    room,
+                    group,
+                    index,
+                    snapshot.env_tint,
+                    snapshot.tick,
+                ));
             }
             frame
                 .uploads
@@ -1645,7 +1654,13 @@ fn actors_group(snapshot: &SceneSnapshot, eye: Vec3) -> MeshGroup {
     group
 }
 
-fn room_group(room: &RoomMesh, group: &RoomGroup, index: usize, tick: u64) -> MeshGroup {
+fn room_group(
+    room: &RoomMesh,
+    group: &RoomGroup,
+    index: usize,
+    env_tint: [f32; 3],
+    tick: u64,
+) -> MeshGroup {
     if std::env::var_os("CS_GROUP_ID").is_some() {
         // Debug view: one flat colour per room group, so a frame's dominant
         // colour names the group that covers it.
@@ -1681,9 +1696,28 @@ fn room_group(room: &RoomMesh, group: &RoomGroup, index: usize, tick: u64) -> Me
         return MeshGroup::default();
     }
     let (indices, cull_mode) = group_indices(group);
+    // An untextured group's TEV output is the raster colour combined with the
+    // material registers; the room path does not decode those registers, so the
+    // background light register stands in for them. Without it the sea plane
+    // draws white (`group 15` in sea room 44 is a 100000-unit untextured quad).
+    let colors = if group.texture_page.is_none() {
+        group
+            .colors
+            .iter()
+            .map(|color| {
+                [
+                    color[0] * env_tint[0],
+                    color[1] * env_tint[1],
+                    color[2] * env_tint[2],
+                ]
+            })
+            .collect()
+    } else {
+        group.colors.clone()
+    };
     MeshGroup {
         positions: group.positions.clone(),
-        colors: group.colors.clone(),
+        colors,
         normals: if group.lit {
             group.normals.clone()
         } else {
