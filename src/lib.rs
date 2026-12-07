@@ -6317,18 +6317,45 @@ pub fn root_view(
         None
     };
     let player_mesh = casual_mesh.as_ref().or(app.actor_model.as_ref());
+    let debug_off = |name: &str| std::env::var_os(name).is_some();
+    let room = if debug_off("CS_NO_ROOM") {
+        None
+    } else {
+        app.room.as_ref()
+    };
+    let player_mesh = if debug_off("CS_NO_PLAYER") {
+        None
+    } else {
+        player_mesh
+    };
+    let hair = if debug_off("CS_NO_PLAYER") {
+        None
+    } else {
+        hair
+    };
+    let hands = if debug_off("CS_NO_PLAYER") {
+        None
+    } else {
+        app.hands_model.as_ref()
+    };
+    let held: &[view::AttachedPart<'_>] = if debug_off("CS_NO_PLAYER") {
+        &[]
+    } else {
+        &held
+    };
+    let npcs: &[view::NpcDraw<'_>] = if debug_off("CS_NO_NPCS") { &[] } else { &npcs };
     let mut frame = match &app.dff {
         Some(presented) => j3d::present::frame(presented, camera),
         None => view::build_frame_with_actor(
             &snapshot,
             camera,
-            app.room.as_ref(),
+            room,
             player_mesh,
             app.player_anim.as_ref(),
             hair,
-            app.hands_model.as_ref(),
-            &held,
-            &npcs,
+            hands,
+            held,
+            npcs,
             blur.as_ref(),
             &app.weather_textures,
             app.sea_texture.as_ref(),
@@ -6359,12 +6386,12 @@ pub fn root_view(
     let desc = match &app.dff {
         Some(_) => view::batch_desc(app.room.as_ref()),
         None => view::batch_desc_with_actor(
-            app.room.as_ref(),
+            room,
             player_mesh,
             hair,
-            app.hands_model.as_ref(),
-            &held,
-            &npcs,
+            hands,
+            held,
+            npcs,
             blur.is_some(),
             if snapshot.billboards.is_empty() && snapshot.oriented_weather.is_empty() {
                 0

@@ -503,21 +503,6 @@ pub fn build_frame_with_actor(
     sea_texture: Option<&(Vec<u8>, u32, u32)>,
     sea_yura_texture: Option<&(Vec<u8>, u32, u32)>,
 ) -> Frame3d {
-    let room = if std::env::var_os("CS_NO_ROOM").is_some() {
-        None
-    } else {
-        room
-    };
-    let (actor, hair, hands, held) = if std::env::var_os("CS_NO_PLAYER").is_some() {
-        (None, None, None, &[][..])
-    } else {
-        (actor, hair, hands, held)
-    };
-    let npcs: &[NpcDraw<'_>] = if std::env::var_os("CS_NO_NPCS").is_some() {
-        &[]
-    } else {
-        npcs
-    };
     let mut frame = Frame3d {
         cam,
         // The decomp clipper opens at 100000 units (tww/src/JSystem/J3DU/J3DUClipper.cpp:20),
