@@ -716,6 +716,16 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
             .world
             .get_resource::<sim::demo::DemoManager>()
             .map(|demo| (demo.frame(), demo.frame_no_msg(), demo.mode()));
+        let clock = app
+            .sim
+            .world
+            .get_resource::<sim::daynight::DayNight>()
+            .map(|day| (day.time, day.night_stop));
+        let vrkumo = app
+            .sim
+            .world
+            .get_resource::<sim::weather::Weather>()
+            .map(|weather| (weather.vrkumo_count, weather.vrkumo_strength));
         let msg = app.sim.world.get_resource::<sim::msg::MsgBox>().map(|msg| {
             let (status, wait, cursor, len) = msg.debug_state();
             (msg.message_code(), status, wait, cursor, len, msg.is_demo())
@@ -761,7 +771,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         eprintln!("clearsleeper: capture write {}: {error}", path.display());
                     }
                     eprintln!(
-                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} msg={msg:?}",
+                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?}",
                         app.menu.screen
                     );
                 }
