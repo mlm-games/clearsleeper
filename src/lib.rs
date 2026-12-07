@@ -722,8 +722,13 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                             max[axis] = max[axis].max(position[axis]);
                         }
                     }
+                    let model = group
+                        .material
+                        .and_then(|material| room.materials.get(usize::from(material)))
+                        .and_then(|slot| slot.model.as_ref())
+                        .map(|model| (model.stages.len(), model.kcolors));
                     eprintln!(
-                        "[group] {index} tex={name:?} page={:?} mat={:?} verts={} tris={} min={min:?} max={max:?} lit={} blend={} z={}",
+                        "[group] {index} tex={name:?} page={:?} mat={:?} verts={} tris={} min={min:?} max={max:?} lit={} blend={} z={} model={model:?}",
                         group.texture_page,
                         group.material,
                         group.positions.len(),

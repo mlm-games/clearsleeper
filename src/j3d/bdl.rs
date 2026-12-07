@@ -84,6 +84,16 @@ const MATERIAL_TEX_COORD_IDX: usize = 0x028;
 const MATERIAL_TEV_ORDER_IDX: usize = 0x0BC;
 const TEX_COORD_STRIDE: usize = 4;
 const TEV_ORDER_STRIDE: usize = 4;
+/// `J3DTevStageInfo` entry size (`J3DTevs.h:171-192`).
+const TEV_STAGE_INFO: usize = 0x14;
+/// The blitting-processor register file a material's TEV state is decoded into
+/// (`crate::gx_decode::BpState`).
+const BP_WORDS: usize = 256;
+const MATERIAL_TEV_KCOLOR_IDX: usize = 0x094;
+const MATERIAL_TEV_KCOLOR_SEL: usize = 0x09C;
+const MATERIAL_TEV_KALPHA_SEL: usize = 0x0AC;
+const MATERIAL_TEV_COLOR_IDX: usize = 0x0DC;
+const MATERIAL_TEV_STAGE_IDX: usize = 0x0E4;
 const TEX_GEN_MAX: u8 = 8;
 const TEV_STAGE_MAX: u8 = 16;
 const GX_TEXMTX0: u8 = 30;
@@ -1128,6 +1138,7 @@ struct MaterialBinding {
     z_compare: bool,
     z_update: bool,
     blend: u8,
+    model: Option<repame_view3d::ShadingModel>,
 }
 
 impl MaterialBinding {
@@ -1147,6 +1158,7 @@ impl MaterialBinding {
             coord: self.coord,
             tex_gen: self.tex_gen,
             alpha_test: self.alpha_test,
+            model: self.model.clone(),
             ..MaterialSlot::default()
         }
     }
@@ -1207,6 +1219,9 @@ pub struct MaterialSlot {
     pub tev_colors: [Option<[i16; 4]>; TEV_COLOR_MAX],
     /// The TEV konst registers K0..K3 (`J3DTevBlock::getTevKColor(i)`, `J3DMatBlock.h:309`).
     pub tev_k_colors: [Option<[u8; 4]>; TEV_K_COLOR_MAX],
+    /// The material's TEV program decoded from MAT3, `None` when its combiners
+    /// name a register [`repame_view3d::ShadingModel`] cannot express.
+    pub model: Option<repame_view3d::ShadingModel>,
     /// `J3DPEBlock`'s alpha compare (`J3DMaterialFactory::newAlphaComp`,
     /// `J3DMaterialFactory.cpp:629-635`), `None` when the material has no test.
     pub alpha_test: Option<AlphaTest>,
@@ -1519,6 +1534,140 @@ fn material_anim(
     Some(AnimBinding { set: 0, track })
 }
 
+/// `J3DMaterialFactory::newTevBlock` (`J3DMaterialFactory.cpp:155-262`): the
+/// material's TEV program as the blitting-processor words a
+/// [`crate::gx_decode::BpState`] reads. The init indices select stage, order
+/// and colour entries, and each entry is packed exactly the way
+/// `J3DTevStage::load` (`J3DTevs.h:107-115`) packs its BP command:
+/// `op << 16 | ab << 8 | cd` for colour, `op << 16 | ab << 8 | swap` for alpha.
+#[allow(clippy::too_many_arguments)]
+fn material_shading_model(
+    data: &[u8],
+    start: usize,
+    end: usize,
+    init: usize,
+    stage_num_table: u32,
+    stage_info_table: u32,
+    order_table: u32,
+    color_table: u32,
+    kcolor_table: u32,
+) -> Option<repame_view3d::ShadingModel> {
+    if stage_num_table == 0 || stage_info_table == 0 || order_table == 0 {
+        return None;
+    }
+    let stage_num_index = block_byte(data, init, MATERIAL_TEV_STAGE_NUM, end).ok()?;
+    let stage_num_at = at(start, stage_num_table as usize).ok()?;
+    let stage_count =
+        usize::from(block_byte(data, stage_num_at, usize::from(stage_num_index), end).ok()?);
+    if stage_count == 0 || stage_count > usize::from(TEV_STAGE_MAX) {
+        return None;
+    }
+    let stage_info_at = at(start, stage_info_table as usize).ok()?;
+    let order_at = at(start, order_table as usize).ok()?;
+    let mut words = [0u32; BP_WORDS];
+
+    // `GXSetNumTevStages`: the count lives in GenMode bits 10..=13.
+    words[0x00] = ((stage_count as u32 - 1) & 0xF) << 10;
+
+    for stage in 0..stage_count {
+        let order_index =
+            usize::from(read_u16(data, at(init, MATERIAL_TEV_ORDER_IDX + stage * 2).ok()?).ok()?);
+        if order_index != usize::from(u16::MAX) {
+            let entry = at(order_at, order_index * TEV_ORDER_STRIDE).ok()?;
+            let texmap = u32::from(block_byte(data, entry, 1, end).ok()?);
+            let shift = if stage % 2 == 0 { 0 } else { 12 };
+            words[0x28 + stage / 2] |= texmap << shift;
+        }
+
+        let info_index =
+            usize::from(read_u16(data, at(init, MATERIAL_TEV_STAGE_IDX + stage * 2).ok()?).ok()?);
+        let info = at(stage_info_at, info_index * TEV_STAGE_INFO).ok()?;
+        let field =
+            |offset: usize| -> u32 { block_byte(data, info, offset, end).map_or(0, u32::from) };
+
+        let op = field(5);
+        let mut color_op = (op & 1) << 2;
+        if op <= 1 {
+            color_op |= field(6) & 3;
+            color_op |= (field(7) & 3) << 4;
+        } else {
+            color_op |= ((op >> 1) & 3) << 4;
+            color_op |= 3;
+        }
+        color_op |= (field(8) & 1) << 3;
+        color_op |= (field(9) & 3) << 6;
+        let color_ab = (field(1) << 4) | field(2);
+        let color_cd = (field(3) << 4) | field(4);
+        words[0xC0 + stage * 2] = color_op << 16 | color_ab << 8 | color_cd;
+
+        let alpha_code = field(14);
+        let mut alpha_op = (alpha_code & 1) << 2;
+        if alpha_code <= 1 {
+            alpha_op |= field(15) & 3;
+            alpha_op |= (field(16) & 3) << 4;
+        } else {
+            alpha_op |= ((alpha_code >> 1) & 3) << 4;
+            alpha_op |= 3;
+        }
+        alpha_op |= (field(17) & 1) << 3;
+        alpha_op |= (field(18) & 3) << 6;
+        let alpha_ab = (field(10) & 7) << 5 | (field(11) & 7) << 2 | ((field(12) >> 1) & 3);
+        let swap = ((field(12) & 1) << 7) | ((field(13) & 7) << 4);
+        words[0xC1 + stage * 2] = alpha_op << 16 | alpha_ab << 8 | swap;
+
+        let ksel_word = 0xF6 + stage / 2;
+        let (color_shift, alpha_shift) = if stage % 2 == 0 {
+            (4u32, 9u32)
+        } else {
+            (14, 19)
+        };
+        let color = u32::from(block_byte(data, init, MATERIAL_TEV_KCOLOR_SEL + stage, end).ok()?);
+        let alpha = u32::from(block_byte(data, init, MATERIAL_TEV_KALPHA_SEL + stage, end).ok()?);
+        words[ksel_word] |= (color & 0xF) << color_shift | (alpha & 0xF) << alpha_shift;
+    }
+
+    if color_table != 0 {
+        let colors = at(start, color_table as usize).ok()?;
+        for reg in 0..4 {
+            let index = read_u16(data, at(init, MATERIAL_TEV_COLOR_IDX + reg * 2).ok()?).ok()?;
+            if index == u16::MAX {
+                continue;
+            }
+            let entry = at(colors, usize::from(index) * 8).ok()?;
+            let value = |offset: usize| -> u32 {
+                i16::from_be_bytes([
+                    *data.get(entry + offset).unwrap_or(&0),
+                    *data.get(entry + offset + 1).unwrap_or(&0),
+                ]) as u32
+                    & 0x7FF
+            };
+            let (r, g, b, a) = (value(0), value(2), value(4), value(6));
+            words[0xE0 + reg * 2] = r | a << 12;
+            words[0xE1 + reg * 2] = b | g << 12;
+        }
+    }
+    if kcolor_table != 0 {
+        let colors = at(start, kcolor_table as usize).ok()?;
+        for reg in 0..4 {
+            let index = read_u16(data, at(init, MATERIAL_TEV_KCOLOR_IDX + reg * 2).ok()?).ok()?;
+            if index == u16::MAX {
+                continue;
+            }
+            let entry = at(colors, usize::from(index) * 4).ok()?;
+            let value = |offset: usize| -> u32 {
+                u32::from(data.get(entry + offset).copied().unwrap_or(0))
+            };
+            let (r, g, b, a) = (value(0), value(1), value(2), value(3));
+            words[0xE0 + reg * 2] = r | a << 12 | (1 << 23);
+            words[0xE1 + reg * 2] = b | g << 12;
+        }
+    }
+
+    crate::gx_decode::BpState::from_words(&words)
+        .shading_model()
+        .ok()
+}
+
 fn read_materials(data: &[u8], blocks: &Blocks) -> Result<Vec<MaterialBinding>, BdlError> {
     let Some((start, end)) = blocks.get(b"MAT3") else {
         return Ok(Vec::new());
@@ -1539,7 +1688,10 @@ fn read_materials(data: &[u8], blocks: &Blocks) -> Result<Vec<MaterialBinding>, 
     let tex_gen_num_table = read_u32(data, at(start, 0x34)?)?;
     let tex_coord_table = read_u32(data, at(start, 0x38)?)?;
     let tev_order_table = read_u32(data, at(start, 0x4C)?)?;
+    let tev_color_table = read_u32(data, at(start, 0x50)?)?;
+    let tev_kcolor_table = read_u32(data, at(start, 0x54)?)?;
     let tev_stage_table = read_u32(data, at(start, 0x58)?)?;
+    let tev_stage_info_table = read_u32(data, at(start, 0x5C)?)?;
     let alpha_comp_table = read_u32(data, at(start, 0x6C)?)?;
     let z_mode_table = read_u32(data, at(start, MATERIAL_Z_MODE_TABLE)?)?;
     let blend_table = read_u32(data, at(start, MATERIAL_BLEND_TABLE)?)?;
@@ -1590,6 +1742,17 @@ fn read_materials(data: &[u8], blocks: &Blocks) -> Result<Vec<MaterialBinding>, 
             tev_stage_table,
             tex_no_count,
         )?;
+        let model = material_shading_model(
+            data,
+            start,
+            end,
+            init,
+            tev_stage_table,
+            tev_stage_info_table,
+            tev_order_table,
+            tev_color_table,
+            tev_kcolor_table,
+        );
         materials.push(MaterialBinding {
             tex_nos,
             lit,
@@ -1601,6 +1764,7 @@ fn read_materials(data: &[u8], blocks: &Blocks) -> Result<Vec<MaterialBinding>, 
             z_compare,
             z_update,
             blend,
+            model,
         });
     }
     Ok(materials)
