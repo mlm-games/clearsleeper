@@ -4866,6 +4866,9 @@ impl App {
     }
 
     fn sea_view(&self) -> Option<view::SeaView> {
+        if std::env::var_os("CS_NO_SEA").is_some() {
+            return None;
+        }
         let sea = self.sim.world.get_resource::<sim::sea::Sea>()?;
         if sea.culled() {
             return None;

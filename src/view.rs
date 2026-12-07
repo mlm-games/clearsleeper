@@ -509,7 +509,11 @@ pub fn build_frame_with_actor(
         // far beyond view3d's 2000 default. Raise both planes so distant islands and the sea
         // horizon draw at the retail distance instead of vanishing at the default cutoff.
         clip: Some([0.5, 100_000.0]),
-        background: Some(snapshot.sky),
+        background: if std::env::var_os("CS_NO_SKY").is_some() {
+            None
+        } else {
+            Some(snapshot.sky)
+        },
         desc: batch_desc_with_actor(
             room,
             actor,
