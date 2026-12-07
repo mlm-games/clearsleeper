@@ -587,12 +587,37 @@ pub fn build_frame_with_actor(
     };
     match room {
         Some(room) => {
+            let mut slots: Vec<Option<usize>> = vec![None; room.materials.len()];
             for (index, group) in room.groups.iter().enumerate() {
+                let material = group.material.and_then(|material| {
+                    let material = usize::from(material);
+                    if material >= slots.len() {
+                        return None;
+                    }
+                    if slots[material].is_none() {
+                        let slot = &room.materials[material];
+                        let mut model = slot.model.clone()?;
+                        for stage in &mut model.stages {
+                            if let Some(page) = slot
+                                .tex_nos
+                                .get(usize::from(stage.tex_unit))
+                                .copied()
+                                .flatten()
+                            {
+                                stage.page = u32::from(page);
+                            }
+                        }
+                        slots[material] = Some(frame.materials.len());
+                        frame.materials.push(model);
+                    }
+                    slots[material]
+                });
                 frame.push(room_group(
                     room,
                     group,
                     index,
                     snapshot.env_tint,
+                    material,
                     snapshot.tick,
                 ));
             }
@@ -1659,6 +1684,7 @@ fn room_group(
     group: &RoomGroup,
     index: usize,
     env_tint: [f32; 3],
+    material: Option<usize>,
     tick: u64,
 ) -> MeshGroup {
     if std::env::var_os("CS_GROUP_ID").is_some() {
@@ -1726,6 +1752,7 @@ fn room_group(
         uvs: animated_uvs(room, group, tick),
         indices,
         texture_page: group.texture_page.unwrap_or(0),
+        material_index: material.unwrap_or(usize::MAX),
         alpha_cutoff: alpha_cutoff(group.alpha_test.as_ref()),
         depth_test: group.z_compare,
         transparent: transparent(group),
