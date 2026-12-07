@@ -1646,6 +1646,16 @@ fn actors_group(snapshot: &SceneSnapshot, eye: Vec3) -> MeshGroup {
 }
 
 fn room_group(room: &RoomMesh, group: &RoomGroup, tick: u64) -> MeshGroup {
+    if std::env::var_os("CS_NO_WATER").is_some()
+        && group
+            .texture_page
+            .and_then(|page| room.texture_names.get(page as usize))
+            .is_some_and(|name| {
+                name.contains("umi") || name.contains("mizu") || name.contains("nami")
+            })
+    {
+        return MeshGroup::default();
+    }
     let (indices, cull_mode) = group_indices(group);
     MeshGroup {
         positions: group.positions.clone(),
