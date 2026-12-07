@@ -584,8 +584,8 @@ pub fn build_frame_with_actor(
     };
     match room {
         Some(room) => {
-            for group in &room.groups {
-                frame.push(room_group(room, group, snapshot.tick));
+            for (index, group) in room.groups.iter().enumerate() {
+                frame.push(room_group(room, group, index, snapshot.tick));
             }
             frame
                 .uploads
@@ -1645,7 +1645,31 @@ fn actors_group(snapshot: &SceneSnapshot, eye: Vec3) -> MeshGroup {
     group
 }
 
-fn room_group(room: &RoomMesh, group: &RoomGroup, tick: u64) -> MeshGroup {
+fn room_group(room: &RoomMesh, group: &RoomGroup, index: usize, tick: u64) -> MeshGroup {
+    if std::env::var_os("CS_GROUP_ID").is_some() {
+        // Debug view: one flat colour per room group, so a frame's dominant
+        // colour names the group that covers it.
+        let color = [
+            ((index % 5) as f32) / 4.0,
+            (((index / 5) % 5) as f32) / 4.0,
+            (((index / 25) % 5) as f32) / 4.0,
+        ];
+        let mut out = MeshGroup::default();
+        let positions = &group.positions;
+        for triangle in group.indices.chunks(3) {
+            let point = |vertex: u32| {
+                positions
+                    .get(vertex as usize)
+                    .copied()
+                    .unwrap_or([0.0, 0.0, 0.0])
+            };
+            if let [a, b, c] = triangle {
+                out.push_tri(point(*a), point(*b), point(*c), color);
+            }
+        }
+        out.depth_test = group.z_compare;
+        return out;
+    }
     if std::env::var_os("CS_NO_WATER").is_some()
         && group
             .texture_page
