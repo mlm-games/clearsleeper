@@ -705,6 +705,36 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
         }
         app.stage_camera();
         app.advance(dt);
+        let dump_at = std::env::var("CS_DUMP_GROUPS")
+            .ok()
+            .and_then(|value| value.parse::<u64>().ok());
+        if Some(retrace) == dump_at {
+            if let Some(room) = app.room.as_ref() {
+                for (index, group) in room.groups.iter().enumerate() {
+                    let name = group
+                        .texture_page
+                        .and_then(|page| room.texture_names.get(page as usize));
+                    let mut min = [f32::MAX; 3];
+                    let mut max = [f32::MIN; 3];
+                    for position in &group.positions {
+                        for axis in 0..3 {
+                            min[axis] = min[axis].min(position[axis]);
+                            max[axis] = max[axis].max(position[axis]);
+                        }
+                    }
+                    eprintln!(
+                        "[group] {index} tex={name:?} page={:?} mat={:?} verts={} tris={} min={min:?} max={max:?} lit={} blend={} z={}",
+                        group.texture_page,
+                        group.material,
+                        group.positions.len(),
+                        group.indices.len() / 3,
+                        group.lit,
+                        group.blend,
+                        group.z_compare,
+                    );
+                }
+            }
+        }
         let demo = app
             .sim
             .world
