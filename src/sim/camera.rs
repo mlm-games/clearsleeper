@@ -113,6 +113,13 @@ impl View {
             self.lookat.center,
             self.lookat.up,
         );
+        if !self.view.is_finite() {
+            self.view = glam::camera::rh::view::look_at_mat4(
+                self.lookat.eye,
+                self.lookat.center,
+                glam::Vec3::Y,
+            );
+        }
         self.view_no_trans = self.view;
         self.proj = glam::camera::rh::proj::opengl::perspective(
             self.fovy,
@@ -133,10 +140,16 @@ impl View {
     /// `mBank` for the look-at, `mFovy` converted from the degrees `mViewCache` keeps.
     pub fn aim_rolled(&mut self, eye: Vec3, center: Vec3, up: Vec3, fovy: f32, bank: f32) {
         let forward = (center - eye).normalize_or_zero();
+        let base_up = up.normalize_or_zero();
+        let rotated = base_up.rotate_axis(forward, if bank.is_finite() { bank } else { 0.0 });
         self.lookat = LookAt {
             eye,
             center,
-            up: up.normalize_or_zero().rotate_axis(forward, bank),
+            up: if rotated.is_finite() && rotated.length_squared() > 1e-8 {
+                rotated
+            } else {
+                base_up
+            },
         };
         self.fovy = fovy;
         self.refresh();

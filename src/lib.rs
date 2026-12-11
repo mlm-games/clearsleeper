@@ -6488,7 +6488,8 @@ pub fn root_view(
                 .world
                 .resource::<sim::camera::Camera>()
                 .view()
-                .map(|view| view.view);
+                .map(|view| view.view)
+                .filter(|view| view.is_finite());
         }
         if let Some(stage) = app.stage.as_ref().and_then(dzs::StageTables::stag) {
             frame.clip = Some([stage.near_plane, stage.far_plane]);
