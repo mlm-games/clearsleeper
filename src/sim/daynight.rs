@@ -37,7 +37,8 @@ pub struct DayNight {
 impl Default for DayNight {
     fn default() -> Self {
         Self {
-            time: 0.0,
+            // `dSv_player_item_record_c`'s constructor (`tww/src/d/d_save.cpp:54`).
+            time: 165.0,
             date: 0,
             time_pass: false,
             night_stop: false,
