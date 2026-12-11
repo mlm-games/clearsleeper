@@ -4972,12 +4972,17 @@ impl App {
                 continue;
             };
             if std::env::var_os("CS_DEBUG_BOX").is_some()
-                && kind == view::ActorKind::Scenery
-                && (self.frame == 13620 || self.frame == 14695)
+                && self.frame == 13620
+                && (anims.get(&entity.id()).is_some() || half > 50.0 || height > 50.0)
             {
                 eprintln!(
-                    "[scenery-box] frame={} name={} pos={:?} height={} half={} lift={}",
-                    self.frame, actor.name, actor.pos, height, half, lift
+                    "[actor-view] name={} pos={:?} kind={:?} height={} half={} modeled={}",
+                    actor.name,
+                    actor.pos,
+                    kind,
+                    height,
+                    half,
+                    anims.get(&entity.id()).is_some()
                 );
             }
             out.push(view::ActorView {
