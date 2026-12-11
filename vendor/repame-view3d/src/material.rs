@@ -573,6 +573,10 @@ pub struct ShadingModel {
     pub forward_fragment: Option<&'static str>,
     pub stages: Vec<TevStage>,
     pub kcolors: KColors,
+    /// Initial TEV colour registers: `[1]` is C0, `[2]` C1, `[3]` C2.
+    /// `[0]` is the prev accumulator, which the rasterized colour seeds, so
+    /// a stored value there is never read as an initial.
+    pub tev_regs: [Rgba; 4],
     pub lights: Vec<Light>,
     pub ambient: u8,
     pub material_fog: MaterialFog,
@@ -591,6 +595,7 @@ impl Default for ShadingModel {
             forward_fragment: None,
             stages: vec![TevStage::default()],
             kcolors: DEFAULT_KCOLORS,
+            tev_regs: [[0.0; 4]; 4],
             lights: Vec::new(),
             ambient: 0,
             material_fog: MaterialFog::default(),

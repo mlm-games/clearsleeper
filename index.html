@@ -137,10 +137,15 @@
     async function writeCached(record) {
       const db = await openDb();
       try {
+        // The put request succeeding does not commit the transaction; the
+        // caller reloads the page to boot from the saved record, and a
+        // reload before `complete` loses the write, so resolve there.
         await new Promise((resolve, reject) => {
-          const request = db.transaction(STORE, "readwrite").objectStore(STORE).put(record, KEY);
-          request.onsuccess = resolve;
-          request.onerror = () => reject(request.error);
+          const tx = db.transaction(STORE, "readwrite");
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error);
+          tx.objectStore(STORE).put(record, KEY);
         });
       } finally {
         db.close();
@@ -422,7 +427,7 @@
           say(`${label} is ${megabytes(cached.file.size)} MB; choose a smaller image`);
           return;
         }
-        say(`Reading ${label} (${megabytes(cached.size)} MB)…`);
+        say(`Reading ${label} (${megabytes(cached.file.size)} MB)…`);
         let bytes;
         try {
           bytes = new Uint8Array(await cached.file.arrayBuffer());

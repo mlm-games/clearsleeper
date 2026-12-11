@@ -2708,26 +2708,19 @@ impl App {
                     tables.env_sea_colors(time).map(|(_, diffuse)| diffuse)
                 })
                 .unwrap_or([1.0, 1.0, 1.0]),
-            env_kcolors: self
-                .stage
-                .as_ref()
-                .and_then(|tables| {
-                    let time = self
-                        .sim
-                        .world
-                        .get_resource::<sim::daynight::DayNight>()
-                        .map_or_else(|| tables.boot_time(), |day| day.time);
-                    tables.env_registers(time).map(|(_, lights)| {
-                        lights.map(|color| {
-                            [
-                                f32::from(color[0]) / 255.0,
-                                f32::from(color[1]) / 255.0,
-                                f32::from(color[2]) / 255.0,
-                            ]
-                        })
-                    })
+            env_bg0: self.stage.as_ref().and_then(|tables| {
+                let time = self
+                    .sim
+                    .world
+                    .get_resource::<sim::daynight::DayNight>()
+                    .map_or_else(|| tables.boot_time(), |day| day.time);
+                tables.env_registers(time).map(|(colors, lights)| {
+                    (
+                        colors[0].map(|byte| f32::from(byte) / 255.0),
+                        lights[0].map(|byte| f32::from(byte) / 255.0),
+                    )
                 })
-                .unwrap_or([[1.0; 3]; 4]),
+            }),
             sea: self.sea_view(),
             actors: self.actor_views(),
             particles: self.particle_views(),

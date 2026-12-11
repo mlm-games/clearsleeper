@@ -17,6 +17,7 @@ use crate::tev::wgsl_program;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShadingUniform {
     pub kcolors: [[f32; 4]; 4],
+    pub tev_regs: [[f32; 4]; 4],
     pub ambient: f32,
     pub ao: f32,
     pub fog: [f32; 4],
@@ -34,6 +35,7 @@ impl ShadingUniform {
         }
         Self {
             kcolors,
+            tev_regs: model.tev_regs,
             ambient: model.ambient as f32,
             ao: model.ao,
             fog: [

@@ -113,6 +113,7 @@ struct Material {
     fog_range: vec2<f32>,
     _pad: vec2<f32>,
     pages: array<vec4<f32>, 2>,
+    tev_regs: array<vec4<f32>, 4>,
 };
 
 fn page_of(unit: u32) -> f32 {
@@ -1343,6 +1344,7 @@ pub fn material_uniform_for(
         fog_range: [uniform.fog_range[0], uniform.fog_range[1]],
         _pad: [0.0; 2],
         pages: slots,
+        tev_regs: uniform.tev_regs,
     }
 }
 
@@ -1506,9 +1508,10 @@ pub struct MaterialUniform {
     /// Texture page per unit, carried as vec4 pairs because uniform arrays
     /// need a 16-byte stride: unit `u` reads `pages[u / 4][u % 4]`.
     pub pages: [[f32; 4]; 2],
+    pub tev_regs: [[f32; 4]; 4],
 }
 
-const _: () = assert!(size_of::<MaterialUniform>() == 128);
+const _: () = assert!(size_of::<MaterialUniform>() == 192);
 const _: () = assert!(super::material::MAX_TEX_UNITS == 8);
 
 /// The framebuffer copy shader: one triangle over the target, sampling the

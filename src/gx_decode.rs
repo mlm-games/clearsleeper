@@ -287,6 +287,7 @@ impl BpState {
         Ok(ShadingModel {
             stages,
             kcolors: self.kcolors(),
+            tev_regs: self.tev_regs(),
             ..ShadingModel::default()
         })
     }
@@ -351,6 +352,24 @@ impl BpState {
     /// marks the color bank that is the runtime register file the evaluator
     /// owns, so a slot left at 0 keeps the engine default rather than reading a
     /// constant the game never set.
+    fn tev_regs(&self) -> [repame_view3d::Rgba; 4] {
+        let mut regs = [[0.0_f32; 4]; 4];
+        for reg in 0..3 {
+            let low = self.word(BP_TEV_REGISTERL0 + reg * 2);
+            let high = self.word(BP_TEV_REGISTERL0 + reg * 2 + 1);
+            if TREG_TYPE.get(low) != 0 {
+                continue;
+            }
+            regs[reg + 1] = [
+                s11_to_f32(TREG_R.get(low)),
+                s11_to_f32(TREG_G.get(high)),
+                s11_to_f32(TREG_B.get(high)),
+                s11_to_f32(TREG_A.get(low)),
+            ];
+        }
+        regs
+    }
+
     fn kcolors(&self) -> KColors {
         let mut kcolors = DEFAULT_KCOLORS;
         for reg in 0..4 {

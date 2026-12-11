@@ -196,11 +196,12 @@ fn arg_value(
 /// Runs the stage program over an incoming color.
 ///
 /// The rasterized color is register 0 at the first stage (the hardware's
-/// `prev` register), registers 0..2 start at zero, and every stage reads the
-/// register file before writing its color and alpha destinations. The result
+/// `prev` register), registers 1..3 start at the model's `tev_regs`, and
+/// every stage reads the register file before writing its color and alpha
+/// destinations. The result
 /// is the last stage's computed channels, wherever they landed.
 pub fn evaluate_stages(model: &ShadingModel, incoming: Rgba, texels: &[Option<TexInput>]) -> Rgba {
-    let mut regs = [[0.0_f32; 4]; 4];
+    let mut regs = model.tev_regs;
     regs[0] = incoming;
     let mut last = incoming;
     for stage in &model.stages {
@@ -516,7 +517,7 @@ fn alpha_test_wgsl(test: &AlphaTest) -> String {
 /// discards the fragments the test rejects.
 pub fn wgsl_program(model: &ShadingModel) -> String {
     let mut body = String::from(
-        "var tev_regs: array<vec4<f32>, 4> = array<vec4<f32>, 4>(lit_in, vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0));\n",
+        "var tev_regs: array<vec4<f32>, 4> = array<vec4<f32>, 4>(lit_in, material.tev_regs[1], material.tev_regs[2], material.tev_regs[3]);\n",
     );
     body.push_str("var tev_out: vec4<f32> = lit_in;\n");
     for (stage_index, stage) in model.stages.iter().enumerate() {
