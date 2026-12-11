@@ -4987,16 +4987,12 @@ impl App {
             return None;
         }
         let sea = self.sim.world.get_resource::<sim::sea::Sea>()?;
-        let (amb, dif) = self.stage.as_ref()?.boot_sea_colors()?;
-        let tone = sea.flat() * sea.flat();
-        let mut color = [0.0; 3];
-        for axis in 0..3 {
-            let full = dif[axis] + tone * (amb[axis] - dif[axis]);
-            color[axis] = dif[axis] + self.sea_shade * (full - dif[axis]);
-        }
-        if sea.culled() {
-            color = dif;
-        }
+        let (_amb, dif) = self.stage.as_ref()?.boot_sea_colors()?;
+        // Retail's sea program multiplies the diffuse register through every
+        // stage (`GXSetTevColor(TEVREG0, colorDif)` plus K0/K1 from
+        // `d_a_sea.cpp:761-808`), so the flat ambient blend never lightens
+        // the surface toward white.
+        let color = dif;
         // The sea texture scrolls with the wave phase; one UV unit per frame at 60 Hz, the
         // rate `d_a_sea.cpp:113-130` advances its scroll offsets with.
         let phase = self.frame as f32 * 0.01;
