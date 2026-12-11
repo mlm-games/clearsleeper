@@ -2367,6 +2367,19 @@ impl App {
     }
 
     fn pump_dialogue(&mut self) {
+        if std::env::var_os("CS_DEBUG_MSG").is_some()
+            && self.frame % 60 == 0
+            && let Some(msg) = self.sim.world.get_resource::<sim::msg::MsgBox>()
+        {
+            eprintln!(
+                "[demo-msg] frame={} active={} code={} status={} is_demo={}",
+                self.frame,
+                text::overlay::active(&self.sim.world),
+                msg.message_code(),
+                msg.status(),
+                msg.is_demo()
+            );
+        }
         if !text::overlay::active(&self.sim.world) {
             self.dialogue_live = false;
             return;
