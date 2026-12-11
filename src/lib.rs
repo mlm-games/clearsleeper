@@ -832,8 +832,13 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                     {
                         eprintln!("clearsleeper: capture write {}: {error}", path.display());
                     }
+                    let cam = app
+                        .game_camera()
+                        .map(|camera| (camera.eye(), camera.target, camera.fov_y_deg));
+                    let sea = app.sea_view().is_some();
+                    let room = app.room.is_some();
                     eprintln!(
-                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?}",
+                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?}",
                         app.menu.screen
                     );
                 }
