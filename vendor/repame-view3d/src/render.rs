@@ -4510,33 +4510,38 @@ impl SceneBatch {
             source.push_str(&fragment);
             let module =
                 shader_compat::module(device, "repame_view3d_material", source.to_string());
+            // Opaque draws write alpha 1: programs may leave alpha at 0
+            // (retail displays ignore framebuffer alpha), but compositors
+            // premultiply by it.
+            let opaque_fragment =
+                fragment.replace("return outColor;", "return vec4<f32>(outColor.rgb, 1.0);");
+            let mut opaque_source = scene_prefix(res.skin);
+            opaque_source.push_str(&opaque_fragment);
+            let opaque_module = shader_compat::module(
+                device,
+                "repame_view3d_material_opaque",
+                opaque_source.to_string(),
+            );
             let buffers = [Some(self.vertex_buffer_layout())];
-            let pipeline = |depth_test: bool, transparent: bool| {
+            let pipeline = |module: &wgpu::ShaderModule, depth_test: bool, transparent: bool| {
                 device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some("repame_view3d_material_pipeline"),
                     layout: Some(&layout),
                     vertex: wgpu::VertexState {
-                        module: &module,
+                        module,
                         entry_point: Some("vs_main"),
                         buffers: &buffers,
                         compilation_options: Default::default(),
                     },
                     fragment: Some(wgpu::FragmentState {
-                        module: &module,
+                        module,
                         entry_point: Some("fs_main"),
                         targets: &[Some(wgpu::ColorTargetState {
                             format,
                             blend: Some(if transparent {
                                 wgpu::BlendState::ALPHA_BLENDING
                             } else {
-                                wgpu::BlendState {
-                                    color: wgpu::BlendComponent::REPLACE,
-                                    alpha: wgpu::BlendComponent {
-                                        src_factor: wgpu::BlendFactor::Constant,
-                                        dst_factor: wgpu::BlendFactor::Zero,
-                                        operation: wgpu::BlendOperation::Add,
-                                    },
-                                }
+                                wgpu::BlendState::REPLACE
                             }),
                             write_mask: wgpu::ColorWrites::ALL,
                         })],
@@ -4651,10 +4656,10 @@ impl SceneBatch {
                 cache: res.pipeline_cache.as_ref(),
             });
             built.push(MaterialPipelines {
-                depth: pipeline(true, false),
-                flat: pipeline(false, false),
-                transparent: pipeline(true, true),
-                transparent_flat: pipeline(false, true),
+                depth: pipeline(&opaque_module, true, false),
+                flat: pipeline(&opaque_module, false, false),
+                transparent: pipeline(&module, true, true),
+                transparent_flat: pipeline(&module, false, true),
                 gbuffer,
                 buffer,
                 bind,
@@ -9235,7 +9240,6 @@ pub fn prepare_scene_with_id(
                         match program {
                             Some(pipes) => {
                                 pass.set_bind_group(3, &pipes.bind, &[]);
-                                pass.set_blend_constant(wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 });
                             }
                             None => pass.set_bind_group(3, &snap.material_bind, &[]),
                         }
@@ -9386,7 +9390,6 @@ pub fn prepare_scene_with_id(
                 match program {
                     Some(pipes) => {
                         pass.set_bind_group(3, &pipes.bind, &[]);
-                        pass.set_blend_constant(wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 });
                     }
                     None => pass.set_bind_group(3, &snap.material_bind, &[]),
                 }
@@ -9462,7 +9465,7 @@ pub fn prepare_scene_with_id(
             if bound_material != Some(r.material) {
                 match program {
                     Some(pipes) => {
-                        pass.set_bind_group(3, &pipes.bind, &[]); pass.set_blend_constant(wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 });
+                        pass.set_bind_group(3, &pipes.bind, &[]);
                     }
                     None => {
                         pass.set_bind_group(3, &snap.material_bind, &[]);
@@ -10011,7 +10014,7 @@ pub fn prepare_scene_with_id(
             if r.material > 0
                 && let Some(pipes) = program
             {
-                pass.set_bind_group(3, &pipes.bind, &[]); pass.set_blend_constant(wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 });
+                pass.set_bind_group(3, &pipes.bind, &[]);
             }
             pass.draw_indexed(r.index_start..r.index_end, 0, 0..1);
         }
