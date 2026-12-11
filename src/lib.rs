@@ -4994,6 +4994,9 @@ impl App {
             let full = dif[axis] + tone * (amb[axis] - dif[axis]);
             color[axis] = dif[axis] + self.sea_shade * (full - dif[axis]);
         }
+        if sea.culled() {
+            color = dif;
+        }
         // The sea texture scrolls with the wave phase; one UV unit per frame at 60 Hz, the
         // rate `d_a_sea.cpp:113-130` advances its scroll offsets with.
         let phase = self.frame as f32 * 0.01;
