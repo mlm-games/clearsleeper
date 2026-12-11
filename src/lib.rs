@@ -2570,21 +2570,10 @@ impl App {
         if !(dist > 0.001) {
             return None;
         }
-        // Retail demos render into a 640x352 letterbox band; the port renders
-        // full height behind drawn bars, so widen the vertical fov by the
-        // band ratio to keep the same framing (the 4:3 surface then matches
-        // the band's 640:352 horizontal fov).
-        let fov_y_deg = if self
-            .sim
-            .world
-            .get_resource::<sim::demo::DemoManager>()
-            .and_then(|demo| demo.camera())
-            .is_some()
-        {
-            (2.0 * (0.5 * view.fovy).tan().atan2(352.0 / 480.0)).to_degrees()
-        } else {
-            view.fovy.to_degrees()
-        };
+        // Retail projects at a fixed 4:3 aspect (`d_camera.cpp:7831`) and the
+        // demo letterbox is black bars over that image, so the band shows the
+        // middle rows of the uncompensated fovy; the port's drawn bars do the same.
+        let fov_y_deg = view.fovy.to_degrees();
         Some(OrbitCamera {
             target,
             yaw: offset.z.atan2(offset.x),
