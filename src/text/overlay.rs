@@ -79,15 +79,6 @@ pub fn render(world: &mut World, width: usize, height: usize) -> Overlay {
     let mut fonts = world.remove_resource::<FontBank>().unwrap_or_default();
     let screens = world.get_resource::<MessageScreens>();
     let msg = world.get_resource::<MsgBox>().filter(|msg| msg.is_demo());
-    if std::env::var_os("CS_DEBUG_MSG").is_some() && msg.is_some() {
-        eprintln!(
-            "[demo-msg] render msg-present screens={} demo={}",
-            screens.is_some(),
-            screens
-                .as_ref()
-                .is_some_and(|screens| screens.demo.is_some())
-        );
-    }
     if let Some(msg) = msg {
         if let Some(assets) = screens.and_then(|screens| screens.demo.as_ref()) {
             let name = world
@@ -253,18 +244,10 @@ fn draw_demo(
     msg: &MsgBox,
     player_name: &[u8],
 ) {
-    let debug = std::env::var_os("CS_DEBUG_MSG").is_some();
     if !matches!(msg.textbox_type(), 0 | 9)
         || msg.status() < MSG_BOX_OPENING
         || msg.status() > MSG_BOX_CLOSING
     {
-        if debug {
-            eprintln!(
-                "[demo-msg] skip type={} status={}",
-                msg.textbox_type(),
-                msg.status()
-            );
-        }
         return;
     }
     let item = msg.textbox_type() == 9;
@@ -274,26 +257,8 @@ fn draw_demo(
         ["ms00", "yz00", "dt00", "tx02", "txt0"]
     };
     let Some(frame) = assets.screen.find(tags[0]) else {
-        if debug {
-            eprintln!(
-                "[demo-msg] no pane {} among {:?}",
-                tags[0],
-                assets
-                    .screen
-                    .panes
-                    .iter()
-                    .map(|pane| pane.name.as_str())
-                    .collect::<Vec<_>>()
-            );
-        }
         return;
     };
-    if debug {
-        eprintln!(
-            "[demo-msg] frame {} bounds={:?} alpha={} texture={:?}",
-            frame.name, frame.bounds, frame.alpha, frame.texture
-        );
-    }
     // tww d_mesg.cpp:1737-1854 and 1958-2023; WWHD uses a different event window
     // animation in hd_screen_msg_window_event_handlers.cpp:55-77. Use GZLE01's BLO and timing.
     let (frame_y, arrow_y, text_y) = if item {
@@ -551,18 +516,6 @@ pub fn bind_message_screens(world: &mut bevy_ecs::prelude::World) {
         None,
         "hukidashi_d00.blo",
     );
-    if std::env::var_os("CS_DEBUG_MSG").is_some() {
-        eprintln!(
-            "[demo-msg] screen loaded={} panes={:?}",
-            demo.is_some(),
-            demo.as_ref().map(|assets| assets
-                .screen
-                .panes
-                .iter()
-                .map(|pane| pane.name.as_str())
-                .collect::<Vec<_>>())
-        );
-    }
     let talk = Assets::load_from(&root, "files/res/Msg/msgres.arc", None, "hukidashi_00.blo");
     if let Some(talk) = &talk {
         let screen = &talk.screen;
