@@ -1361,7 +1361,7 @@ impl ActorBody {
         set_vec(
             &mut self.vars,
             [3, 4, 5],
-            transform_position(ctx.origin, trans),
+            transform_position_inverse(ctx.origin, trans),
         );
         set_vec(
             &mut self.vars,
@@ -1561,8 +1561,8 @@ impl CameraBody {
         let Some(demo) = camera_mut(target, ctx) else {
             return;
         };
-        let position = transform_position(origin, demo.view_position(None));
-        let looked_at = transform_position(origin, demo.view_target_position(None));
+        let position = transform_position_inverse(origin, demo.view_position(None));
+        let looked_at = transform_position_inverse(origin, demo.view_target_position(None));
         let fovy = demo.projection_fovy(None);
         let roll = demo.view_roll(None);
         let near = demo.projection_near(None);
@@ -1734,8 +1734,8 @@ impl LightBody {
             None => return,
         };
         let origin = ctx.origin;
-        let position = position.map(|value| transform_position(origin, value));
-        let direction = direction.map(|value| transform_direction(origin, value));
+        let position = position.map(|value| transform_position_inverse(origin, value));
+        let direction = direction.map(|value| transform_direction_inverse(origin, value));
         if let Some(position) = position {
             set_vec(&mut self.vars, [4, 5, 6], position);
         }
@@ -2615,6 +2615,24 @@ fn transform_position(origin: Option<(Vec3, f32)>, position: Vec3) -> Vec3 {
             Quat::from_rotation_y(rotation.to_radians()) * position + offset
         }
         None => position,
+    }
+}
+
+/// The `transformOnGet` half (`jstudio-control.cpp:33-41`): the stored world
+/// position back into demo space, `R_y(-ang) * (pos - origin)`.
+fn transform_position_inverse(origin: Option<(Vec3, f32)>, position: Vec3) -> Vec3 {
+    match origin {
+        Some((offset, rotation)) => {
+            Quat::from_rotation_y(-rotation.to_radians()) * (position - offset)
+        }
+        None => position,
+    }
+}
+
+fn transform_direction_inverse(origin: Option<(Vec3, f32)>, direction: Vec3) -> Vec3 {
+    match origin {
+        Some((_, rotation)) => Quat::from_rotation_y(-rotation.to_radians()) * direction,
+        None => direction,
     }
 }
 
