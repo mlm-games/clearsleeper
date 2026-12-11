@@ -726,9 +726,30 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         .material
                         .and_then(|material| room.materials.get(usize::from(material)))
                         .and_then(|slot| slot.model.as_ref())
-                        .map(|model| (model.stages.len(), model.kcolors));
+                        .map(|model| {
+                            let stages: Vec<String> = model
+                                .stages
+                                .iter()
+                                .map(|stage| {
+                                    format!(
+                                        "u{} p{} c{:?}/{:?} a{:?}/{:?} cop{:?} sop{:?} cd{:?} ad{:?}",
+                                        stage.tex_unit,
+                                        stage.page,
+                                        stage.color_arg,
+                                        stage.color_op,
+                                        stage.alpha_arg,
+                                        stage.alpha_op,
+                                        stage.color_bias,
+                                        stage.alpha_bias,
+                                        stage.color_dest,
+                                        stage.alpha_dest,
+                                    )
+                                })
+                                .collect();
+                            (model.stages.len(), model.kcolors, stages)
+                        });
                     eprintln!(
-                        "[group] {index} tex={name:?} page={:?} mat={:?} verts={} tris={} min={min:?} max={max:?} lit={} blend={} z={} model={model:?}",
+                        "[group] {index} tex={name:?} page={:?} mat={:?} verts={} tris={} min={min:?} max={max:?} lit={} blend={} z={} vcol0={:?} model={model:?}",
                         group.texture_page,
                         group.material,
                         group.positions.len(),
@@ -736,6 +757,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         group.lit,
                         group.blend,
                         group.z_compare,
+                        group.colors.first(),
                     );
                 }
             }
@@ -745,7 +767,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
             .world
             .get_resource::<sim::demo::DemoManager>()
             .and_then(|demo| demo.camera())
-            .map(|camera| (camera.fovy(), camera.target()));
+            .map(|camera| (camera.fovy(), camera.trans(), camera.target()));
         let demo_frame = app
             .sim
             .world

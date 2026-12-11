@@ -8,7 +8,7 @@ per 30 Hz tick, retail counts 60 Hz retraces). The anchor: the port opens
 message 857 at demo frame 1892, and retail's own record puts the matching page
 at retrace 17,868 = 14083 + 2 * 1892.
 
-    tools/demo_compare.py /tmp/opencode/bw/dense /tmp/opencode/cs/full.log /tmp/opencode/cs/full
+    tools/demo_compare.py ~/temp/opening/bw/dense ~/temp/opening/cs/full.log ~/temp/opening/cs/full
 """
 
 import argparse
@@ -24,6 +24,16 @@ FRAME = re.compile(r"\[capture\] retrace=(\d+).*demo_frame=Some\(\((\d+),")
 
 def mean(path):
     return np.asarray(Image.open(path).convert("RGB"), dtype=np.float32).mean(axis=(0, 1))
+
+
+def band_mean(path):
+    """Mean colour of the demo band: retail letterboxes the demo to rows
+    80..519 of its 600-line capture; the port renders full height, so the
+    matching centre band is rows 64..415 of 480."""
+    image = Image.open(path).convert("RGB")
+    rows = (80, 520) if image.height == 600 else (64, 416)
+    return np.asarray(image.crop((0, rows[0], image.width, rows[1])),
+                      dtype=np.float32).mean(axis=(0, 1))
 
 
 def main(argv):
@@ -59,7 +69,7 @@ def main(argv):
         port_path = os.path.join(args.port, f"frame-{near[1]:06}.ppm")
         if not os.path.exists(retail_path) or not os.path.exists(port_path):
             continue
-        delta = float(np.abs(mean(retail_path) - mean(port_path)).mean())
+        delta = float(np.abs(band_mean(retail_path) - band_mean(port_path)).mean())
         errors.append(delta)
         print(f"demo {demo:6.0f} retail {retrace:6d} port {near[1]:6d} dRGB {delta:6.1f}")
     print(f"mean |dRGB| over {len(errors)} pairs: {np.mean(errors):.1f}" if errors else "no pairs")
