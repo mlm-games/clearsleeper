@@ -9233,7 +9233,10 @@ pub fn prepare_scene_with_id(
                         .filter(|_| r.material > 0);
                     if bound_material != Some(r.material) {
                         match program {
-                            Some(pipes) => pass.set_bind_group(3, &pipes.bind, &[]); pass.set_blend_constant(wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }),
+                            Some(pipes) => {
+                                pass.set_bind_group(3, &pipes.bind, &[]);
+                                pass.set_blend_constant(wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 });
+                            }
                             None => pass.set_bind_group(3, &snap.material_bind, &[]),
                         }
                         bound_material = Some(r.material);
@@ -9381,7 +9384,10 @@ pub fn prepare_scene_with_id(
                 .filter(|_| r.material > 0);
             if bound_material != Some(r.material) {
                 match program {
-                    Some(pipes) => pass.set_bind_group(3, &pipes.bind, &[]); pass.set_blend_constant(wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }),
+                    Some(pipes) => {
+                        pass.set_bind_group(3, &pipes.bind, &[]);
+                        pass.set_blend_constant(wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 });
+                    }
                     None => pass.set_bind_group(3, &snap.material_bind, &[]),
                 }
                 bound_material = Some(r.material);
