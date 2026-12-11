@@ -39,6 +39,30 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 }
 "#;
 
+const DEBUG_TEX_FRAGMENT: &str = r#"
+@fragment
+fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+    let page = i32(page_of(0u) + 0.5);
+    let tex = textureSampleLevel(scene_tex, scene_smp, in.uv, page, 0.0);
+    return vec4<f32>(tex.rgb, 1.0);
+}
+"#;
+
+const DEBUG_COLOR_FRAGMENT: &str = r#"
+@fragment
+fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(in.color, 1.0);
+}
+"#;
+
+const DEBUG_KCOLOR_FRAGMENT: &str = r#"
+@fragment
+fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+    let page = f32(i32(page_of(0u) + 0.5)) / 20.0;
+    return vec4<f32>(material.kcolors[0].rgb, page);
+}
+"#;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActorKind {
     Enemy,
@@ -621,6 +645,13 @@ pub fn build_frame_with_actor(
                             if let Some((c0, k0)) = snapshot.env_bg0 {
                                 model.kcolors[0] = [k0[0], k0[1], k0[2], model.kcolors[0][3]];
                                 model.tev_regs[1] = [c0[0], c0[1], c0[2], model.tev_regs[1][3]];
+                            }
+                            if let Ok(mode) = std::env::var("CS_DEBUG_MAT") {
+                                model.forward_fragment = Some(match mode.as_str() {
+                                    "color" => DEBUG_COLOR_FRAGMENT,
+                                    "kcolor" => DEBUG_KCOLOR_FRAGMENT,
+                                    _ => DEBUG_TEX_FRAGMENT,
+                                });
                             }
                             slots[material] = Some(frame.materials.len());
                             frame.materials.push(model);
