@@ -361,9 +361,9 @@ impl BpState {
                 continue;
             }
             regs[reg + 1] = [
-                s11_to_f32(TREG_R.get(low)),
-                s11_to_f32(TREG_G.get(high)),
-                s11_to_f32(TREG_B.get(high)),
+                srgb_linear(s11_to_f32(TREG_R.get(low))),
+                srgb_linear(s11_to_f32(TREG_G.get(high))),
+                srgb_linear(s11_to_f32(TREG_B.get(high))),
                 s11_to_f32(TREG_A.get(low)),
             ];
         }
@@ -379,9 +379,9 @@ impl BpState {
                 continue;
             }
             kcolors[reg] = [
-                s11_to_f32(TREG_R.get(low)),
-                s11_to_f32(TREG_G.get(high)),
-                s11_to_f32(TREG_B.get(high)),
+                srgb_linear(s11_to_f32(TREG_R.get(low))),
+                srgb_linear(s11_to_f32(TREG_G.get(high))),
+                srgb_linear(s11_to_f32(TREG_B.get(high))),
                 s11_to_f32(TREG_A.get(low)),
             ];
         }
@@ -442,6 +442,18 @@ fn s11_to_f32(value: u32) -> f32 {
         value as i32
     };
     signed as f32 / 255.0
+}
+
+/// A GX colour channel as the linear value the renderer shades with —
+/// authored sRGB, sign preserved for the signed register banks.
+fn srgb_linear(value: f32) -> f32 {
+    let magnitude = value.abs();
+    let linear = if magnitude <= 0.04045 {
+        magnitude / 12.92
+    } else {
+        ((magnitude + 0.055) / 1.055).powf(2.4)
+    };
+    value.signum() * linear
 }
 
 /// Map a color-combiner operand code to the engine's [`TevArg`].

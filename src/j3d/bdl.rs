@@ -39,6 +39,17 @@ const TLUT_COUNT_OFFSET: usize = 0x0A;
 const TLUT_PALETTE_OFFSET: usize = 0x0C;
 const TLUT_IA8: u8 = 0;
 const TLUT_RGB565: u8 = 1;
+/// One GX vertex-colour channel (authored sRGB, `0..=1`) as the linear value
+/// the renderer shades with; its target is sRGB-encoded, so feeding the raw
+/// channel would encode it twice.
+fn srgb_linear(value: f32) -> f32 {
+    if value <= 0.04045 {
+        value / 12.92
+    } else {
+        ((value + 0.055) / 1.055).powf(2.4)
+    }
+}
+
 const MATERIAL_INIT_STRIDE: usize = 0x14C;
 const MATERIAL_TEX_NO: usize = 0x084;
 /// `J3DTevBlock::mTexNo[8]`'s slot count (`J3DMatBlock.h:304`).
@@ -2468,9 +2479,9 @@ fn decode_display_list(
                         .get(color_at..color_at + 3)
                         .ok_or(BdlError::Truncated)?;
                     [
-                        f32::from(bytes[0]) / 255.0,
-                        f32::from(bytes[1]) / 255.0,
-                        f32::from(bytes[2]) / 255.0,
+                        srgb_linear(f32::from(bytes[0]) / 255.0),
+                        srgb_linear(f32::from(bytes[1]) / 255.0),
+                        srgb_linear(f32::from(bytes[2]) / 255.0),
                     ]
                 }
                 None => WHITE,

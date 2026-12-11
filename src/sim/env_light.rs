@@ -52,7 +52,7 @@ pub fn frame_light(stage: &StageTables, day: &DayNight) -> Option<repame_view3d:
 }
 
 /// A GX 8-bit channel value as the linear colour the renderer shades with.
-fn linear(rgb: [u8; 3]) -> [f32; 3] {
+pub(crate) fn linear(rgb: [u8; 3]) -> [f32; 3] {
     rgb.map(|byte| {
         let value = f32::from(byte) / 255.0;
         if value <= 0.04045 {

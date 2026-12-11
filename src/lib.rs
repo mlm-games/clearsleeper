@@ -2368,19 +2368,6 @@ impl App {
     }
 
     fn pump_dialogue(&mut self) {
-        if std::env::var_os("CS_DEBUG_MSG").is_some()
-            && self.frame % 60 == 0
-            && let Some(msg) = self.sim.world.get_resource::<sim::msg::MsgBox>()
-        {
-            eprintln!(
-                "[demo-msg] frame={} active={} code={} status={} is_demo={}",
-                self.frame,
-                text::overlay::active(&self.sim.world),
-                msg.message_code(),
-                msg.status(),
-                msg.is_demo()
-            );
-        }
         if !text::overlay::active(&self.sim.world) {
             self.dialogue_live = false;
             return;
@@ -2742,6 +2729,14 @@ impl App {
                 .stage
                 .as_ref()
                 .and_then(dzs::StageTables::boot_sky)
+                .map(|sky| {
+                    let rgb = sim::env_light::linear([
+                        (sky[0] * 255.0).round() as u8,
+                        (sky[1] * 255.0).round() as u8,
+                        (sky[2] * 255.0).round() as u8,
+                    ]);
+                    [rgb[0], rgb[1], rgb[2], sky[3]]
+                })
                 .unwrap_or(view::SKY),
             env_tint: self
                 .stage
@@ -2752,7 +2747,9 @@ impl App {
                         .world
                         .get_resource::<sim::daynight::DayNight>()
                         .map_or_else(|| tables.boot_time(), |day| day.time);
-                    tables.env_sea_colors(time).map(|(_, diffuse)| diffuse)
+                    tables.env_sea_colors(time).map(|(_, diffuse)| {
+                        sim::env_light::linear(diffuse.map(|v| (v * 255.0).round() as u8))
+                    })
                 })
                 .unwrap_or([1.0, 1.0, 1.0]),
             env_bg: {
@@ -2767,8 +2764,8 @@ impl App {
                 std::array::from_fn(|slot| {
                     registers.map(|(colors, lights)| {
                         (
-                            colors[slot].map(|byte| f32::from(byte) / 255.0),
-                            lights[slot].map(|byte| f32::from(byte) / 255.0),
+                            sim::env_light::linear(colors[slot]),
+                            sim::env_light::linear(lights[slot]),
                         )
                     })
                 })
@@ -4995,8 +4992,10 @@ impl App {
         let (amb, dif) = self.stage.as_ref()?.boot_sea_colors()?;
         // `dKy_get_seacolor`: `dif` is the BG1 light register the sea program
         // loads into TEVREG0, `amb` the colour register its K0 blends toward
-        // with the cell's flatness (`d_a_sea.cpp:761-808`).
-        let color = dif;
+        // with the cell's flatness (`d_a_sea.cpp:761-808`), both linearized
+        // for the renderer's shading space.
+        let color = sim::env_light::linear(dif.map(|v| (v * 255.0).round() as u8));
+        let amb = sim::env_light::linear(amb.map(|v| (v * 255.0).round() as u8));
         // The sea texture scrolls with the wave phase; one UV unit per frame at 60 Hz, the
         // rate `d_a_sea.cpp:113-130` advances its scroll offsets with.
         let phase = self.frame as f32 * 0.01;
