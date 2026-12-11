@@ -4971,6 +4971,12 @@ impl App {
             } else {
                 continue;
             };
+            if std::env::var_os("CS_DEBUG_BOX").is_some() && half > 100.0 && self.frame % 600 == 0 {
+                eprintln!(
+                    "[big-box] frame={} pos={:?} kind={:?} height={} half={} lift={}",
+                    self.frame, actor.pos, kind, height, half, lift
+                );
+            }
             out.push(view::ActorView {
                 pos: actor.pos + glam::Vec3::new(0.0, lift, 0.0),
                 kind,

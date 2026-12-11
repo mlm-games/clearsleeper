@@ -48,7 +48,7 @@ def main(argv):
     port = []
     for line in open(args.log, errors="replace"):
         match = FRAME.search(line)
-        if match:
+        if match and int(match.group(2)) > 0:
             port.append((int(match.group(2)), int(match.group(1))))
     port.sort()
 
