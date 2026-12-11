@@ -39,37 +39,6 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 }
 "#;
 
-const DEBUG_TEX_FRAGMENT: &str = r#"
-@fragment
-fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    let page = i32(page_of(0u) + 0.5);
-    let tex = textureSampleLevel(scene_tex, scene_smp, in.uv, page, 0.0);
-    return vec4<f32>(tex.rgb, 1.0);
-}
-"#;
-
-const DEBUG_COLOR_FRAGMENT: &str = r#"
-@fragment
-fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    return vec4<f32>(in.color, 1.0);
-}
-"#;
-
-const DEBUG_KCOLOR_FRAGMENT: &str = r#"
-@fragment
-fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    let page = f32(i32(page_of(0u) + 0.5)) / 20.0;
-    return vec4<f32>(material.kcolors[0].rgb, page);
-}
-"#;
-
-const DEBUG_POST_FRAGMENT: &str = r#"
-@fragment
-fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    return vec4<f32>(material.fog.a, material.fog_range.y / 1000.0, camera.fog_range.z / 10.0, camera.fog_range.w);
-}
-"#;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActorKind {
     Enemy,
@@ -624,49 +593,37 @@ pub fn build_frame_with_actor(
         Some(room) => {
             let mut slots: Vec<Option<usize>> = vec![None; room.materials.len()];
             for (index, group) in room.groups.iter().enumerate() {
-                let material = if std::env::var_os("CS_NO_MATERIALS").is_some() {
-                    None
-                } else {
-                    group.material.and_then(|material| {
-                        let material = usize::from(material);
-                        if material >= slots.len() {
-                            return None;
+                let material = group.material.and_then(|material| {
+                    let material = usize::from(material);
+                    if material >= slots.len() {
+                        return None;
+                    }
+                    if slots[material].is_none() {
+                        let slot = &room.materials[material];
+                        let mut model = slot.model.clone()?;
+                        for stage in &mut model.stages {
+                            if let Some(page) = slot
+                                .tex_nos
+                                .get(usize::from(stage.tex_unit))
+                                .copied()
+                                .flatten()
+                            {
+                                stage.page = u32::from(page);
+                            }
                         }
-                        if slots[material].is_none() {
-                            let slot = &room.materials[material];
-                            let mut model = slot.model.clone()?;
-                            for stage in &mut model.stages {
-                                if let Some(page) = slot
-                                    .tex_nos
-                                    .get(usize::from(stage.tex_unit))
-                                    .copied()
-                                    .flatten()
-                                {
-                                    stage.page = u32::from(page);
-                                }
-                            }
-                            // `setLightTevColorType_sub` writes only register 0, keeping the
-                            // material's authored alpha: K0 from the bank's light colour and
-                            // C0 from its colour (`tww/src/d/d_kankyo.cpp:1764-1853`,
-                            // `wwhd/wwhd_src/d/d_kankyo_6.cpp:933,967`).
-                            if let Some((c0, k0)) = snapshot.env_bg0 {
-                                model.kcolors[0] = [k0[0], k0[1], k0[2], model.kcolors[0][3]];
-                                model.tev_regs[1] = [c0[0], c0[1], c0[2], model.tev_regs[1][3]];
-                            }
-                            if let Ok(mode) = std::env::var("CS_DEBUG_MAT") {
-                                model.forward_fragment = Some(match mode.as_str() {
-                                    "color" => DEBUG_COLOR_FRAGMENT,
-                                    "kcolor" => DEBUG_KCOLOR_FRAGMENT,
-                                    "post" => DEBUG_POST_FRAGMENT,
-                                    _ => DEBUG_TEX_FRAGMENT,
-                                });
-                            }
-                            slots[material] = Some(frame.materials.len());
-                            frame.materials.push(model);
+                        // `setLightTevColorType_sub` writes only register 0, keeping the
+                        // material's authored alpha: K0 from the bank's light colour and
+                        // C0 from its colour (`tww/src/d/d_kankyo.cpp:1764-1853`,
+                        // `wwhd/wwhd_src/d/d_kankyo_6.cpp:933,967`).
+                        if let Some((c0, k0)) = snapshot.env_bg0 {
+                            model.kcolors[0] = [k0[0], k0[1], k0[2], model.kcolors[0][3]];
+                            model.tev_regs[1] = [c0[0], c0[1], c0[2], model.tev_regs[1][3]];
                         }
-                        slots[material]
-                    })
-                };
+                        slots[material] = Some(frame.materials.len());
+                        frame.materials.push(model);
+                    }
+                    slots[material]
+                });
                 frame.push(room_group(
                     room,
                     group,

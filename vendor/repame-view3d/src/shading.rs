@@ -215,21 +215,15 @@ pub fn material_fragment(model: &ShadingModel) -> Result<String, ShadingError> {
             body.push_str(&format!("    {line}\n"));
         }
     }
-    if std::env::var_os("CS_DEBUG_MAT_NOFOG").is_none() {
-        body.push_str("    let view = in.view_depth;\n");
-        body.push_str("    let fog_t = clamp((view - material.fog_range.x) / max(material.fog_range.y - material.fog_range.x, 1e-6), 0.0, 1.0) * material.fog.a;\n");
-        body.push_str(
-            "    outColor = mix(outColor, vec4<f32>(material.fog.rgb, outColor.a), fog_t);\n",
-        );
-    }
-    if std::env::var_os("CS_DEBUG_MAT_NOTONE").is_some() {
-        body.push_str("    outColor = vec4<f32>(outColor.rgb, outColor.a);\n");
-    } else {
-        body.push_str(
-            "        let rgb = repame_tonemap(outColor.rgb, camera.fog_range.z, camera.fog_range.w);\n",
-        );
-        body.push_str("    outColor = vec4<f32>(rgb, outColor.a);\n");
-    }
+    body.push_str("    let view = in.view_depth;\n");
+    body.push_str("    let fog_t = clamp((view - material.fog_range.x) / max(material.fog_range.y - material.fog_range.x, 1e-6), 0.0, 1.0) * material.fog.a;\n");
+    body.push_str(
+        "    outColor = mix(outColor, vec4<f32>(material.fog.rgb, outColor.a), fog_t);\n",
+    );
+    body.push_str(
+        "    let rgb = repame_tonemap(outColor.rgb, camera.fog_range.z, camera.fog_range.w);\n",
+    );
+    body.push_str("    outColor = vec4<f32>(rgb, outColor.a);\n");
     Ok(format!(
         "@fragment\nfn fs_main(in: VsOut) -> @location(0) vec4<f32> {{\n{body}    return outColor;\n}}\n"
     ))

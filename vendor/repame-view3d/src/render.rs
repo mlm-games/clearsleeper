@@ -4529,7 +4529,14 @@ impl SceneBatch {
                             blend: Some(if transparent {
                                 wgpu::BlendState::ALPHA_BLENDING
                             } else {
-                                wgpu::BlendState::REPLACE
+                                wgpu::BlendState {
+                                    color: wgpu::BlendComponent::REPLACE,
+                                    alpha: wgpu::BlendComponent {
+                                        src_factor: wgpu::BlendFactor::Constant,
+                                        dst_factor: wgpu::BlendFactor::Zero,
+                                        operation: wgpu::BlendOperation::Add,
+                                    },
+                                }
                             }),
                             write_mask: wgpu::ColorWrites::ALL,
                         })],
@@ -9226,7 +9233,7 @@ pub fn prepare_scene_with_id(
                         .filter(|_| r.material > 0);
                     if bound_material != Some(r.material) {
                         match program {
-                            Some(pipes) => pass.set_bind_group(3, &pipes.bind, &[]),
+                            Some(pipes) => pass.set_bind_group(3, &pipes.bind, &[]); pass.set_blend_constant(wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }),
                             None => pass.set_bind_group(3, &snap.material_bind, &[]),
                         }
                         bound_material = Some(r.material);
@@ -9374,7 +9381,7 @@ pub fn prepare_scene_with_id(
                 .filter(|_| r.material > 0);
             if bound_material != Some(r.material) {
                 match program {
-                    Some(pipes) => pass.set_bind_group(3, &pipes.bind, &[]),
+                    Some(pipes) => pass.set_bind_group(3, &pipes.bind, &[]); pass.set_blend_constant(wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }),
                     None => pass.set_bind_group(3, &snap.material_bind, &[]),
                 }
                 bound_material = Some(r.material);
@@ -9449,7 +9456,7 @@ pub fn prepare_scene_with_id(
             if bound_material != Some(r.material) {
                 match program {
                     Some(pipes) => {
-                        pass.set_bind_group(3, &pipes.bind, &[]);
+                        pass.set_bind_group(3, &pipes.bind, &[]); pass.set_blend_constant(wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 });
                     }
                     None => {
                         pass.set_bind_group(3, &snap.material_bind, &[]);
@@ -9998,7 +10005,7 @@ pub fn prepare_scene_with_id(
             if r.material > 0
                 && let Some(pipes) = program
             {
-                pass.set_bind_group(3, &pipes.bind, &[]);
+                pass.set_bind_group(3, &pipes.bind, &[]); pass.set_blend_constant(wgpu::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 });
             }
             pass.draw_indexed(r.index_start..r.index_end, 0, 0..1);
         }
