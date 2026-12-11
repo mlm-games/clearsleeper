@@ -1803,12 +1803,12 @@ fn sea_far_group(
     };
     let mut strip = |x0: f32, z0: f32, x1: f32, z1: f32| {
         let corners = [
-            [x0, BASE_HEIGHT, z0],
-            [x1, BASE_HEIGHT, z0],
-            [x1, BASE_HEIGHT, z1],
             [x0, BASE_HEIGHT, z1],
+            [x1, BASE_HEIGHT, z1],
+            [x1, BASE_HEIGHT, z0],
+            [x0, BASE_HEIGHT, z0],
         ];
-        let tex = [uv(x0, z0), uv(x1, z0), uv(x1, z1), uv(x0, z1)];
+        let tex = [uv(x0, z1), uv(x1, z1), uv(x1, z0), uv(x0, z0)];
         if page.is_some() {
             group.push_quad_lit_textured(
                 corners[0], corners[1], corners[2], corners[3], sea.color, normal, tex,
