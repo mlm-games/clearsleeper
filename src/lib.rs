@@ -746,7 +746,12 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                                     )
                                 })
                                 .collect();
-                            (model.stages.len(), model.kcolors, stages)
+                            (
+                                model.stages.len(),
+                                model.kcolors,
+                                model.material_fog,
+                                stages,
+                            )
                         });
                     eprintln!(
                         "[group] {index} tex={name:?} page={:?} mat={:?} verts={} tris={} min={min:?} max={max:?} lit={} blend={} z={} vcol0={:?} model={model:?}",
