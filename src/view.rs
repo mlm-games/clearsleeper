@@ -63,6 +63,13 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 }
 "#;
 
+const DEBUG_POST_FRAGMENT: &str = r#"
+@fragment
+fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(material.fog.a, material.fog_range.y / 1000.0, camera.fog_range.z / 10.0, camera.fog_range.w);
+}
+"#;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActorKind {
     Enemy,
@@ -650,6 +657,7 @@ pub fn build_frame_with_actor(
                                 model.forward_fragment = Some(match mode.as_str() {
                                     "color" => DEBUG_COLOR_FRAGMENT,
                                     "kcolor" => DEBUG_KCOLOR_FRAGMENT,
+                                    "post" => DEBUG_POST_FRAGMENT,
                                     _ => DEBUG_TEX_FRAGMENT,
                                 });
                             }
