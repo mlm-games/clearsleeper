@@ -289,6 +289,9 @@ pub struct SeaView {
     pub origin: Vec2,
     pub side: usize,
     pub heights: Vec<f32>,
+    /// The wave grid is culled on land cells (`SetCullStopFlag`,
+    /// `tww/src/d/d_a_sea.cpp:460-487`); the far skirt still draws.
+    pub culled: bool,
     pub color: [f32; 3],
     /// UV scroll for the wave texture, from the frame counter (`d_a_sea.cpp:113-130`).
     pub scroll: [f32; 2],
@@ -660,12 +663,14 @@ pub fn build_frame_with_actor(
             sea_texture.map(|_| sea_page),
             sea_material,
         ));
-        frame.push(sea_group(
-            sea,
-            eye,
-            sea_texture.map(|_| sea_page),
-            sea_material,
-        ));
+        if !sea.culled {
+            frame.push(sea_group(
+                sea,
+                eye,
+                sea_texture.map(|_| sea_page),
+                sea_material,
+            ));
+        }
     }
     if let Some((rgba, width, height)) = sea_texture {
         frame.uploads.push(SceneUpload {

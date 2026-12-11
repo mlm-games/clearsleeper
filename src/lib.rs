@@ -11,7 +11,7 @@ use repame_sim::Sim;
 use repame_view3d::{GeomHandle, OrbitCamera, View3dEvent, Viewport3d};
 use repose_core::input::PhysicalKey;
 use repose_core::{ImageFit, Modifier, Signal, signal};
-use repose_ui::{Image, ImageExt, Spacer, TextStyle, ViewExt, ZStack};
+use repose_ui::{Box, Column, Image, ImageExt, Spacer, TextStyle, ViewExt, ZStack};
 
 #[cfg(target_arch = "wasm32")]
 mod web;
@@ -2559,12 +2559,27 @@ impl App {
         if !(dist > 0.001) {
             return None;
         }
+        // Retail demos render into a 640x352 letterbox band; the port renders
+        // full height behind drawn bars, so widen the vertical fov by the
+        // band ratio to keep the same framing (the 4:3 surface then matches
+        // the band's 640:352 horizontal fov).
+        let fov_y_deg = if self
+            .sim
+            .world
+            .get_resource::<sim::demo::DemoManager>()
+            .and_then(|demo| demo.camera())
+            .is_some()
+        {
+            (2.0 * (0.5 * view.fovy).tan().atan2(352.0 / 480.0)).to_degrees()
+        } else {
+            view.fovy.to_degrees()
+        };
         Some(OrbitCamera {
             target,
             yaw: offset.z.atan2(offset.x),
             pitch: (offset.y / dist).clamp(-1.0, 1.0).asin(),
             dist,
-            fov_y_deg: view.fovy.to_degrees(),
+            fov_y_deg,
         })
     }
 
@@ -4972,9 +4987,6 @@ impl App {
             return None;
         }
         let sea = self.sim.world.get_resource::<sim::sea::Sea>()?;
-        if sea.culled() {
-            return None;
-        }
         let (amb, dif) = self.stage.as_ref()?.boot_sea_colors()?;
         let tone = sea.flat() * sea.flat();
         let mut color = [0.0; 3];
@@ -4989,6 +5001,7 @@ impl App {
             origin: sea.origin(),
             side: sim::sea::GRID_CELLS,
             heights: sea.heights().to_vec(),
+            culled: sea.culled(),
             color,
             scroll: [phase, sea.warp_phase()],
             flat: sea.flat(),
@@ -6544,8 +6557,26 @@ pub fn root_view(
         .place_name
         .as_ref()
         .map_or(Spacer(), |card| card.view(ctx));
+    let bars = if demo_camera.is_some() {
+        Column(Modifier::new().fill_max_size()).child([
+            Box(Modifier::new()
+                .fill_max_width()
+                .fill_max_height_frac(64.0 / 480.0)
+                .background(repose_core::Color::BLACK)),
+            Box(Modifier::new()
+                .fill_max_width()
+                .fill_max_height_frac(352.0 / 480.0)),
+            Box(Modifier::new()
+                .fill_max_width()
+                .fill_max_height_frac(64.0 / 480.0)
+                .background(repose_core::Color::BLACK)),
+        ])
+    } else {
+        Spacer()
+    };
     ZStack(Modifier::new().fill_max_size()).child([
         viewport,
+        bars,
         overlay,
         place_name,
         dialogue_view(app, ctx),
