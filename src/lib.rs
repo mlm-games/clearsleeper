@@ -6584,9 +6584,22 @@ pub fn root_view(
     } else {
         Spacer()
     };
+    let fade_layer = app
+        .sim
+        .world
+        .get_resource::<sim::fade::Fade>()
+        .filter(|fade| fade.is_fade() && fade.rate() > 0.0)
+        .map_or(Spacer(), |fade| {
+            let c = fade.color();
+            let a = (fade.rate().clamp(0.0, 1.0) * 255.0).round() as u8;
+            Box(Modifier::new()
+                .fill_max_size()
+                .background(repose_core::Color::from_rgba(c[0], c[1], c[2], a)))
+        });
     ZStack(Modifier::new().fill_max_size()).child([
         viewport,
         bars,
+        fade_layer,
         overlay,
         place_name,
         dialogue_view(app, ctx),
