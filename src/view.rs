@@ -1789,6 +1789,7 @@ fn sea_far_group(
     use crate::sim::sea::{BASE_HEIGHT, GRID_CELLS, GRID_SIZE};
     let mut group = MeshGroup {
         alpha: 1.0,
+        depth_test: true,
         texture_page: page.unwrap_or(0),
         material_index: material.unwrap_or(usize::MAX),
         ..MeshGroup::default()
