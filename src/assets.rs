@@ -31,7 +31,6 @@ const RAD_PER_UNIT: f32 = std::f32::consts::TAU / 65536.0;
 const OBJECT_ALWAYS: &str = "files/res/Object/Always.arc";
 const SEA_TEXTURE_ENTRY: &str = "tex/b_sea_tex0and2.bti";
 const SEA_YURA_ENTRY: &str = "tex/b_wyurayura_tex1.bti";
-const BTI_IMAGE_OFFSET: usize = 0x1C;
 
 /// The asset tree the `load_*` functions read: a disc image installed before boot (the web drop
 /// zone, a desktop `--disc`/default image, the Android picker; [`AssetRoot::from_disc`]), or the
@@ -1794,16 +1793,6 @@ pub fn load_sea_yura_texture() -> Option<(Vec<u8>, u32, u32)> {
     Some((image.pixels, image.width as u32, image.height as u32))
 }
 
-pub fn load_sea_shade() -> Option<f32> {
-    match sea_shade_from_assets() {
-        Ok(shade) => Some(shade),
-        Err(error) => {
-            log::warn!("clearsleeper: sea texture unavailable ({error})");
-            None
-        }
-    }
-}
-
 /// The sea surface texture `b_sea_tex0and2.bti`, decoded to RGBA so the surface can sample it
 /// with scrolling UVs (`tww/src/d/actor/d_a_sea.cpp:750-810`; HD `wwhd_src/d/actor/d_a_sea.cpp:796`).
 pub fn load_sea_texture() -> Option<(Vec<u8>, u32, u32)> {
@@ -1811,38 +1800,6 @@ pub fn load_sea_texture() -> Option<(Vec<u8>, u32, u32)> {
     let archive = root.read_archive(OBJECT_ALWAYS).ok()?;
     let image = crate::bti::decode(archive.read(SEA_TEXTURE_ENTRY).ok()?)?;
     Some((image.pixels, image.width as u32, image.height as u32))
-}
-
-fn sea_shade_from_assets() -> Result<f32, AssetError> {
-    let root = AssetRoot::from_env()?;
-    let archive = root.read_archive(OBJECT_ALWAYS)?;
-    let path = root.path(OBJECT_ALWAYS);
-    let bti = archive.read(SEA_TEXTURE_ENTRY)?;
-    sea_shade(bti).ok_or(AssetError::Corrupt {
-        path,
-        detail: "sea texture unsupported",
-    })
-}
-
-fn sea_shade(bti: &[u8]) -> Option<f32> {
-    if bti.first() != Some(&0) {
-        return None;
-    }
-    let width = u16::from_be_bytes([*bti.get(2)?, *bti.get(3)?]) as usize;
-    let height = u16::from_be_bytes([*bti.get(4)?, *bti.get(5)?]) as usize;
-    let offset = u32::from_be_bytes([
-        *bti.get(BTI_IMAGE_OFFSET)?,
-        *bti.get(BTI_IMAGE_OFFSET + 1)?,
-        *bti.get(BTI_IMAGE_OFFSET + 2)?,
-        *bti.get(BTI_IMAGE_OFFSET + 3)?,
-    ]) as usize;
-    let pixels = width.checked_mul(height)?;
-    let data = bti.get(offset..offset + pixels.div_ceil(2))?;
-    let total: u64 = data
-        .iter()
-        .map(|byte| u64::from(byte >> 4) + u64::from(byte & 0x0F))
-        .sum();
-    Some(total as f32 / (15.0 * pixels as f32))
 }
 
 pub fn room_set_for(tables: &crate::dzs::StageTables, room: u8) -> Vec<u8> {
@@ -2008,7 +1965,7 @@ fn room_set_from_assets(
         }
         let (origin, angle) = table_placement(tables, room);
         let mut room_part = crate::j3d::bdl::RoomMesh::default();
-        for name in ROOM_MODELS {
+        for (bg, name) in ROOM_MODELS.iter().enumerate() {
             let model = match archive.read(name) {
                 Ok(model) => model,
                 Err(AssetError::MissingEntry { .. }) => continue,
@@ -2027,12 +1984,14 @@ fn room_set_from_assets(
                 Err(AssetError::MissingEntry { .. }) => None,
                 Err(error) => return Err(error),
             };
-            let part = crate::j3d::bdl::parse(model, origin, angle, animation.as_ref()).map_err(
-                |error| AssetError::Corrupt {
+            let mut part = crate::j3d::bdl::parse(model, origin, angle, animation.as_ref())
+                .map_err(|error| AssetError::Corrupt {
                     path: path.clone(),
                     detail: error.as_str(),
-                },
-            )?;
+                })?;
+            for group in &mut part.groups {
+                group.bg = bg as u8;
+            }
             room_part.append(part);
         }
         if !room_part.groups.is_empty() {

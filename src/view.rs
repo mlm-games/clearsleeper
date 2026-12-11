@@ -16,22 +16,36 @@ const WALL_HEIGHT: f32 = 30.0;
 const WALL_THICKNESS: f32 = 8.0;
 
 /// `b_sea_tex0and2.bti` is 256x256 and `b_wyurayura_tex1.bti` is 64x64 inside
-/// the renderer's 512x512 page. The yura scroll rides in `kcolors[3].y` and
-/// the cell's flatness in `.z`.
+/// the renderer's 512x512 page. The yura scroll rides in `kcolors[3].y`,
+/// the cell's flatness in `.z`, and the BG1 colour register in `kcolors[2]`.
+///
+/// The combiner is the one `d_a_sea.cpp:821-837` sets: stage 0 writes
+/// `(1 - tex0)·C0 + tex0·K0` to register 2, stage 1 writes
+/// `(1 - tex2)·C0 + tex2·K1` to prev, and stage 2 mixes the two by prev's
+/// alpha. `C0` is the BG1 light register (`GXSetTevColor(TEVREG0, colorDif)`),
+/// `K0` the flatness blend of BG1's colour and light, `K1` the light register
+/// dimmed by flatness.
 const SEA_WARP_FRAGMENT: &str = r#"
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let sea_page = i32(page_of(0u) + 0.5);
     let yura_page = i32(page_of(1u) + 0.5);
     let scroll = material.kcolors[3];
+    let amb = material.kcolors[2].rgb;
+    let dif = in.color;
     let yura_uv = fract(in.uv + vec2<f32>(scroll.x, scroll.y)) * vec2<f32>(0.125, 0.125);
     let yura = textureSampleLevel(scene_tex, scene_smp, yura_uv, yura_page, 0.0);
     let delta = (yura.rg * 2.0 - vec2<f32>(1.0, 1.0)) * 0.15;
-    let warped = fract(in.uv + delta) * vec2<f32>(0.5, 0.5);
-    let wave = textureSampleLevel(scene_tex, scene_smp, warped, sea_page, 0.0);
+    let sea0 = textureSampleLevel(scene_tex, scene_smp, fract(in.uv + delta) * vec2<f32>(0.5, 0.5), sea_page, 0.0);
+    let sea2 = textureSampleLevel(scene_tex, scene_smp, fract(in.uv + delta + vec2<f32>(0.2, -0.2)) * vec2<f32>(0.5, 0.5), sea_page, 0.0);
     let flat = clamp(scroll.z, 0.0, 1.0);
-    let tint = mix(vec3<f32>(1.0), in.color, 0.4 + 0.6 * flat);
-    var outColor = vec4<f32>(in.color * wave.rgb * mix(vec3<f32>(0.85), tint, wave.r), in.alpha);
+    let tmp = flat * flat;
+    let k0 = mix(dif, amb, tmp);
+    let k1 = dif * (1.0 - tmp / 10.0);
+    let c2 = mix(dif, k0, sea0.rgb);
+    let prev = mix(dif, k1, sea2.rgb);
+    let aprev = sea0.a;
+    var outColor = vec4<f32>(mix(prev, c2, aprev), in.alpha);
     let fog_t = clamp((in.view_depth - material.fog_range.x) / max(material.fog_range.y - material.fog_range.x, 1e-6), 0.0, 1.0) * material.fog.a;
     outColor = mix(outColor, vec4<f32>(material.fog.rgb, outColor.a), fog_t);
     let rgb = repame_tonemap(outColor.rgb, camera.fog_range.z, camera.fog_range.w);
@@ -226,10 +240,11 @@ pub struct SceneSnapshot {
     /// The stage palette's `BG1` light colour, the register the background and
     /// sea materials read (`setLight_bg`, `tww/src/d/d_kankyo.cpp:1093-1300`).
     pub env_tint: [f32; 3],
-    /// The stage palette's `BG0` colour and light registers as unit floats:
-    /// room background models draw under `TEV_TYPE_BG0`
-    /// (`tww/src/d/actor/d_a_bg.cpp:276`, `wwhd/wwhd_src/d/actor/d_a_bg.cpp:111`).
-    pub env_bg0: Option<([f32; 3], [f32; 3])>,
+    /// The stage palette's `BG0`..`BG3` colour and light registers as unit
+    /// floats, indexed by the BG slot a room model draws under
+    /// (`TEV_TYPE_BG0 + i`, `tww/src/d/actor/d_a_bg.cpp:276`,
+    /// `wwhd/wwhd_src/d/actor/d_a_bg.cpp:111`).
+    pub env_bg: [Option<([f32; 3], [f32; 3])>; 4],
     pub sea: Option<SeaView>,
     pub actors: Vec<ActorView>,
     pub particles: Vec<ParticleView>,
@@ -293,6 +308,9 @@ pub struct SeaView {
     /// `tww/src/d/d_a_sea.cpp:460-487`); the far skirt still draws.
     pub culled: bool,
     pub color: [f32; 3],
+    /// `BG1_C0`, the colour register `dKy_get_seacolor` returns beside the
+    /// light one.
+    pub ambient: [f32; 3],
     /// UV scroll for the wave texture, from the frame counter (`d_a_sea.cpp:113-130`).
     pub scroll: [f32; 2],
     /// The cell's flatness, used for the retail KCOLOR blend.
@@ -583,6 +601,7 @@ pub fn build_frame_with_actor(
             ..TevStage::default()
         });
         if let Some(sea) = &snapshot.sea {
+            model.kcolors[2] = [sea.ambient[0], sea.ambient[1], sea.ambient[2], 0.0];
             model.kcolors[3] = [sea.scroll[0], sea.scroll[1], sea.flat, 0.0];
         }
         model.forward_fragment = Some(SEA_WARP_FRAGMENT);
@@ -617,8 +636,9 @@ pub fn build_frame_with_actor(
                         // `setLightTevColorType_sub` writes only register 0, keeping the
                         // material's authored alpha: K0 from the bank's light colour and
                         // C0 from its colour (`tww/src/d/d_kankyo.cpp:1764-1853`,
-                        // `wwhd/wwhd_src/d/d_kankyo_6.cpp:933,967`).
-                        if let Some((c0, k0)) = snapshot.env_bg0 {
+                        // `wwhd/wwhd_src/d/d_kankyo_6.cpp:933,967`). The bank is the
+                        // group's own BG slot.
+                        if let Some((c0, k0)) = snapshot.env_bg[usize::from(group.bg).min(3)] {
                             model.kcolors[0] = [k0[0], k0[1], k0[2], model.kcolors[0][3]];
                             model.tev_regs[1] = [c0[0], c0[1], c0[2], model.tev_regs[1][3]];
                         }

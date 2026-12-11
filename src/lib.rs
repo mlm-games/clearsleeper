@@ -230,7 +230,6 @@ pub struct App {
     start_layer: i8,
     room_tick: u64,
     room_actors: Vec<Entity>,
-    sea_shade: f32,
     save_dir: PathBuf,
     name: String,
     menu_prev: HashSet<PhysicalKey>,
@@ -899,7 +898,6 @@ impl App {
         if let Err(e) = audio::load_cues(&mut audio) {
             log::warn!("clearsleeper: cue bank failed to load ({e})");
         }
-        let sea_shade = assets::load_sea_shade().unwrap_or(0.0);
         let mut app = Self {
             sim: Sim::new(Duration::from_secs_f64(1.0 / SIM_HZ)),
             cam: signal(OrbitCamera::default()),
@@ -953,7 +951,6 @@ impl App {
             start_layer: sim::transition::LAYER_NONE,
             room_tick: 0,
             room_actors: Vec::new(),
-            sea_shade,
             save_dir: save::slots_dir(),
             name: save::DEFAULT_NAME.to_string(),
             menu_prev: HashSet::new(),
@@ -2755,19 +2752,24 @@ impl App {
                     tables.env_sea_colors(time).map(|(_, diffuse)| diffuse)
                 })
                 .unwrap_or([1.0, 1.0, 1.0]),
-            env_bg0: self.stage.as_ref().and_then(|tables| {
-                let time = self
-                    .sim
-                    .world
-                    .get_resource::<sim::daynight::DayNight>()
-                    .map_or_else(|| tables.boot_time(), |day| day.time);
-                tables.env_registers(time).map(|(colors, lights)| {
-                    (
-                        colors[0].map(|byte| f32::from(byte) / 255.0),
-                        lights[0].map(|byte| f32::from(byte) / 255.0),
-                    )
+            env_bg: {
+                let registers = self.stage.as_ref().and_then(|tables| {
+                    let time = self
+                        .sim
+                        .world
+                        .get_resource::<sim::daynight::DayNight>()
+                        .map_or_else(|| tables.boot_time(), |day| day.time);
+                    tables.env_registers(time)
+                });
+                std::array::from_fn(|slot| {
+                    registers.map(|(colors, lights)| {
+                        (
+                            colors[slot].map(|byte| f32::from(byte) / 255.0),
+                            lights[slot].map(|byte| f32::from(byte) / 255.0),
+                        )
+                    })
                 })
-            }),
+            },
             sea: self.sea_view(),
             actors: self.actor_views(),
             particles: self.particle_views(),
@@ -4987,11 +4989,10 @@ impl App {
             return None;
         }
         let sea = self.sim.world.get_resource::<sim::sea::Sea>()?;
-        let (_amb, dif) = self.stage.as_ref()?.boot_sea_colors()?;
-        // Retail's sea program multiplies the diffuse register through every
-        // stage (`GXSetTevColor(TEVREG0, colorDif)` plus K0/K1 from
-        // `d_a_sea.cpp:761-808`), so the flat ambient blend never lightens
-        // the surface toward white.
+        let (amb, dif) = self.stage.as_ref()?.boot_sea_colors()?;
+        // `dKy_get_seacolor`: `dif` is the BG1 light register the sea program
+        // loads into TEVREG0, `amb` the colour register its K0 blends toward
+        // with the cell's flatness (`d_a_sea.cpp:761-808`).
         let color = dif;
         // The sea texture scrolls with the wave phase; one UV unit per frame at 60 Hz, the
         // rate `d_a_sea.cpp:113-130` advances its scroll offsets with.
@@ -5002,6 +5003,7 @@ impl App {
             heights: sea.heights().to_vec(),
             culled: sea.culled(),
             color,
+            ambient: amb,
             scroll: [phase, sea.warp_phase()],
             flat: sea.flat(),
         })

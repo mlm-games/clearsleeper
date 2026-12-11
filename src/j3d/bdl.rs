@@ -293,6 +293,10 @@ pub struct RoomGroup {
     /// The shape's material slot, so material-scoped animations (e.g. the master grip's BRK
     /// shine) can target this group (`J3DShape::getMaterialID`).
     pub material: Option<u16>,
+    /// Which of the room's four BG slots this group's model came from:
+    /// `daBg_c::draw` lights `model.bdl`..`model3.bdl` with `TEV_TYPE_BG0 + i`
+    /// (`tww/src/d/actor/d_a_bg.cpp:276`).
+    pub bg: u8,
 }
 
 impl Default for RoomGroup {
@@ -318,6 +322,7 @@ impl Default for RoomGroup {
             blend: GX_BM_NONE,
             anim: None,
             material: None,
+            bg: 0,
         }
     }
 }
