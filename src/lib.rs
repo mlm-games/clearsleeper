@@ -4971,10 +4971,13 @@ impl App {
             } else {
                 continue;
             };
-            if std::env::var_os("CS_DEBUG_BOX").is_some() && half > 100.0 && self.frame % 600 == 0 {
+            if std::env::var_os("CS_DEBUG_BOX").is_some()
+                && kind == view::ActorKind::Scenery
+                && (self.frame == 13620 || self.frame == 14695)
+            {
                 eprintln!(
-                    "[big-box] frame={} pos={:?} kind={:?} height={} half={} lift={}",
-                    self.frame, actor.pos, kind, height, half, lift
+                    "[scenery-box] frame={} name={} pos={:?} height={} half={} lift={}",
+                    self.frame, actor.name, actor.pos, height, half, lift
                 );
             }
             out.push(view::ActorView {
