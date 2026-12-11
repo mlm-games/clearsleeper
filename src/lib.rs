@@ -1221,6 +1221,7 @@ impl App {
         self.title_actor = None;
         self.stage_progress.clear();
         self.sim = Sim::new(Duration::from_secs_f64(1.0 / SIM_HZ));
+        text::overlay::bind_message_screens(&mut self.sim.world);
         self.stage = assets::load_stage_tables(stage)
             .map(|tables| tables.with_room_actors(&assets::load_room_actors(stage)));
         // The stage's event-info table names the demo a PLYR row starts, and the new-game boot
