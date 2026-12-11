@@ -79,6 +79,15 @@ pub fn render(world: &mut World, width: usize, height: usize) -> Overlay {
     let mut fonts = world.remove_resource::<FontBank>().unwrap_or_default();
     let screens = world.get_resource::<MessageScreens>();
     let msg = world.get_resource::<MsgBox>().filter(|msg| msg.is_demo());
+    if std::env::var_os("CS_DEBUG_MSG").is_some() && msg.is_some() {
+        eprintln!(
+            "[demo-msg] render msg-present screens={} demo={}",
+            screens.is_some(),
+            screens
+                .as_ref()
+                .is_some_and(|screens| screens.demo.is_some())
+        );
+    }
     if let Some(msg) = msg {
         if let Some(assets) = screens.and_then(|screens| screens.demo.as_ref()) {
             let name = world
