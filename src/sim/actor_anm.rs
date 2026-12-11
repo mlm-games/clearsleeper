@@ -1137,6 +1137,27 @@ fn scenery_model(name: &str) -> Option<(&'static str, i32)> {
     Some(found)
 }
 
+/// The knob door's slab body by shape (`daKnob00_c::createHeap`'s `mpModel2` picker,
+/// `d_a_knob00.cpp:69-97`): shape s loads `dRes_INDEX_KNOB_BDL_DOOR_A_e + s` from
+/// `Knob.arc`, registered in `ACTOR_ARCHIVES` as `Knob0`..`Knob7`. The frame model
+/// (`dRes_INDEX_KNOB_BDL_DOOR_e`) has no second mesh slot in `ActorModel`, so only
+/// the slab draws.
+pub fn knob_bodies(entities: Query<(Entity, &super::knob00::Knob00)>, mut anms: ResMut<ActorAnms>) {
+    const ARCHIVES: [&str; 8] = [
+        "Knob0", "Knob1", "Knob2", "Knob3", "Knob4", "Knob5", "Knob6", "Knob7",
+    ];
+    for (entity, knob) in &entities {
+        let shape = usize::from(knob.shape_type()).min(7);
+        anms.0.push(ActorAnm {
+            entity,
+            archive: ARCHIVES[shape],
+            bck: -1,
+            frame: 0.0,
+            looping: false,
+        });
+    }
+}
+
 /// One publisher for all shared scenery bodies; the model lookup keeps a body only when its
 /// archive and (for animated entries) BCK actually loaded.
 pub fn scenery_bodies(

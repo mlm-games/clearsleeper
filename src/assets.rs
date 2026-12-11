@@ -797,6 +797,16 @@ pub const ACTOR_ARCHIVES: &[(&str, &str, u16, i32, i32)] = &[
     ("Vtri3_4", "files/res/Object/Vtri3.arc", 0x4, 0x0, 0x0),
     ("Vtri4_4", "files/res/Object/Vtri4.arc", 0x4, 0x0, 0x0),
     ("Vtri5_4", "files/res/Object/Vtri5.arc", 0x4, 0x0, 0x0),
+    // Knob door slabs (`tww/assets/GZLE01/res/Object/Knob.h`): shape s is
+    // `dRes_ID_KNOB_BDL_DOOR_A_e + s`; the open-door BCKs are ids 5 and 6.
+    ("Knob0", "files/res/Object/Knob.arc", 0xA, 0x5, 0x6),
+    ("Knob1", "files/res/Object/Knob.arc", 0xB, 0x5, 0x6),
+    ("Knob2", "files/res/Object/Knob.arc", 0xC, 0x5, 0x6),
+    ("Knob3", "files/res/Object/Knob.arc", 0xD, 0x5, 0x6),
+    ("Knob4", "files/res/Object/Knob.arc", 0xE, 0x5, 0x6),
+    ("Knob5", "files/res/Object/Knob.arc", 0xF, 0x5, 0x6),
+    ("Knob6", "files/res/Object/Knob.arc", 0x10, 0x5, 0x6),
+    ("Knob7", "files/res/Object/Knob.arc", 0x11, 0x5, 0x6),
     ("Vtri6_4", "files/res/Object/Vtri6.arc", 0x4, 0x0, 0x0),
     ("Vtri7_4", "files/res/Object/Vtri7.arc", 0x4, 0x0, 0x0),
     ("Vtri8_4", "files/res/Object/Vtri8.arc", 0x4, 0x0, 0x0),

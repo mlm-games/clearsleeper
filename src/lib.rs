@@ -4971,15 +4971,6 @@ impl App {
             } else {
                 continue;
             };
-            if std::env::var_os("CS_DEBUG_BOX").is_some()
-                && kind == view::ActorKind::Scenery
-                && ((13618..=13624).contains(&self.frame) || (14693..=14699).contains(&self.frame))
-            {
-                eprintln!(
-                    "[scenery-box] frame={} name={} pos={:?} height={} half={} lift={}",
-                    self.frame, actor.name, actor.pos, height, half, lift
-                );
-            }
             out.push(view::ActorView {
                 pos: actor.pos + glam::Vec3::new(0.0, lift, 0.0),
                 kind,

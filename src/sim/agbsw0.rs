@@ -542,7 +542,9 @@ impl Agbsw0 {
     }
 
     pub fn drawn(&self) -> bool {
-        true
+        // `daAgbsw0_c::draw` returns before drawing anything while no Game Boy
+        // Advance is linked (`d_a_agbsw0.cpp:83-85`), and this port has no link.
+        false
     }
 
     fn rnd(&mut self) -> f32 {
