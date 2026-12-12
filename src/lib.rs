@@ -6393,7 +6393,15 @@ pub fn root_view(
                         mesh: &model.mesh,
                         anim,
                         pos: actor.pos,
-                        yaw: sim::walk::from_s16(actor.shape_angle[1]),
+                        // The knob door slabs are authored facing the wall's
+                        // inward normal (`d_a_knob00.cpp`'s base matrix), so the
+                        // generic yaw puts them back-to-camera; turn them around.
+                        yaw: sim::walk::from_s16(actor.shape_angle[1])
+                            + if anm.archive.starts_with("Knob") {
+                                std::f32::consts::PI
+                            } else {
+                                0.0
+                            },
                         joint_control,
                         cloth,
                     })

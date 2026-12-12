@@ -2046,9 +2046,9 @@ fn scenery_group(snapshot: &SceneSnapshot) -> MeshGroup {
             }
             2 | 3 => {
                 let head_c: Rgb = if instance.kind == 2 {
-                    [0.85, 0.85, 0.80]
+                    [0.55, 0.55, 0.50]
                 } else {
-                    [0.90, 0.45, 0.55]
+                    [0.72, 0.30, 0.38]
                 };
                 blade(&mut group, pos, seed, [0.10, 0.22, 0.05]);
                 for k in 0..2 {
@@ -2056,9 +2056,9 @@ fn scenery_group(snapshot: &SceneSnapshot) -> MeshGroup {
                     let (sin, cos) = yaw.sin_cos();
                     let dir = Vec3::new(cos, 0.0, sin);
                     let c = pos + Vec3::Y * 105.0;
-                    let a = c - dir * 26.0;
-                    let b = c + dir * 26.0;
-                    let t = c + Vec3::Y * 34.0;
+                    let a = c - dir * 15.0;
+                    let b = c + dir * 15.0;
+                    let t = c + Vec3::Y * 20.0;
                     group.push_tri([a.x, a.y, a.z], [b.x, b.y, b.z], [t.x, t.y, t.z], head_c);
                     group.push_tri([b.x, b.y, b.z], [a.x, a.y, a.z], [t.x, t.y, t.z], head_c);
                 }
