@@ -1238,6 +1238,10 @@ pub struct PlayerIdle {
     parents: Vec<u16>,
     demos: Vec<(String, crate::j3d::bck::Morph)>,
     gameplay: Vec<(String, crate::j3d::bck::Morph)>,
+    /// Demo-archives' texture patterns keyed by stem, the BTP half of the
+    /// `DEMO_NEW_ANM0` demo process (`setDemoTextureAnime`,
+    /// `tww/src/d/actor/d_a_player_main.cpp:897-908`).
+    demo_btps: Vec<(String, crate::j3d::btp::TexPattern)>,
 }
 
 impl PlayerIdle {
@@ -1313,6 +1317,15 @@ impl PlayerIdle {
         });
         posed.unwrap_or_else(|| self.pose(idle_frame))
     }
+
+    /// The demo archive's texture pattern for a stem, resolved against the
+    /// player model's materials at load.
+    pub fn demo_btp(&self, stem: &str) -> Option<&crate::j3d::btp::TexPattern> {
+        self.demo_btps
+            .iter()
+            .find(|(name, _)| name == stem)
+            .map(|(_, pattern)| pattern)
+    }
 }
 
 pub fn load_link_idle(mesh: &crate::j3d::bdl::RoomMesh) -> Option<PlayerIdle> {
@@ -1337,6 +1350,7 @@ pub fn load_link_idle(mesh: &crate::j3d::bdl::RoomMesh) -> Option<PlayerIdle> {
         }
     }
     let mut demos = Vec::new();
+    let mut demo_btps = Vec::new();
     for stem in crate::sim::link_demo::STEMS {
         let entry = format!("bcks/{stem}.bck");
         match anms.morph(AnmRef::Entry(&entry), parents) {
@@ -1354,11 +1368,23 @@ pub fn load_link_idle(mesh: &crate::j3d::bdl::RoomMesh) -> Option<PlayerIdle> {
             let Some(stem) = entry.strip_suffix(".bck") else {
                 continue;
             };
-            if demos.iter().any(|(name, _)| name == stem) {
-                continue;
-            }
-            if let Some(morph) = lk.morph(AnmRef::Entry(entry), parents) {
+            if !demos.iter().any(|(name, _)| name == stem)
+                && let Some(morph) = lk.morph(AnmRef::Entry(entry), parents)
+            {
                 demos.push((stem.to_string(), morph));
+            }
+            let btp_entry = format!("{stem}.btp");
+            if !demo_btps.iter().any(|(name, _)| name == stem)
+                && let Ok(bytes) = lk.bytes(AnmRef::Entry(&btp_entry))
+                && let Ok(mut pattern) = crate::j3d::btp::parse(&bytes)
+            {
+                pattern.resolve(|name| {
+                    mesh.materials
+                        .iter()
+                        .position(|material| material.name.as_deref() == Some(name))
+                        .map(|index| index as u16)
+                });
+                demo_btps.push((stem.to_string(), pattern));
             }
         }
     }
@@ -1377,6 +1403,7 @@ pub fn load_link_idle(mesh: &crate::j3d::bdl::RoomMesh) -> Option<PlayerIdle> {
         parents: mesh.joint_parents.clone(),
         demos,
         gameplay,
+        demo_btps,
     })
 }
 

@@ -6558,6 +6558,11 @@ pub fn root_view(
         &held
     };
     let npcs: &[view::NpcDraw<'_>] = if debug_off("CS_NO_NPCS") { &[] } else { &npcs };
+    let player_btp = snapshot
+        .player_anm
+        .as_ref()
+        .and_then(|anm| app.player_anim.as_ref().map(|idle| (idle, anm)))
+        .and_then(|(idle, anm)| idle.demo_btp(&anm.stem).map(|pattern| (pattern, anm.frame)));
     let mut frame = match &app.dff {
         Some(presented) => j3d::present::frame(presented, camera),
         None => view::build_frame_with_actor(
@@ -6566,6 +6571,7 @@ pub fn root_view(
             room,
             player_mesh,
             app.player_anim.as_ref(),
+            player_btp,
             hair,
             hands,
             held,
@@ -6603,6 +6609,7 @@ pub fn root_view(
         None => view::batch_desc_with_actor(
             room,
             player_mesh,
+            player_btp,
             hair,
             hands,
             held,

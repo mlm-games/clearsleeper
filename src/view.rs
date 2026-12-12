@@ -371,6 +371,7 @@ pub fn batch_desc(room: Option<&RoomMesh>) -> BatchDesc {
 pub fn batch_desc_with_actor(
     room: Option<&RoomMesh>,
     actor: Option<&RoomMesh>,
+    actor_btp: Option<(&crate::j3d::btp::TexPattern, f32)>,
     hair: Option<&RoomMesh>,
     hands: Option<&RoomMesh>,
     held: &[AttachedPart<'_>],
@@ -393,7 +394,19 @@ pub fn batch_desc_with_actor(
             layer_size: LAYER_SIZE,
             layers: array_layers(
                 room.map_or(0, |room| room.textures.len())
-                    + actor.map_or(0, |actor| used_pages(actor).len())
+                    + actor.map_or(0, |actor| {
+                        let mut pages = used_pages(actor);
+                        if actor_btp.is_some() {
+                            for group in &actor.groups {
+                                if let Some(page) = btp_page(group, actor_btp)
+                                    && !pages.contains(&page)
+                                {
+                                    pages.push(page);
+                                }
+                            }
+                        }
+                        pages.len()
+                    })
                     + hair.map_or(0, |hair| used_pages(hair).len())
                     + hands.map_or(0, |hands| used_pages(hands).len())
                     + held
@@ -557,6 +570,7 @@ pub fn build_frame(snapshot: &SceneSnapshot, cam: OrbitCamera, room: Option<&Roo
         None,
         None,
         None,
+        None,
         &[],
         &[],
         None,
@@ -572,6 +586,7 @@ pub fn build_frame_with_actor(
     room: Option<&RoomMesh>,
     actor: Option<&RoomMesh>,
     actor_anim: Option<&crate::assets::PlayerIdle>,
+    player_btp: Option<(&crate::j3d::btp::TexPattern, f32)>,
     hair: Option<&RoomMesh>,
     hands: Option<&RoomMesh>,
     held: &[AttachedPart<'_>],
@@ -595,6 +610,7 @@ pub fn build_frame_with_actor(
         desc: batch_desc_with_actor(
             room,
             actor,
+            player_btp,
             hair,
             hands,
             held,
@@ -622,7 +638,19 @@ pub fn build_frame_with_actor(
     // Sea texture sits in the first page after every player, NPC, blur and weather page — the
     // same slot `batch_desc_with_actor` budgets as the final page.
     let sea_page = room.map_or(0, |r| r.textures.len()) as u32
-        + actor.map_or(0, |a| used_pages(a).len()) as u32
+        + actor.map_or(0, |a| {
+            let mut pages = used_pages(a);
+            if player_btp.is_some() {
+                for group in &a.groups {
+                    if let Some(page) = btp_page(group, player_btp)
+                        && !pages.contains(&page)
+                    {
+                        pages.push(page);
+                    }
+                }
+            }
+            pages.len()
+        }) as u32
         + hair.map_or(0, |h| used_pages(h).len()) as u32
         + hands.map_or(0, |h| used_pages(h).len()) as u32
         + held.iter().map(|p| used_pages(p.mesh).len()).sum::<usize>() as u32
@@ -776,7 +804,18 @@ pub fn build_frame_with_actor(
     // player's model out of the frame.
     if let Some(mesh) = actor.filter(|_| !snapshot.player_no_draw) {
         let page_base = room.map_or(0, |room| room.textures.len() as u32);
-        let pages = used_pages(mesh);
+        let mut pages = used_pages(mesh);
+        if player_btp.is_some() {
+            for group in &mesh.groups {
+                if let Some(page) = btp_page(group, player_btp)
+                    && !pages.contains(&page)
+                {
+                    pages.push(page);
+                }
+            }
+            pages.sort_unstable();
+            pages.dedup();
+        }
         for (slot, page) in pages.iter().enumerate() {
             let Some(texture) = mesh.textures.get(*page as usize) else {
                 continue;
@@ -817,10 +856,18 @@ pub fn build_frame_with_actor(
         } else {
             Vec::new()
         };
-        for group in skinned_groups(mesh, page_base, &pages, &placed, None) {
+        for group in skinned_groups(mesh, page_base, &pages, &placed, player_btp) {
             frame.push(group);
         }
-        for group in static_actor_groups(mesh, snapshot, page_base, &pages, &pose, &hand_joints) {
+        for group in static_actor_groups(
+            mesh,
+            snapshot,
+            page_base,
+            &pages,
+            &pose,
+            &hand_joints,
+            player_btp,
+        ) {
             frame.push(group);
         }
         if let Some(hair) = hair {
@@ -1624,6 +1671,7 @@ fn static_actor_groups(
     pages: &[u32],
     pose: &[Mat4],
     hidden: &[u16],
+    btp: Option<(&crate::j3d::btp::TexPattern, f32)>,
 ) -> Vec<MeshGroup> {
     let origin = Vec3::new(
         snapshot.player_pos.x,
@@ -1678,7 +1726,10 @@ fn static_actor_groups(
                 normals,
                 uvs: group.uvs.clone(),
                 indices,
-                texture_page: actor_page(group, pages, page_base),
+                texture_page: btp_page(group, btp)
+                    .or(group.texture_page)
+                    .and_then(|page| pages.iter().position(|candidate| *candidate == page))
+                    .map_or(page_base, |slot| page_base + slot as u32),
                 alpha_cutoff: alpha_cutoff(group.alpha_test.as_ref()),
                 depth_test: group.z_compare,
                 transparent: transparent(group),
@@ -2318,6 +2369,7 @@ pub fn build_title_frame(
     build_frame_with_actor(
         snapshot,
         cam,
+        None,
         None,
         None,
         None,
