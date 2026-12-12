@@ -2030,18 +2030,11 @@ impl App {
         let Some(index) = list.event_index(&name) else {
             return;
         };
-        // The storybook does not run the weather processes. Arm the full-strength
-        // Vrkumo ring the way `wether_move_vrkumo` (`d_kankyo_wether.cpp:764-846`)
-        // leaves it once the prologue's sky is up, before the demo timeline starts;
-        // `vrkumo_move` spawns the instances itself from their default status.
-        if name == "awake" {
-            if let Some(mut weather) = self.sim.world.get_resource_mut::<sim::weather::Weather>() {
-                weather.vrkumo_strength = 1.0;
-                if weather.vrkumo_status == 0 {
-                    weather.vrkumo_status = 1;
-                }
-            }
-        }
+        // The awake cut starts on a new game: the sea weather branch keeps the
+        // column pattern at 0 until the player has the item that lets the dice
+        // run (`tww/src/d/d_kankyo.cpp:2340-2370`), so the dome cloud strength
+        // stays at its seeded 0 through the prologue and `wether_move_vrkumo`
+        // arms the ring itself.
         let player = {
             let mut players = self
                 .sim
@@ -6423,7 +6416,7 @@ pub fn root_view(
                         });
                         let group0 = model.mesh.groups.first();
                         eprintln!(
-                            "knob archive={} bck={} frame={} morphs={} pose_t={:?} tex_mean={:?} groups={} g0_tex={:?} g0_pos={} joints={} pos={:?} shape={:?}",
+                            "knob archive={} bck={} frame={} morphs={} pose_t={:?} tex_mean={:?} groups={} g0_tex={:?} g0_pos={} g0_jidx={} g0_direct={:?} joints={} pos={:?} shape={:?}",
                             anm.archive,
                             anm.bck,
                             anm.frame,
@@ -6433,6 +6426,8 @@ pub fn root_view(
                             model.mesh.groups.len(),
                             group0.and_then(|g| g.texture_page),
                             group0.map_or(0, |g| g.positions.len()),
+                            group0.map_or(0, |g| g.joint_indices.len()),
+                            group0.and_then(|g| g.direct_joint),
                             model.mesh.joints.len(),
                             actor.pos,
                             actor.shape_angle

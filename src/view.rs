@@ -983,6 +983,9 @@ pub fn build_frame_with_actor(
         for group in skinned_groups(npc.mesh, npc_page_base, &pages, &placed, npc.btp) {
             frame.push(group);
         }
+        for group in npc_direct_groups(npc.mesh, npc_page_base, &pages, &placed, &pose, npc.btp) {
+            frame.push(group);
+        }
         if let Some((joint, mesh)) = npc.cloth {
             let cloth_base = npc_page;
             let cloth_pages = used_pages(mesh);
@@ -1540,6 +1543,68 @@ fn skinned_groups(
             let mut baked = mesh.pose(placed);
             baked.cull_mode = cull_mode;
             baked
+        })
+        .collect()
+}
+
+/// Direct-matrix shapes of an NPC body: the same delta `static_actor_groups` applies to the
+/// player, but from the NPC's own transform instead of the player's.
+fn npc_direct_groups(
+    actor: &RoomMesh,
+    page_base: u32,
+    pages: &[u32],
+    placed: &[Mat4],
+    pose: &[Mat4],
+    btp: Option<(&crate::j3d::btp::TexPattern, f32)>,
+) -> Vec<MeshGroup> {
+    actor
+        .groups
+        .iter()
+        .filter(|group| group.joint_indices.is_empty())
+        .filter_map(|group| {
+            let joint = group.direct_joint?;
+            let bind = actor.joint_matrices.get(joint as usize)?;
+            let animated = pose.get(joint as usize)?;
+            let transform = *placed.get(joint as usize)? * bind.try_inverse()?;
+            let positions = group
+                .positions
+                .iter()
+                .map(|position| {
+                    let point = transform.transform_point3(Vec3::from(*position));
+                    [point.x, point.y, point.z]
+                })
+                .collect();
+            let normals = if group.lit {
+                group
+                    .normals
+                    .iter()
+                    .map(|normal| {
+                        let normal = transform
+                            .transform_vector3(Vec3::from(*normal))
+                            .normalize_or_zero();
+                        [normal.x, normal.y, normal.z]
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let (indices, cull_mode) = group_indices(group);
+            Some(MeshGroup {
+                positions,
+                colors: group.colors.clone(),
+                normals,
+                uvs: group.uvs.clone(),
+                indices,
+                texture_page: btp_page(group, btp)
+                    .or(group.texture_page)
+                    .and_then(|page| pages.iter().position(|candidate| *candidate == page))
+                    .map_or(page_base, |slot| page_base + slot as u32),
+                alpha_cutoff: alpha_cutoff(group.alpha_test.as_ref()),
+                depth_test: group.z_compare,
+                transparent: transparent(group),
+                cull_mode,
+                ..MeshGroup::default()
+            })
         })
         .collect()
 }
