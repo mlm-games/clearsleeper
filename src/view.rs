@@ -531,17 +531,25 @@ fn transparent(group: &crate::j3d::bdl::RoomGroup) -> bool {
 /// The texture index a group samples under a texture-pattern animation: the
 /// pattern entry keyed on the group's material (`J3DMaterialAnm::calc` writes
 /// it through the material's tex block, `J3DMaterialAnm.cpp:60`), or the
-/// group's own page when the pattern does not name its material.
+/// group's own page when the pattern does not name its material. The player's
+/// face pattern lands on the damage variants instead: `initTextureAnime`
+/// (`tww/src/d/actor/d_a_player_main.cpp:11827-11860`) attaches the eyeL/eyeR
+/// patterns to eyeLdamA/B and eyeRdamA/B and the mayu patterns to mayuL/RdamA/B
+/// (mouth stays on mouth), because the plain eye/brow shapes are the ones the
+/// draw hides while a face pattern plays.
 fn btp_page(
     group: &crate::j3d::bdl::RoomGroup,
     btp: Option<(&crate::j3d::btp::TexPattern, f32)>,
 ) -> Option<u32> {
     let (pattern, frame) = btp?;
     let material = u16::try_from(group.material?).ok()?;
+    let wanted = |id: u16| {
+        material == id || material == id.wrapping_add(1) || material == id.wrapping_add(2)
+    };
     pattern
         .material_ids
         .iter()
-        .position(|id| *id == material)
+        .position(|id| *id != u16::MAX && wanted(*id))
         .and_then(|entry| pattern.tex_no(entry, frame))
         .map(u32::from)
 }
