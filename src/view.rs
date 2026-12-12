@@ -403,7 +403,7 @@ pub fn batch_desc_with_actor(
                     + npcs
                         .iter()
                         .map(|npc| {
-                            used_pages(npc.mesh).len()
+                            npc_pages(npc).len()
                                 + npc.cloth.map_or(0, |(_, mesh)| used_pages(mesh).len())
                         })
                         .sum::<usize>()
@@ -428,6 +428,25 @@ fn used_pages(actor: &RoomMesh) -> Vec<u32> {
         .collect();
     pages.sort_unstable();
     pages.dedup();
+    pages
+}
+
+/// An NPC's uploaded pages: its own groups' pages plus any page its entered
+/// texture pattern swaps in, which the frame uploads and the group accounting
+/// must both count or the later pages shift into the sea's slots.
+fn npc_pages(npc: &NpcDraw<'_>) -> Vec<u32> {
+    let mut pages = used_pages(npc.mesh);
+    if npc.btp.is_some() {
+        for group in &npc.mesh.groups {
+            if let Some(page) = btp_page(group, npc.btp)
+                && !pages.contains(&page)
+            {
+                pages.push(page);
+            }
+        }
+        pages.sort_unstable();
+        pages.dedup();
+    }
     pages
 }
 
@@ -609,9 +628,7 @@ pub fn build_frame_with_actor(
         + held.iter().map(|p| used_pages(p.mesh).len()).sum::<usize>() as u32
         + npcs
             .iter()
-            .map(|n| {
-                used_pages(n.mesh).len() + n.cloth.map_or(0, |(_, mesh)| used_pages(mesh).len())
-            })
+            .map(|n| npc_pages(n).len() + n.cloth.map_or(0, |(_, mesh)| used_pages(mesh).len()))
             .sum::<usize>() as u32
         + u32::from(blur.is_some())
         + if snapshot.billboards.is_empty() && snapshot.oriented_weather.is_empty() {
@@ -940,18 +957,7 @@ pub fn build_frame_with_actor(
             .sum::<u32>();
     for npc in npcs {
         let npc_page_base = npc_page;
-        let mut pages = used_pages(npc.mesh);
-        if npc.btp.is_some() {
-            for group in &npc.mesh.groups {
-                if let Some(page) = btp_page(group, npc.btp)
-                    && !pages.contains(&page)
-                {
-                    pages.push(page);
-                }
-            }
-            pages.sort_unstable();
-            pages.dedup();
-        }
+        let pages = npc_pages(npc);
         npc_page += pages.len() as u32;
         for (slot, page) in pages.iter().enumerate() {
             let Some(texture) = npc.mesh.textures.get(*page as usize) else {
