@@ -2055,10 +2055,10 @@ fn scenery_group(snapshot: &SceneSnapshot) -> MeshGroup {
                     let yaw = seed + k as f32 * std::f32::consts::FRAC_PI_2;
                     let (sin, cos) = yaw.sin_cos();
                     let dir = Vec3::new(cos, 0.0, sin);
-                    let c = pos + Vec3::Y * 105.0;
-                    let a = c - dir * 15.0;
-                    let b = c + dir * 15.0;
-                    let t = c + Vec3::Y * 20.0;
+                    let c = pos + Vec3::Y * 62.0;
+                    let a = c - dir * 9.0;
+                    let b = c + dir * 9.0;
+                    let t = c + Vec3::Y * 12.0;
                     group.push_tri([a.x, a.y, a.z], [b.x, b.y, b.z], [t.x, t.y, t.z], head_c);
                     group.push_tri([b.x, b.y, b.z], [a.x, a.y, a.z], [t.x, t.y, t.z], head_c);
                 }
