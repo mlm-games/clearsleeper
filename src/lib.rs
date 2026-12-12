@@ -841,8 +841,17 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         .world
                         .get_resource::<sim::fade::Fade>()
                         .map(|fade| (fade.is_fade(), fade.rate(), fade.color()));
+                    let aryll = app
+                        .sim
+                        .world
+                        .iter_entities()
+                        .filter_map(|entity| {
+                            let actor = entity.get::<sim::actor::Actor>()?;
+                            (actor.name == "Ls1").then_some(actor.pos)
+                        })
+                        .next();
                     eprintln!(
-                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?}",
+                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?} aryll={aryll:?}",
                         app.menu.screen
                     );
                 }
