@@ -836,8 +836,13 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         .map(|camera| (camera.eye(), camera.target, camera.fov_y_deg));
                     let sea = app.sea_view().is_some();
                     let room = app.room.is_some();
+                    let fade = app
+                        .sim
+                        .world
+                        .get_resource::<sim::fade::Fade>()
+                        .map(|fade| (fade.is_fade(), fade.rate(), fade.color()));
                     eprintln!(
-                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?}",
+                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?}",
                         app.menu.screen
                     );
                 }
