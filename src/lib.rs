@@ -3165,24 +3165,6 @@ impl App {
                     ([0.85, 0.87, 0.92], [0.85, 0.87, 0.92]),
                     |(edge, center)| (sim::env_light::linear(edge), sim::env_light::linear(center)),
                 );
-            if std::env::var_os("CS_DEBUG_KNOB").is_some() {
-                let visible = weather
-                    .vrkumo
-                    .inst
-                    .iter()
-                    .filter(|cloud| cloud.alpha > 0.1)
-                    .count();
-                let max_alpha = weather
-                    .vrkumo
-                    .inst
-                    .iter()
-                    .map(|cloud| cloud.alpha)
-                    .fold(0.0f32, f32::max);
-                eprintln!(
-                    "sky strength={} count={} visible={} max_alpha={}",
-                    weather.vrkumo_strength, weather.vrkumo_count, visible, max_alpha
-                );
-            }
             for (index, cloud) in weather.vrkumo.inst.iter().enumerate() {
                 if cloud.alpha <= 0.000001 {
                     continue;
@@ -6388,51 +6370,6 @@ pub fn root_view(
                         None
                     };
                     let actor = app.sim.world.get::<sim::actor::Actor>(anm.entity)?;
-                    if anm.archive.starts_with("Knob")
-                        && std::env::var_os("CS_DEBUG_KNOB").is_some()
-                    {
-                        let pose = anim.map(|(morph, frame)| {
-                            morph
-                                .joint_matrices(frame)
-                                .first()
-                                .map(|m| m.w_axis.truncate())
-                        });
-                        let tex_mean = model.mesh.textures.first().map(|texture| {
-                            let mut sum = [0u64; 4];
-                            let mut count = 0u64;
-                            for px in texture.rgba.chunks_exact(4) {
-                                for channel in 0..4 {
-                                    sum[channel] += u64::from(px[channel]);
-                                }
-                                count += 1;
-                            }
-                            if count == 0 {
-                                [0.0; 4]
-                            } else {
-                                std::array::from_fn(|channel| {
-                                    sum[channel] as f32 / count as f32
-                                })
-                            }
-                        });
-                        let group0 = model.mesh.groups.first();
-                        eprintln!(
-                            "knob archive={} bck={} frame={} morphs={} pose_t={:?} tex_mean={:?} groups={} g0_tex={:?} g0_pos={} g0_jidx={} g0_direct={:?} joints={} pos={:?} shape={:?}",
-                            anm.archive,
-                            anm.bck,
-                            anm.frame,
-                            model.morphs.len(),
-                            pose,
-                            tex_mean,
-                            model.mesh.groups.len(),
-                            group0.and_then(|g| g.texture_page),
-                            group0.map_or(0, |g| g.positions.len()),
-                            group0.map_or(0, |g| g.joint_indices.len()),
-                            group0.and_then(|g| g.direct_joint),
-                            model.mesh.joints.len(),
-                            actor.pos,
-                            actor.shape_angle
-                        );
-                    }
                     let ba1 = if anm.archive == sim::actor_anm::BA_ARCHIVE {
                         app.sim.world.get::<sim::ba1::Ba1>(anm.entity)
                     } else {
@@ -6489,11 +6426,7 @@ pub fn root_view(
                         .sim
                         .world
                         .get_resource::<sim::actor_anm::ActorBtps>()
-                        .and_then(|btps| {
-                            btps.0
-                                .iter()
-                                .find(|(entity, _, _)| *entity == anm.entity)
-                        })
+                        .and_then(|btps| btps.0.iter().find(|(entity, _, _)| *entity == anm.entity))
                         .and_then(|(_, key, frame)| {
                             model
                                 .btps
