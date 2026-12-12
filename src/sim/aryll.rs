@@ -2843,6 +2843,7 @@ pub struct Msg<'w, 's> {
 }
 
 pub fn control(
+    mut commands: Commands,
     mut world: World,
     mut msg: Msg,
     pad: Res<super::intent::PadButtons>,
@@ -2922,6 +2923,10 @@ pub fn control(
         if !aryll.entered {
             aryll.entered = true;
             if !aryll.decide_type(ctx.stories) {
+                // `create` failing `decideType` returns `cPhs_ERROR_e`
+                // (`d_a_npc_ls1.cpp:1431-1442`): the process never exists, so the
+                // entity goes instead of standing undrawn-but-present.
+                commands.entity(entity).despawn();
                 continue;
             }
             if !aryll.create_init(actor, &mut ctx) {
