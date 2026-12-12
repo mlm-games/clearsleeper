@@ -2477,6 +2477,7 @@ pub fn build(
                             actor_anm::homen_bodies.in_set(WwSimSet::Execute),
                             actor_anm::scenery_bodies.in_set(WwSimSet::Execute),
                             actor_anm::knob_bodies.in_set(WwSimSet::Execute),
+                            actor_anm::ikada_bodies.in_set(WwSimSet::Execute),
                             actor_anm::chest_bodies.in_set(WwSimSet::Execute),
                         )
                             .chain(),

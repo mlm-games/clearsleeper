@@ -807,6 +807,13 @@ pub const ACTOR_ARCHIVES: &[(&str, &str, u16, i32, i32)] = &[
     ("Knob5", "files/res/Object/Knob.arc", 0xF, 0x5, 0x6),
     ("Knob6", "files/res/Object/Knob.arc", 0x10, 0x5, 0x6),
     ("Knob7", "files/res/Object/Knob.arc", 0x11, 0x5, 0x6),
+    // Raft hulls by type (`d_a_obj_ikada.cpp:1482`'s `bdl[]` picker over
+    // `IkadaH.h`'s BDL ids); the kaiten spin BCK is id 5.
+    ("IkadaH0", "files/res/Object/IkadaH.arc", 0x8, 0x5, 0x5),
+    ("IkadaH1", "files/res/Object/IkadaH.arc", 0xB, 0x5, 0x5),
+    ("IkadaH2", "files/res/Object/IkadaH.arc", 0x9, 0x5, 0x5),
+    ("IkadaH3", "files/res/Object/IkadaH.arc", 0xC, 0x5, 0x5),
+    ("IkadaH4", "files/res/Object/IkadaH.arc", 0xA, 0x5, 0x5),
     ("Vtri6_4", "files/res/Object/Vtri6.arc", 0x4, 0x0, 0x0),
     ("Vtri7_4", "files/res/Object/Vtri7.arc", 0x4, 0x0, 0x0),
     ("Vtri8_4", "files/res/Object/Vtri8.arc", 0x4, 0x0, 0x0),

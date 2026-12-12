@@ -1163,6 +1163,21 @@ pub fn knob_bodies(entities: Query<(Entity, &super::knob00::Knob00)>, mut anms: 
     }
 }
 
+/// The raft's hull by type (`daObj_Ikada_c::createHeap`'s `bdl[mType]` picker,
+/// `d_a_obj_ikada.cpp:1482-1485`), registered as `IkadaH0`..`IkadaH4`.
+pub fn ikada_bodies(entities: Query<(Entity, &super::raft::Raft)>, mut anms: ResMut<ActorAnms>) {
+    const ARCHIVES: [&str; 5] = ["IkadaH0", "IkadaH1", "IkadaH2", "IkadaH3", "IkadaH4"];
+    for (entity, raft) in &entities {
+        anms.0.push(ActorAnm {
+            entity,
+            archive: ARCHIVES[usize::from(raft.kind).min(4)],
+            bck: -1,
+            frame: 0.0,
+            looping: false,
+        });
+    }
+}
+
 /// One publisher for all shared scenery bodies; the model lookup keeps a body only when its
 /// archive and (for animated entries) BCK actually loaded.
 pub fn scenery_bodies(
@@ -1173,9 +1188,6 @@ pub fn scenery_bodies(
         let Some((archive, bck)) = scenery_model(&actor.name) else {
             continue;
         };
-        if actor.name == "Pirates" && std::env::var_os("CS_DEBUG_BOX").is_some() {
-            eprintln!("[scenery-bodies] Pirates entity={entity:?} archive={archive}");
-        }
         anms.0.push(ActorAnm {
             entity,
             archive,
