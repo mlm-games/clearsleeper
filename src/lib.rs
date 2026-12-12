@@ -847,7 +847,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         .iter_entities()
                         .filter_map(|entity| {
                             let actor = entity.get::<sim::actor::Actor>()?;
-                            (actor.name == "Ls1").then((
+                            (actor.name == "Ls1").then_some((
                                 actor.pos,
                                 entity.get::<sim::aryll::Aryll>().map_or(-99, |a| a.prm),
                                 actor.demo_actor_id,
