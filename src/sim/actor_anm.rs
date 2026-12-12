@@ -1173,6 +1173,9 @@ pub fn scenery_bodies(
         let Some((archive, bck)) = scenery_model(&actor.name) else {
             continue;
         };
+        if actor.name == "Pirates" && std::env::var_os("CS_DEBUG_BOX").is_some() {
+            eprintln!("[scenery-bodies] Pirates entity={entity:?} archive={archive}");
+        }
         anms.0.push(ActorAnm {
             entity,
             archive,
