@@ -33,11 +33,13 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let scroll = material.kcolors[3];
     let amb = material.kcolors[2].rgb;
     let dif = in.color;
-    let yura_uv = fract(in.uv + vec2<f32>(scroll.x, scroll.y)) * vec2<f32>(0.125, 0.125);
-    let yura = textureSampleLevel(scene_tex, scene_smp, yura_uv, yura_page, 0.0);
+    let yura_raw = (in.uv + vec2<f32>(scroll.x, scroll.y)) * vec2<f32>(0.125, 0.125);
+    let yura = textureSampleGrad(scene_tex, scene_smp, fract(yura_raw), yura_page, dpdx(yura_raw), dpdy(yura_raw));
     let delta = (yura.rg * 2.0 - vec2<f32>(1.0, 1.0)) * 0.15;
-    let sea0 = textureSampleLevel(scene_tex, scene_smp, fract(in.uv + delta) * vec2<f32>(0.5, 0.5), sea_page, 0.0);
-    let sea2 = textureSampleLevel(scene_tex, scene_smp, fract(in.uv + delta + vec2<f32>(0.2, -0.2)) * vec2<f32>(0.5, 0.5), sea_page, 0.0);
+    let sea0_raw = (in.uv + delta) * vec2<f32>(0.5, 0.5);
+    let sea2_raw = (in.uv + delta + vec2<f32>(0.2, -0.2)) * vec2<f32>(0.5, 0.5);
+    let sea0 = textureSampleGrad(scene_tex, scene_smp, fract(sea0_raw), sea_page, dpdx(sea0_raw), dpdy(sea0_raw));
+    let sea2 = textureSampleGrad(scene_tex, scene_smp, fract(sea2_raw), sea_page, dpdx(sea2_raw), dpdy(sea2_raw));
     let flat = clamp(scroll.z, 0.0, 1.0);
     let tmp = flat * flat;
     let k0 = mix(dif, amb, tmp);
