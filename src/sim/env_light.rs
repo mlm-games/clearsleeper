@@ -36,9 +36,12 @@ pub fn frame_light(stage: &StageTables, day: &DayNight) -> Option<repame_view3d:
     let palette = stage.env_palette(day.time)?;
     Some(repame_view3d::SceneLight {
         direction: sun_direction(day.time).to_array(),
-        color: linear(palette.bg0_k0),
+        // The legacy path shades actors and props, whose GX channel reads the
+        // palette's actor registers (`settingTevStruct_colget_actor`,
+        // `d_kankyo.cpp:1635-1638`); room materials carry their own BG0.
+        color: linear(palette.actor_k0),
         diffuse: 1.0,
-        ambient: linear(palette.bg0_c0),
+        ambient: linear(palette.actor_c0),
         fog: if palette.fog_end > palette.fog_start {
             1.0
         } else {
