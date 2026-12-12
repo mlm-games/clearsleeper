@@ -5930,7 +5930,7 @@ pub fn root_view(
     // Retail swaps the blade's bck with the cut direction and samples it at the body cut's frame;
     // at rest it holds the first cut's bck at frame 0 (`tww/src/d/actor/d_a_player_sword.inc:569-571`,
     // `tww/src/d/actor/d_a_player_main.cpp:5877`).
-    let blade_slot = snapshot.player_anm.and_then(|anm| {
+    let blade_slot = snapshot.player_anm.as_ref().and_then(|anm| {
         CUT_BLADES
             .iter()
             .position(|(stem, _, _)| *stem == anm.stem.as_str())
