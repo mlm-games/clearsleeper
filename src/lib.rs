@@ -3172,6 +3172,24 @@ impl App {
                     ([0.85, 0.87, 0.92], [0.85, 0.87, 0.92]),
                     |(edge, center)| (sim::env_light::linear(edge), sim::env_light::linear(center)),
                 );
+            if std::env::var_os("CS_DEBUG_KNOB").is_some() {
+                let visible = weather
+                    .vrkumo
+                    .inst
+                    .iter()
+                    .filter(|cloud| cloud.alpha > 0.1)
+                    .count();
+                let max_alpha = weather
+                    .vrkumo
+                    .inst
+                    .iter()
+                    .map(|cloud| cloud.alpha)
+                    .fold(0.0f32, f32::max);
+                eprintln!(
+                    "sky strength={} count={} visible={} max_alpha={}",
+                    weather.vrkumo_strength, weather.vrkumo_count, visible, max_alpha
+                );
+            }
             for (index, cloud) in weather.vrkumo.inst.iter().enumerate() {
                 if cloud.alpha <= 0.000001 {
                     continue;
@@ -6380,15 +6398,26 @@ pub fn root_view(
                     if anm.archive.starts_with("Knob")
                         && std::env::var_os("CS_DEBUG_KNOB").is_some()
                     {
+                        let pose = anim.map(|(morph, frame)| {
+                            morph
+                                .joint_matrices(frame)
+                                .first()
+                                .map(|m| m.w_axis.truncate())
+                        });
+                        let group0 = model.mesh.groups.first();
                         eprintln!(
-                            "knob archive={} bck={} frame={} morphs={} pos={:?} shape={:?} angle={:?}",
+                            "knob archive={} bck={} frame={} morphs={} pose_t={:?} groups={} g0_tex={:?} g0_pos={} joints={} pos={:?} shape={:?}",
                             anm.archive,
                             anm.bck,
                             anm.frame,
                             model.morphs.len(),
+                            pose,
+                            model.mesh.groups.len(),
+                            group0.and_then(|g| g.texture_page),
+                            group0.map_or(0, |g| g.positions.len()),
+                            model.mesh.joints.len(),
                             actor.pos,
-                            actor.shape_angle,
-                            actor.angle
+                            actor.shape_angle
                         );
                     }
                     let ba1 = if anm.archive == sim::actor_anm::BA_ARCHIVE {
