@@ -841,15 +841,19 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         .world
                         .get_resource::<sim::fade::Fade>()
                         .map(|fade| (fade.is_fade(), fade.rate(), fade.color()));
-                    let aryll = app
+                    let aryll: Vec<(glam::Vec3, i8, u8)> = app
                         .sim
                         .world
                         .iter_entities()
                         .filter_map(|entity| {
                             let actor = entity.get::<sim::actor::Actor>()?;
-                            (actor.name == "Ls1").then_some(actor.pos)
+                            (actor.name == "Ls1").then((
+                                actor.pos,
+                                entity.get::<sim::aryll::Aryll>().map_or(-99, |a| a.prm),
+                                actor.demo_actor_id,
+                            ))
                         })
-                        .next();
+                        .collect();
                     let pirates = app.sim.world.iter_entities().find_map(|entity| {
                         let actor = entity.get::<sim::actor::Actor>()?;
                         if actor.name != "Pirates" {
