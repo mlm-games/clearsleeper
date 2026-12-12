@@ -504,6 +504,12 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         parameters: source.parameters,
         pos: Vec3::from_array(source.pos),
         angle: source.angle,
+        // `fopAcM_create` seeds both home angles and `shape_angle` from the
+        // placement record (`tww/src/f_op/f_op_actor.cpp:274`, wwhd
+        // `wwhd_src/f_op/f_op_actor.cpp:192`), so a placed actor's model
+        // faces its authored yaw before any system turns it.
+        shape_angle: source.angle,
+        scale: Vec3::from_array(source.scale),
         set_id: source.set_id,
         room: source.room,
         ..Default::default()

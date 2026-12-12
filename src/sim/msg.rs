@@ -160,6 +160,14 @@ pub struct MsgBox {
     auto_send: bool,
     hand_send: bool,
     held: bool,
+    /// Close-anime ticks to the closed state for this message's close. The
+    /// timed close (tag 4 through `dMesg_stopProc`) never rewinds the talk
+    /// screen's `mTimer`, which the open anime left at 13, so its
+    /// `closeAnime` (`tww/src/d/d_mesg.cpp:1779-1793`) answers complete on
+    /// the first call; a press close rewinds through `dotAnimeInit` and
+    /// takes the full 10. The HD build's restructured handlers have no such
+    /// shared timer, so this follows the GameCube screen.
+    close_target: u16,
 }
 
 impl Default for MsgBox {
@@ -189,6 +197,7 @@ impl Default for MsgBox {
             auto_send: false,
             hand_send: false,
             held: false,
+            close_target: CLOSE_FRAMES,
         }
     }
 }
@@ -364,6 +373,7 @@ impl MsgBox {
         self.shortcut = false;
         self.auto_send = false;
         self.hand_send = false;
+        self.close_target = CLOSE_FRAMES;
     }
 
     fn prepare(&mut self) {
@@ -473,6 +483,15 @@ impl MsgBox {
         if self.wait_timer > 0 {
             self.wait_timer -= 1;
         } else {
+            self.close_target = if self.auto_send && !self.hand_send {
+                if matches!(self.textbox_type, 1 | 9) {
+                    2
+                } else {
+                    1
+                }
+            } else {
+                CLOSE_FRAMES
+            };
             self.status = MSG_BOX_CLOSING;
             self.frame = 0;
         }
@@ -500,6 +519,7 @@ impl MsgBox {
 
     fn ends_tick(&mut self, pressed: bool) {
         if pressed {
+            self.close_target = CLOSE_FRAMES;
             self.status = MSG_BOX_CLOSING;
             self.frame = 0;
         } else {
@@ -509,7 +529,7 @@ impl MsgBox {
 
     fn closing_tick(&mut self) {
         self.frame += 1;
-        if self.frame >= CLOSE_FRAMES {
+        if self.frame >= self.close_target {
             self.status = MSG_BOX_CLOSED;
         }
     }

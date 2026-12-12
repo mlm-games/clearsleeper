@@ -6354,8 +6354,9 @@ pub fn root_view(
                     // (`NpcDraw::anim == None` draws the bind pose).
                     let anim = if anm.bck < 0 {
                         None
-                    } else {
-                        let (_, morph) = model.morphs.iter().find(|(id, _)| *id == anm.bck)?;
+                    } else if let Some((_, morph)) =
+                        model.morphs.iter().find(|(id, _)| *id == anm.bck)
+                    {
                         let end = morph.frame_max().max(1.0);
                         let frame = anm.frame * 2.0;
                         let frame = if anm.looping {
@@ -6364,6 +6365,8 @@ pub fn root_view(
                             frame.min(end)
                         };
                         Some((morph, frame))
+                    } else {
+                        None
                     };
                     let actor = app.sim.world.get::<sim::actor::Actor>(anm.entity)?;
                     let ba1 = if anm.archive == sim::actor_anm::BA_ARCHIVE {
