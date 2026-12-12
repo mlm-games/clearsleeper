@@ -999,6 +999,7 @@ pub struct StageIo<'w> {
     /// built around (`d_demo.cpp:688`).
     pub jpa: ResMut<'w, Jpa>,
     pub table: Option<Res<'w, ActorTable>>,
+    pub env_light: ResMut<'w, super::kytag00::EnvLight>,
     pub stage: Res<'w, super::area::StageName>,
     pub stay: Res<'w, super::door::StayRoom>,
     pub day: ResMut<'w, super::daynight::DayNight>,
@@ -1101,6 +1102,7 @@ pub fn control(
                 actors: &mut q.actors,
                 commands: &mut q.commands,
                 table: io.table.as_deref(),
+                env_light: &mut io.env_light,
                 stage: &io.stage.0,
                 stay,
             };
@@ -3615,6 +3617,7 @@ pub struct Props<'a, 'w, 's> {
     pub actors: &'a mut Query<'w, 's, (Entity, &'static mut Actor)>,
     pub commands: &'a mut Commands<'w, 's>,
     pub table: Option<&'a ActorTable>,
+    pub env_light: &'a mut super::kytag00::EnvLight,
     pub stage: &'a str,
     pub stay: i8,
 }
@@ -3645,7 +3648,7 @@ fn special_proc(
             create(run, list, props);
             cut_end(run, list, flags); // <- d_event_data.cpp:154-157
         }
-        STAFF_LIGHT => light(run, list, flags, day),
+        STAFF_LIGHT => light(run, list, flags, day, props.env_light),
         STAFF_TIMEKEEPER => timekeeper(run, list, flags),
         STAFF_DIRECTOR => director(run, list, flags, next, props, day),
         STAFF_MESSAGE => message(run, list, flags, msg, table, place_name),
@@ -3660,16 +3663,15 @@ fn special_proc(
 /// Both `CHANGE` arms end on `dComIfGp_evmng_cutEnd` whatever happened, so the cell is a one-tick
 /// write. `dKy_instant_timechg` re-derives the whole environment from the new time
 /// (`d_kankyo.cpp`), which `DayNight::set_time` stands in for; `dKy_set_nexttime` (`:221`) is the
-/// same store with a different reader in kankyo.
-///
-/// OMITTED: `dKy_instant_rainchg` (`:229`) - the port's `super::weather` carries a sky and cloud
-/// state with no instant-rain setter, so the request has no destination and is not invented into
-/// one.
+/// same store with a different reader in kankyo. `Weather` 0 calls
+/// `dKy_instant_rainchg` (`:229`), the cloudy-pattern store in
+/// [`super::kytag00::instant_rainchg`].
 fn light(
     run: &mut StaffRun,
     list: &EventList,
     flags: &mut EventFlags,
     day: &mut super::daynight::DayNight,
+    env_light: &mut super::kytag00::EnvLight,
 ) {
     const ACTIONS: [&str; 3] = ["WAIT", "CHANGE", "ADD_TIME"];
     let action = act_index(run, list, &ACTIONS);
@@ -3678,6 +3680,9 @@ fn light(
             1 => {
                 if let Some(hour) = list.cut_float(run.cut as usize, "Hour") {
                     day.set_time(hour * DAYNIGHT_UNITS_PER_HOUR); // <- :222
+                }
+                if list.cut_number(run.cut as usize, "Weather") == Some(0) {
+                    super::kytag00::instant_rainchg(env_light); // <- :229
                 }
             }
             2 => {

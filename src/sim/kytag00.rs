@@ -173,6 +173,17 @@ fn blend_of(tag: &Kytag00, actor: &Actor, pos: glam::Vec3) -> Option<f32> {
     }
 }
 
+/// `dKy_instant_rainchg` (`tww/src/d/d_kankyo.cpp:3594-3600`; the HD build's
+/// `dKy_instant_rainchg` in `d_kankyo_6.cpp` carries the same stores): full
+/// rain plus the cloudy column pattern, curr and prev together so the dome
+/// strength's `add_calc` target reads it at once.
+pub fn instant_rainchg(light: &mut EnvLight) {
+    rain_set(1.0, light, false);
+    light.colpat_weather = 1;
+    light.colpat_curr_gather = 1;
+    light.colpat_prev_gather = 1;
+}
+
 fn rain_set(count: f32, light: &mut EnvLight, night_stop: bool) {
     let full = count * count * count * 250.0;
     let new_count = if night_stop {
