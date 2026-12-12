@@ -3083,12 +3083,13 @@ pub fn control(
     // (`dProcTool`, `d_a_player_dproc.inc:191-330`): the record's first entry
     // is the resource id in the stage's LkD archive (`d_s_play.cpp:1318`).
     let demo_stem = mode.flatten().and_then(|mode| {
-        (mode >= 512).then(|| {
-            demo.object()
-                .get_actor(demo.player_id)
-                .and_then(|slot| prm_bck_id(&slot.prm().data))
-                .and_then(lk_demo_stem)
-        })
+        if mode < 512 {
+            return None;
+        }
+        demo.object()
+            .get_actor(demo.player_id)
+            .and_then(|slot| prm_bck_id(&slot.prm().data))
+            .and_then(lk_demo_stem)
     });
     let moving = partner
         .as_deref()
