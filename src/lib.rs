@@ -5936,7 +5936,7 @@ pub fn root_view(
             .position(|(stem, _, _)| *stem == anm.stem.as_str())
     });
     let blade_frame = if blade_slot.is_some() {
-        snapshot.player_anm.map_or(0.0, |anm| anm.frame)
+        snapshot.player_anm.as_ref().map_or(0.0, |anm| anm.frame)
     } else {
         0.0
     };
@@ -5958,7 +5958,7 @@ pub fn root_view(
             .player_anim
             .as_ref()
             .map_or(30.0, |idle| idle.stem_frame_max("walk"));
-        let frame = snapshot.player_anm.map_or(0.0, |anm| anm.frame);
+        let frame = snapshot.player_anm.as_ref().map_or(0.0, |anm| anm.frame);
         let phase = std::f32::consts::TAU * (frame - 22.0) / end;
         -5500.0
             * (snapshot.player_speed / sim::walk::MAX_NORMAL_SPEED).abs()
@@ -6061,7 +6061,10 @@ pub fn root_view(
         Some("difence" | "difencea" | "atng")
     );
     let shield_frame = if is_guard {
-        snapshot.player_anm.map_or(0.0, |anm| anm.frame % 12.0)
+        snapshot
+            .player_anm
+            .as_ref()
+            .map_or(0.0, |anm| anm.frame % 12.0)
     } else {
         0.0
     };
@@ -6391,7 +6394,7 @@ pub fn root_view(
         } else {
             app.part_anims.master_blades[blade_slot.unwrap_or(0)].as_ref()
         }?;
-        let frame = snapshot.player_anm.map_or(0.0, |anm| anm.frame);
+        let frame = snapshot.player_anm.as_ref().map_or(0.0, |anm| anm.frame);
         let to_world = glam::Mat4::from_translation(snapshot.player_pos)
             * glam::Mat4::from_rotation_y(-snapshot.player_yaw);
         let points = (0..16u32)

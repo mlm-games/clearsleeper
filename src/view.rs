@@ -743,6 +743,7 @@ pub fn build_frame_with_actor(
             Some(anim) => anim.pose_named(
                 snapshot
                     .player_anm
+                    .as_ref()
                     .map(|anm| (anm.stem.as_str(), anm.frame, anm.looping)),
                 // The bck tracks are keyed at 60 Hz and this sim steps at 30 Hz
                 // ([`crate::SIM_HZ`]), so a sim tick is two animation frames.
