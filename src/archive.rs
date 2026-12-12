@@ -233,6 +233,16 @@ impl Archive {
             .collect()
     }
 
+    /// Every file's resource id beside its name, the `SDIFileEntry` table the
+    /// `dRes_ID_*` enums index into.
+    pub fn named_ids(&self) -> Vec<(u16, &str)> {
+        self.files
+            .iter()
+            .filter(|file| !file.dir)
+            .map(|file| (file.id, file.name.as_str()))
+            .collect()
+    }
+
     pub fn parse(data: Vec<u8>, path: impl Into<PathBuf>) -> Result<Self, AssetError> {
         let path = path.into();
         if data.len() < 4 {

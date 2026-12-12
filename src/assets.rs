@@ -1175,7 +1175,7 @@ pub struct PlayerIdle {
     upper: crate::j3d::bck::Morph,
     upper_mask: Vec<bool>,
     parents: Vec<u16>,
-    demos: Vec<(&'static str, crate::j3d::bck::Morph)>,
+    demos: Vec<(String, crate::j3d::bck::Morph)>,
     gameplay: Vec<(&'static str, crate::j3d::bck::Morph)>,
 }
 
@@ -1279,8 +1279,26 @@ pub fn load_link_idle(mesh: &crate::j3d::bdl::RoomMesh) -> Option<PlayerIdle> {
     for stem in crate::sim::link_demo::STEMS {
         let entry = format!("bcks/{stem}.bck");
         match anms.morph(AnmRef::Entry(&entry), parents) {
-            Some(morph) => demos.push((*stem, morph)),
+            Some(morph) => demos.push(((*stem).to_string(), morph)),
             None => log::warn!("clearsleeper: missing link demo animation {stem}"),
+        }
+    }
+    // The `DEMO_NEW_ANM0` bcks live in the stage's LkD archive by resource id
+    // (`dProcTool`, `d_s_play.cpp:1318`); load them under their file stems.
+    for archive_name in ["LkD00", "LkD01"] {
+        let Ok(lk) = AnmArchive::open(&format!("files/res/Object/{archive_name}.arc")) else {
+            continue;
+        };
+        for entry in lk.archive.entries() {
+            let Some(stem) = entry.strip_suffix(".bck") else {
+                continue;
+            };
+            if demos.iter().any(|(name, _)| name == stem) {
+                continue;
+            }
+            if let Some(morph) = lk.morph(AnmRef::Entry(entry), parents) {
+                demos.push((stem.to_string(), morph));
+            }
         }
     }
     let mut gameplay = Vec::new();

@@ -99,9 +99,9 @@ pub struct ActorAnm {
 
 /// The bck a demo step put the player on, and the frame the demo has reached in it
 /// ([`crate::sim::link_demo::PlayerAnm`]).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PlayerAnm {
-    pub stem: &'static str,
+    pub stem: String,
     pub frame: f32,
     /// Walk and dash loop; a cutscene morf and a sword cut hold their last frame.
     pub looping: bool,
@@ -743,7 +743,7 @@ pub fn build_frame_with_actor(
             Some(anim) => anim.pose_named(
                 snapshot
                     .player_anm
-                    .map(|anm| (anm.stem, anm.frame, anm.looping)),
+                    .map(|anm| (anm.stem.as_str(), anm.frame, anm.looping)),
                 // The bck tracks are keyed at 60 Hz and this sim steps at 30 Hz
                 // ([`crate::SIM_HZ`]), so a sim tick is two animation frames.
                 snapshot.tick as f32 * 2.0,

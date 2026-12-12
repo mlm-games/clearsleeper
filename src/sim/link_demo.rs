@@ -76,9 +76,9 @@ const FRAME_RATE: f32 = 2.0;
 /// Retail has no such value to read: the demo process selected by `changeDemoProc` owns the
 /// morf and `mpCLModel` samples it. This port's player model is posed by the shell, so the
 /// selection is carried out of the sim as the stem plus its frame.
-#[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Resource, Debug, Clone, Default, PartialEq)]
 pub struct PlayerAnm {
-    pub stem: Option<&'static str>,
+    pub stem: Option<String>,
     pub frame: f32,
 }
 
@@ -86,12 +86,15 @@ impl PlayerAnm {
     /// The demo actor's animation id as the player's mode: a different id restarts the bck at
     /// frame 0, the same id advances it, and no id - no demo, or a mode [`stem`] does not answer -
     /// leaves the standing pose. `moving` is the demo's stick, which is what decides between the
-    /// walk pose and the standing one for the two move modes.
-    pub fn apply(&mut self, mode: Option<i32>, moving: bool) {
+    /// walk pose and the standing one for the two move modes. A mode at or past
+    /// `DEMO_NEW_ANM0_e` (512) plays the demo slot's own BCK (`dProcTool_init`), whose stem the
+    /// caller resolved from the slot's PRM data and hands in as `demo_stem`.
+    pub fn apply(&mut self, mode: Option<i32>, moving: bool, demo_stem: Option<String>) {
         let stem = match mode {
-            Some(2) if moving => Some("walk"),
-            Some(3) if moving => Some("dash"),
-            mode => mode.and_then(stem),
+            Some(2) if moving => Some("walk".to_owned()),
+            Some(3) if moving => Some("dash".to_owned()),
+            Some(m) if m >= 512 => demo_stem,
+            mode => mode.and_then(stem).map(str::to_owned),
         };
         if stem != self.stem {
             self.stem = stem;

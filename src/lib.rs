@@ -2660,7 +2660,7 @@ impl App {
                 .world
                 .get_resource::<sim::link_demo::PlayerAnm>()
                 .and_then(|anm| {
-                    anm.stem.map(|stem| view::PlayerAnm {
+                    anm.stem.clone().map(|stem| view::PlayerAnm {
                         stem,
                         frame: anm.frame,
                         looping: false,
@@ -2672,7 +2672,7 @@ impl App {
                         .get_resource::<sim::player_pose::PlayerPose>()
                         .and_then(|pose| {
                             pose.stem.map(|stem| view::PlayerAnm {
-                                stem,
+                                stem: stem.to_owned(),
                                 frame: pose.frame,
                                 looping: matches!(
                                     stem,
@@ -5930,9 +5930,11 @@ pub fn root_view(
     // Retail swaps the blade's bck with the cut direction and samples it at the body cut's frame;
     // at rest it holds the first cut's bck at frame 0 (`tww/src/d/actor/d_a_player_sword.inc:569-571`,
     // `tww/src/d/actor/d_a_player_main.cpp:5877`).
-    let blade_slot = snapshot
-        .player_anm
-        .and_then(|anm| CUT_BLADES.iter().position(|(stem, _, _)| *stem == anm.stem));
+    let blade_slot = snapshot.player_anm.and_then(|anm| {
+        CUT_BLADES
+            .iter()
+            .position(|(stem, _, _)| *stem == anm.stem.as_str())
+    });
     let blade_frame = if blade_slot.is_some() {
         snapshot.player_anm.map_or(0.0, |anm| anm.frame)
     } else {
@@ -5949,7 +5951,7 @@ pub fn root_view(
     let shield_sway = if snapshot.shield_on_back
         && snapshot.equipment.shield == sim::inventory::ITEM_MIRROR_SHIELD
         && matches!(
-            snapshot.player_anm.map(|anm| anm.stem),
+            snapshot.player_anm.map(|anm| anm.stem.as_str()),
             Some("walk" | "dash")
         ) {
         let end = app
@@ -6055,7 +6057,7 @@ pub fn root_view(
     // (`tww/src/d/actor/d_a_player_main.cpp:1341,6469-6471`,
     // `wwhd/wwhd_src/d/actor/d_a_player_main_04.cpp:3259-3260`).
     let is_guard = matches!(
-        snapshot.player_anm.map(|anm| anm.stem),
+        snapshot.player_anm.map(|anm| anm.stem.as_str()),
         Some("difence" | "difencea" | "atng")
     );
     let shield_frame = if is_guard {
@@ -6115,7 +6117,7 @@ pub fn root_view(
         }
         // The forward cut adds a tip-stab model at the blade's chest joint, coloured by the
         // sword tier's BPK (`d_a_player_main.cpp:11604-11609`, `d_a_player_sword.inc:36-56`).
-        if snapshot.player_anm.map(|anm| anm.stem) == Some("cutf") {
+        if snapshot.player_anm.map(|anm| anm.stem.as_str()) == Some("cutf") {
             let normal = sword == sim::damage::ITEM_SWORD;
             let model = if normal {
                 app.tip_stab_model.as_ref()
@@ -6377,7 +6379,7 @@ pub fn root_view(
     // The slash trail is the blade tip sampled at past cut frames, ribboned by the view with
     // `blur.bti` (`tww/src/d/actor/d_a_player_particle.inc:193-309`).
     let blur = app.blur_texture.as_ref().and_then(|(rgba, width, height)| {
-        let stem = snapshot.player_anm.map(|anm| anm.stem)?;
+        let stem = snapshot.player_anm.map(|anm| anm.stem.as_str())?;
         if !matches!(
             stem,
             "cuta" | "cutf" | "cutr" | "cutl" | "cutea" | "cuteb" | "cutturnb"

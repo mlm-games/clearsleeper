@@ -139,6 +139,42 @@ pub const FOG_ENABLE_COLOR: u8 = 1 << 3;
 
 /// `DEG2S` - `c_angle.h:15`: `(s16)(x * (0x8000 / 180.0f))`, the truncating cast included.
 /// `JSGSetRotation` runs its degree triple through it (`d_demo.cpp:285-287`).
+/// The first entry of a PRM data record (`TParse_TParagraph_data::getData`,
+/// `stb-data-parse.cpp:51-77`): a header byte whose bit 3 carries an explicit
+/// entry count, then the entries. `dProcTool` reads the first as a u16.
+fn prm_bck_id(data: &[u8]) -> Option<u16> {
+    let header = *data.first()?;
+    if header == 0 {
+        return None;
+    }
+    let start = if header & 8 != 0 { 2 } else { 1 };
+    let bytes = data.get(start..start + 2)?;
+    Some(u16::from_be_bytes([bytes[0], bytes[1]]))
+}
+
+/// The LkD archive file stem a demo BCK resource id names. The reference picks
+/// one archive by event bit (`d_s_play.cpp:1310-1318`); the port merges both
+/// with `LkD00` winning a colliding id.
+fn lk_demo_stem(id: u16) -> Option<String> {
+    static STEMS: std::sync::OnceLock<std::collections::HashMap<u16, String>> =
+        std::sync::OnceLock::new();
+    let stems = STEMS.get_or_init(|| {
+        let mut out: std::collections::HashMap<u16, String> = Default::default();
+        for archive_name in ["LkD00", "LkD01"] {
+            let Some(archive) = crate::assets::load_object_archive(archive_name) else {
+                continue;
+            };
+            for (file_id, name) in archive.named_ids() {
+                if let Some(stem) = name.strip_suffix(".bck") {
+                    out.entry(file_id).or_insert_with(|| stem.to_string());
+                }
+            }
+        }
+        out
+    });
+    stems.get(&id).cloned()
+}
+
 fn deg2s(deg: f32) -> i16 {
     (deg * (32768.0 / 180.0)) as i16
 }
@@ -2947,7 +2983,7 @@ pub fn control(
     // `update()`'s own first test (`d_demo.cpp:757-759`): with no file mounted the manager has
     // nothing to step, which also keeps the per-step actor sweep below off the frame.
     if demo.cur_file.is_none() {
-        link_anm.apply(None, false);
+        link_anm.apply(None, false, None);
         player_shape.0 = 0;
         return;
     }
@@ -3043,10 +3079,21 @@ pub fn control(
             .get_actor(demo.player_id)
             .map(|slot| slot.anm_id() as i32)
     });
+    // `DEMO_NEW_ANM0_e` modes play the BCK the slot's PRM data names
+    // (`dProcTool`, `d_a_player_dproc.inc:191-330`): the record's first entry
+    // is the resource id in the stage's LkD archive (`d_s_play.cpp:1318`).
+    let demo_stem = mode.flatten().and_then(|mode| {
+        (mode >= 512).then(|| {
+            demo.object()
+                .get_actor(demo.player_id)
+                .and_then(|slot| prm_bck_id(&slot.prm().data))
+                .and_then(lk_demo_stem)
+        })
+    });
     let moving = partner
         .as_deref()
         .is_some_and(|partner| partner.demo_stick.is_some_and(|stick| stick > 0.0));
-    link_anm.apply(mode.flatten(), moving);
+    link_anm.apply(mode.flatten(), moving, demo_stem);
     apply_assigned(&mut actors, assigned);
     // `dDemo_setDemoData` is called by each demo-driven NPC's own `demo` method with
     // `TRANS|ROTATE|ANM`. The port's Ls1/Ba1 bodies read `Actor::demo_actor_id`, so
