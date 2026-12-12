@@ -5713,10 +5713,41 @@ impl App {
             }
         }
         let zones = *self.sim.world.resource::<sim::flags::ZoneActors>();
+        // `spawn_actors` already brought the start set's room actors up from the
+        // stage tables (`with_room_actors`), so an incoming source that matches
+        // one of those untouched copies adopts it instead of spawning a second
+        // actor standing in the same place - retail's room load brings each
+        // record up once (`d_s_room.cpp`'s room actor pass).
+        let mut loose: Vec<Entity> = self
+            .sim
+            .world
+            .iter_entities()
+            .filter_map(|entity| {
+                entity.get::<sim::actor::Actor>()?;
+                Some(entity.id())
+            })
+            .collect();
         self.room_actors = actors
             .iter()
             .filter(|source| !zones.is_done(source.room, source.set_id))
-            .map(|source| sim::spawn_actor(&mut self.sim.world, source))
+            .map(|source| {
+                let adopted = loose.iter().position(|entity| {
+                    self.sim
+                        .world
+                        .get::<sim::actor::Actor>(*entity)
+                        .is_some_and(|actor| {
+                            actor.name == source.name
+                                && actor.parameters == source.parameters
+                                && actor.pos == glam::Vec3::from_array(source.pos)
+                                && actor.angle == source.angle
+                                && actor.set_id == source.set_id
+                        })
+                });
+                match adopted {
+                    Some(index) => loose.remove(index),
+                    None => sim::spawn_actor(&mut self.sim.world, source),
+                }
+            })
             .collect();
         Self::install_tag_events(&mut self.sim.world, &actors);
     }
