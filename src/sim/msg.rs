@@ -19,7 +19,9 @@ pub const MSG_DESTROYED: u8 = 0x13;
 const OPEN_TALK_FRAMES: u16 = 13;
 const OPEN_ITEM_FRAMES: u16 = 8;
 const CLOSE_FRAMES: u16 = 10;
-const SPACE_TIMER: i16 = 2;
+/// `setWaitRest`'s per-character wait (`d_mesg.cpp:113,519-523`): one frame
+/// between characters, spaces included (`VERSION_SELECT(3, 3, 1, 1)`).
+const SPACE_TIMER: i16 = 1;
 /// `fopMsgM_messageTypeSelect`'s fallback when the header or the message is missing:
 /// `*i_msgNo = 1` (`f_op_msg_mng.cpp:384-393`), a bare code, so group 0's message 1.
 const FALLBACK_MESSAGE: u32 = 1;
@@ -358,9 +360,6 @@ impl MsgBox {
     }
 
     fn typing_tick(&mut self, pressed: bool) {
-        if self.demo {
-            self.wait_timer = self.wait_timer.saturating_sub(1).max(0);
-        }
         if self.draw_type == 0 && pressed {
             // `dMesg_tSequenceProcessor::do_isReady` (`d_mesg.cpp:290-323`) sets the
             // shortcut flag from A/B in a demo too, which is what skips a wait; only
@@ -495,7 +494,7 @@ impl MsgBox {
                 u16::from(byte)
             };
             self.cursor = (self.cursor + len).min(self.data.len());
-            if !self.auto_send && matches!(pair, 0x8140 | 0x8141 | 0x878C) {
+            if !self.auto_send && !self.hand_send {
                 self.wait_timer = SPACE_TIMER;
             }
             if self.typing_gate() {
