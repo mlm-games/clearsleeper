@@ -6389,6 +6389,35 @@ pub fn root_view(
                         .find_node_id(b"footL")
                         .zip(model.cloth.as_ref())
                         .map(|(joint, mesh)| (joint as u16, mesh));
+                    let mut cloth_local = None;
+                    let mut cloth = cloth;
+                    if anm.archive == "Ls"
+                        && let Some(aryll) = app.sim.world.get::<sim::aryll::Aryll>(anm.entity)
+                        && aryll.telescope_scale > 0.0
+                        && let Some(telescope) = app.telescope_model.as_ref()
+                        && let Some(joint) = model.mesh.find_node_id(b"handR")
+                    {
+                        // The telescope hangs off `handR` with a fixed offset
+                        // and `mTelescopeScale` (`tww/src/d/actor/d_a_npc_ls1.cpp:384-396`;
+                        // the HD build carries the same attach in its Ls1).
+                        let deg = std::f32::consts::TAU / 65536.0;
+                        let offset = if aryll.m841 {
+                            glam::Vec3::new(5.7, -17.5, -1.0)
+                        } else {
+                            glam::Vec3::new(5.5, -3.0, -2.0)
+                        };
+                        cloth = Some((joint as u16, telescope));
+                        cloth_local = Some(
+                            glam::Mat4::from_translation(offset)
+                                * glam::Mat4::from_scale(glam::Vec3::splat(aryll.telescope_scale))
+                                * glam::Mat4::from_euler(
+                                    glam::EulerRot::XYZ,
+                                    -0x1D27 as f32 * deg,
+                                    0x3B05 as f32 * deg,
+                                    -0x5C71 as f32 * deg,
+                                ),
+                        );
+                    }
                     Some(view::NpcDraw {
                         mesh: &model.mesh,
                         anim,
@@ -6396,6 +6425,7 @@ pub fn root_view(
                         yaw: sim::walk::from_s16(actor.shape_angle[1]),
                         joint_control,
                         cloth,
+                        cloth_local,
                     })
                 })
                 .collect::<Vec<_>>()

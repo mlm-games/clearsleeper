@@ -19,15 +19,24 @@ pub const MSG_DESTROYED: u8 = 0x13;
 const OPEN_TALK_FRAMES: u16 = 13;
 const OPEN_ITEM_FRAMES: u16 = 8;
 const CLOSE_FRAMES: u16 = 10;
-const SPACE_TIMER: i16 = 2;
+/// `VERSION_SELECT(3, 3, 1, 1)` in register `do_character`'s space wait
+/// (`tww/src/d/d_mesg.cpp:519-521`): the USA build waits 1 frame after a
+/// space, ideographic space, ideographic comma or newline, the same wait
+/// every other character pays through `setWaitRest`. The HD build's message
+/// handlers (`wwhd/wwhd_src/d/hd_screen_msg_window_event_handlers.cpp`) are a
+/// restructured system with no counterpart constant, so this follows the
+/// GameCube build the port targets.
+const SPACE_TIMER: i16 = 1;
 /// `fopMsgM_messageTypeSelect`'s fallback when the header or the message is missing:
 /// `*i_msgNo = 1` (`f_op_msg_mng.cpp:384-393`), a bare code, so group 0's message 1.
 const FALLBACK_MESSAGE: u32 = 1;
 
 const CTRL_CAMERA: u8 = 0x02;
 const CTRL_COLOR: u8 = 0xFF;
-const CTRL_INSTANT_ON: u8 = 0x01;
-const CTRL_INSTANT_OFF: u8 = 0x02;
+/// `do_tag` cases 1 and 2 (`tww/src/d/d_mesg.cpp:686-695`): clear and set
+/// `field_0x8c`, the per-character wait.
+const CTRL_CHAR_WAIT_OFF: u8 = 0x01;
+const CTRL_CHAR_WAIT_ON: u8 = 0x02;
 const CTRL_WAIT_AUTO_A: u8 = 0x03;
 const CTRL_WAIT_AUTO_B: u8 = 0x04;
 const CTRL_WAIT_HAND: u8 = 0x05;
@@ -136,8 +145,18 @@ pub struct MsgBox {
     page_start: usize,
     line_count: u16,
     wait_timer: i16,
-    instant: bool,
-    instant2: bool,
+    /// `field_0x8c` (`tww/include/d/d_mesg.h:159`): the per-character wait
+    /// `setWaitRest` loads into `mWaitRest` after every character. Tag 1 (and
+    /// 8/9) clear it, tag 2 restores it; `initialize` restores it to 1
+    /// (`tww/src/d/d_mesg.cpp:170,276,686-695,717`).
+    char_wait: i16,
+    /// `field_0x160`: set by the wait tags (4 and 7), cleared when the
+    /// processor next reports ready. While set it blocks the A/B shortcut
+    /// (`tww/src/d/d_mesg.cpp:308,700,712`).
+    wait_armed: bool,
+    /// `mShortCutFlag`: set by an A/B press (or every frame for a draw-type-1
+    /// message), cleared by `initialize` (`tww/src/d/d_mesg.cpp:247,295-323`).
+    shortcut: bool,
     auto_send: bool,
     hand_send: bool,
     held: bool,
@@ -164,13 +183,26 @@ impl Default for MsgBox {
             page_start: 0,
             line_count: 0,
             wait_timer: 0,
-            instant: false,
-            instant2: false,
+            char_wait: 1,
+            wait_armed: false,
+            shortcut: false,
             auto_send: false,
             hand_send: false,
             held: false,
         }
     }
+}
+
+/// One consumed unit of the typing loop: a character or a free tag, the end
+/// of the text, a page stop, the timed-close tag, or a tag that ends this
+/// update without consuming further input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Consume {
+    Unit,
+    End,
+    Stop,
+    AutoClose,
+    Pause,
 }
 
 impl MsgBox {
@@ -327,8 +359,9 @@ impl MsgBox {
         self.page_start = 0;
         self.line_count = 0;
         self.wait_timer = 0;
-        self.instant = false;
-        self.instant2 = false;
+        self.char_wait = 1;
+        self.wait_armed = false;
+        self.shortcut = false;
         self.auto_send = false;
         self.hand_send = false;
     }
@@ -358,26 +391,44 @@ impl MsgBox {
     }
 
     fn typing_tick(&mut self, pressed: bool) {
-        if self.demo {
-            self.wait_timer = self.wait_timer.saturating_sub(1).max(0);
+        // `do_isReady`'s press arm (`tww/src/d/d_mesg.cpp:307-311`): an A/B
+        // trigger sets the shortcut flag unless the message is draw type 2 or
+        // a wait tag has armed (`field_0x160`), and a draw-type-1 message sets
+        // it every call under the same arm (`:297-302`).
+        if pressed && self.draw_type != 2 && !self.wait_armed {
+            self.shortcut = true;
         }
-        if self.draw_type == 0 && pressed {
-            // `dMesg_tSequenceProcessor::do_isReady` (`d_mesg.cpp:290-323`) sets the
-            // shortcut flag from A/B in a demo too, which is what skips a wait; only
-            // the non-demo press also reveals the text at once.
-            if !self.demo {
-                self.instant = true;
+        let shortcut = self.shortcut
+            || self.auto_send
+            || self.hand_send
+            || (self.draw_type == 1 && !self.wait_armed);
+        // `TSequenceProcessor::process` (`tww/src/JSystem/JMessage/processor.cpp:284-323`)
+        // driven by `do_isReady` (`tww/src/d/d_mesg.cpp:293-323`): one
+        // decrement of `mWaitRest` per update at most, taken in the same update
+        // the character or wait tag that loaded it was consumed, and the tag
+        // arm clears only when the processor next reports ready.
+        loop {
+            if !shortcut && self.wait_timer > 0 {
+                self.wait_timer -= 1;
+                break;
             }
-            if !self.auto_send && !self.hand_send && self.wait_timer > 0 {
-                self.wait_timer = 0;
+            self.wait_armed = false;
+            match self.consume_one() {
+                Consume::End => {
+                    self.status = if self.auto_send || self.hand_send {
+                        MSG_CLOSE_WAIT
+                    } else {
+                        MSG_DISPLAYED
+                    };
+                    break;
+                }
+                Consume::Stop | Consume::AutoClose | Consume::Pause => break,
+                Consume::Unit => {
+                    if shortcut {
+                        continue;
+                    }
+                }
             }
-        } else if self.draw_type == 1 {
-            self.instant = true;
-        }
-        if !self.auto_send && !self.hand_send && self.wait_timer > 0 {
-            self.wait_timer -= 1;
-        } else {
-            self.string_set();
         }
         if self.status != MSG_TYPING {
             self.frame = 0;
@@ -393,8 +444,15 @@ impl MsgBox {
                 self.status = MSG_TYPING;
             }
         } else if pressed {
+            // `dMesg_outwaitProc` re-runs `initialize` on the line start
+            // (`tww/src/d/d_mesg.cpp:2498-2510`), which resets the shortcut,
+            // the stop flag, `field_0x8c` and the wait (`:240-277`).
             self.page_start = self.cursor;
             self.line_count = 0;
+            self.wait_timer = 0;
+            self.char_wait = 1;
+            self.wait_armed = false;
+            self.shortcut = false;
             self.status = MSG_TYPING;
         } else {
             self.frame = self.frame.saturating_add(1);
@@ -403,13 +461,18 @@ impl MsgBox {
 
     fn close_wait_tick(&mut self, pressed: bool) {
         self.frame = self.frame.saturating_add(1);
-        if self.wait_timer > 0 {
-            self.wait_timer -= 1;
-        }
-        if self.wait_timer == 0 {
+        if self.hand_send && !self.auto_send && pressed {
             self.status = MSG_BOX_CLOSING;
             self.frame = 0;
-        } else if !self.auto_send && pressed {
+            return;
+        }
+        // `dMesg_stopProc`'s `decWaitRest` (`tww/src/d/d_mesg.cpp:2519-2533`,
+        // `tww/include/d/d_mesg.h:115`): the post-decrement answers the old
+        // value, so a wait of N holds the close state for N+1 updates and the
+        // pad is not consulted in this state at all.
+        if self.wait_timer > 0 {
+            self.wait_timer -= 1;
+        } else {
             self.status = MSG_BOX_CLOSING;
             self.frame = 0;
         }
@@ -427,8 +490,9 @@ impl MsgBox {
         self.page_start = 0;
         self.line_count = 0;
         self.wait_timer = 0;
-        self.instant = false;
-        self.instant2 = false;
+        self.char_wait = 1;
+        self.wait_armed = false;
+        self.shortcut = false;
         self.auto_send = false;
         self.hand_send = false;
         self.status = MSG_TYPING;
@@ -450,74 +514,65 @@ impl MsgBox {
         }
     }
 
-    fn typing_gate(&self) -> bool {
-        !self.instant && !self.instant2 && !self.auto_send && !self.hand_send
-    }
-
-    fn string_set(&mut self) {
-        loop {
-            let Some(byte) = self.data.get(self.cursor).copied() else {
-                break;
-            };
-            if byte == 0 {
-                break;
+    /// One step of `TSequenceProcessor::process` (`processor.cpp:284-323`):
+    /// a single character or tag. The wait a character or wait tag loads is
+    /// left in `wait_timer` for the caller's loop-top decrement, which is how
+    /// the reference spends that decrement in the same update.
+    fn consume_one(&mut self) -> Consume {
+        let Some(byte) = self.data.get(self.cursor).copied() else {
+            return Consume::End;
+        };
+        if byte == 0 {
+            return Consume::End;
+        }
+        if byte == b'\n' {
+            self.cursor += 1;
+            self.line_count += 1;
+            if self.line_count >= self.lines {
+                if self.data.get(self.cursor).is_some_and(|next| *next != 0) {
+                    self.status = MSG_STOP;
+                    return Consume::Stop;
+                }
+                return Consume::Pause;
             }
-            if byte == b'\n' {
-                self.cursor += 1;
-                self.line_count += 1;
-                if self.line_count >= self.lines {
-                    if self.data.get(self.cursor).is_some_and(|next| *next != 0) {
-                        self.status = MSG_STOP;
-                    }
-                    self.instant = false;
-                    self.instant2 = false;
-                    return;
-                }
-                if !self.auto_send {
-                    self.wait_timer = SPACE_TIMER;
-                }
-                if self.typing_gate() {
-                    return;
-                }
-                continue;
-            }
-            if byte == 0x1A {
-                if !self.control_code() {
-                    return;
-                }
-                continue;
-            }
-            let len = glyph_len(byte);
-            let pair = if len == 2 {
-                (u16::from(byte) << 8)
-                    | u16::from(self.data.get(self.cursor + 1).copied().unwrap_or(0))
-            } else {
-                u16::from(byte)
-            };
-            self.cursor = (self.cursor + len).min(self.data.len());
-            if !self.auto_send && matches!(pair, 0x8140 | 0x8141 | 0x878C) {
+            if self.char_wait != 0 {
                 self.wait_timer = SPACE_TIMER;
             }
-            if self.typing_gate() {
-                return;
-            }
+            return Consume::Unit;
         }
-        if self.auto_send || self.hand_send {
-            self.status = MSG_CLOSE_WAIT;
+        if byte == 0x1A {
+            return self.control_code();
+        }
+        let len = glyph_len(byte);
+        let pair = if len == 2 {
+            (u16::from(byte) << 8) | u16::from(self.data.get(self.cursor + 1).copied().unwrap_or(0))
         } else {
-            self.status = MSG_DISPLAYED;
+            u16::from(byte)
+        };
+        self.cursor = (self.cursor + len).min(self.data.len());
+        // `do_character`'s tail (`tww/src/d/d_mesg.cpp:515-524`): an
+        // ideographic space, ideographic comma, ASCII space or newline loads
+        // the space wait when typing waits are enabled, and every other
+        // character loads `field_0x8c` itself through `setWaitRest`.
+        if matches!(pair, 0x8140 | 0x8141 | 0x20) {
+            if self.char_wait != 0 {
+                self.wait_timer = SPACE_TIMER;
+            }
+        } else {
+            self.wait_timer = self.char_wait;
         }
+        Consume::Unit
     }
 
-    fn control_code(&mut self) -> bool {
+    fn control_code(&mut self) -> Consume {
         let cursor = self.cursor;
         let Some(len) = self.data.get(cursor + 1).copied() else {
             self.cursor = self.data.len();
-            return false;
+            return Consume::End;
         };
         if len == 0 {
             self.cursor = self.data.len();
-            return false;
+            return Consume::End;
         }
         let kind = self.data.get(cursor + 2).copied().unwrap_or(0);
         let op = self.data.get(cursor + 4).copied().unwrap_or(0);
@@ -527,64 +582,88 @@ impl MsgBox {
             .filter(|_| len >= 7)
             .map_or(0, |bytes| i16::from_be_bytes([bytes[0], bytes[1]]).max(0));
         self.cursor = (cursor + usize::from(len)).min(self.data.len());
-        // tww d_mesg.cpp:695-715,942-984,2519-2533. WWHD handles these through
-        // hd_screen_msg_window_event_handlers.cpp and the HD message tags.
+        // The tag numbers are `do_tag`'s switch (`tww/src/d/d_mesg.cpp:680-717`)
+        // and `do_systemTagCode` (`:942-984`); the HD build answers these
+        // through its handlers (`wwhd/wwhd_src/d/hd_screen_msg_window_event_handlers.cpp`),
+        // which carry no timed-close or per-character wait state, so the
+        // GameCube numbers govern here.
         if self.demo {
             return match (kind, op, len) {
                 (0xFF, 1 | 6, 7) => {
                     self.font_scale = ((payload.clamp(0, 200) as u32 * 23) + 50) / 100;
-                    true
+                    Consume::Unit
                 }
                 (0xFF, 0, 6) => {
                     let color = self.data.get(cursor + 5).copied().unwrap_or(0);
                     self.color = COLORS.get(color as usize).copied().unwrap_or(WHITE);
-                    true
+                    Consume::Unit
                 }
-                (0xFF, _, 7) => true,
-                (0, 0, 5) => true,
+                (0xFF, _, 7) => Consume::Unit,
+                (0, 0, 5) => Consume::Unit,
+                (0, CTRL_CHAR_WAIT_OFF, _) => {
+                    self.char_wait = 0;
+                    Consume::Unit
+                }
+                (0, CTRL_CHAR_WAIT_ON, _) => {
+                    self.char_wait = 1;
+                    Consume::Unit
+                }
+                (0, 8 | 9, _) => {
+                    self.char_wait = 0;
+                    Consume::Unit
+                }
                 (0, CTRL_WAIT_AUTO_B, 7) => {
                     self.wait_timer = payload;
+                    self.wait_armed = true;
                     self.auto_send = true;
                     self.status = MSG_CLOSE_WAIT;
-                    false
+                    Consume::AutoClose
                 }
                 (0, CTRL_WAIT, 7) => {
                     self.wait_timer = payload;
-                    false
+                    self.wait_armed = true;
+                    Consume::Unit
                 }
-                _ => true,
+                _ => Consume::Unit,
             };
         }
         if kind == 0x01 {
-            return false;
+            return Consume::Pause;
         }
         if kind == CTRL_CAMERA || kind == CTRL_COLOR || (kind == 0 && len == 5) {
-            return true;
+            return Consume::Unit;
         }
         match op {
-            CTRL_INSTANT_ON => {
-                self.instant2 = true;
-                true
+            CTRL_CHAR_WAIT_OFF => {
+                self.char_wait = 0;
+                Consume::Unit
             }
-            CTRL_INSTANT_OFF => {
-                self.instant2 = false;
-                true
+            CTRL_CHAR_WAIT_ON => {
+                self.char_wait = 1;
+                Consume::Unit
+            }
+            8 | 9 => {
+                self.char_wait = 0;
+                Consume::Unit
             }
             CTRL_WAIT_AUTO_A | CTRL_WAIT_AUTO_B => {
                 self.wait_timer = payload;
+                self.wait_armed = true;
                 self.auto_send = true;
-                true
+                self.status = MSG_CLOSE_WAIT;
+                Consume::AutoClose
             }
             CTRL_WAIT_HAND => {
                 self.wait_timer = payload;
                 self.hand_send = true;
-                true
+                Consume::Unit
             }
             CTRL_WAIT => {
                 self.wait_timer = payload;
-                false
+                self.wait_armed = true;
+                Consume::Unit
             }
-            _ => true,
+            _ => Consume::Unit,
         }
     }
 }

@@ -1146,7 +1146,12 @@ fn scenery_model(name: &str) -> Option<(&'static str, i32)> {
 /// `d_a_knob00.cpp:69-97`): shape s loads `dRes_INDEX_KNOB_BDL_DOOR_A_e + s` from
 /// `Knob.arc`, registered in `ACTOR_ARCHIVES` as `Knob0`..`Knob7`. The frame model
 /// (`dRes_INDEX_KNOB_BDL_DOOR_e`) has no second mesh slot in `ActorModel`, so only
-/// the slab draws.
+/// the slab draws. Retail hangs the slab off the frame model's `DoorDummy` joint
+/// (`d_a_knob00.cpp:799`, joint at `-70` on X with the open BCK's rotation keys),
+/// and the open BCK loaded against the slab's single joint carries that same
+/// translation, so publishing the BCK id and frame places the slab on its hinge;
+/// the BCK resource ids are `dRes_INDEX_KNOB_BCK_DOOROPENADOOR_e` (5) and
+/// `..._BDOOR_e` (6) in `Knob.h`, and `Knob00::bck` indexes the A/B pair.
 pub fn knob_bodies(entities: Query<(Entity, &super::knob00::Knob00)>, mut anms: ResMut<ActorAnms>) {
     const ARCHIVES: [&str; 8] = [
         "Knob0", "Knob1", "Knob2", "Knob3", "Knob4", "Knob5", "Knob6", "Knob7",
@@ -1156,8 +1161,8 @@ pub fn knob_bodies(entities: Query<(Entity, &super::knob00::Knob00)>, mut anms: 
         anms.0.push(ActorAnm {
             entity,
             archive: ARCHIVES[shape],
-            bck: -1,
-            frame: 0.0,
+            bck: 5 + knob.bck() as i32,
+            frame: knob.anim_frame(),
             looping: false,
         });
     }

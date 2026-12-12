@@ -200,6 +200,10 @@ pub struct NpcDraw<'a> {
     pub joint_control: Option<(u16, f32, u16, f32)>,
     /// The cape model hung off the `footL` joint (`d_a_npc_ba1.cpp:2034-2040,294-296`).
     pub cloth: Option<(u16, &'a RoomMesh)>,
+    /// A fixed local matrix post-multiplied onto the cloth joint's world
+    /// matrix, for a prop the actor hangs off a joint with its own offset
+    /// (Aryll's telescope on `handR`, `d_a_npc_ls1.cpp:384-396`).
+    pub cloth_local: Option<Mat4>,
 }
 
 /// A blade-tip ribbon sampled from the cut's BCK at past frames, drawn with `blur.bti` the way
@@ -964,6 +968,7 @@ pub fn build_frame_with_actor(
                 });
             }
             if let Some(body) = placed.get(joint as usize).copied() {
+                let body = body * npc.cloth_local.unwrap_or(Mat4::IDENTITY);
                 for group in attached_groups(
                     mesh,
                     snapshot,
@@ -2178,6 +2183,7 @@ pub fn build_title_frame(
             yaw: f32::from(title.ship_rotate_y) * core::f32::consts::TAU / 65536.0f32,
             joint_control: None,
             cloth: None,
+            cloth_local: None,
         },
         NpcDraw {
             mesh: &models.subtitle,
@@ -2186,6 +2192,7 @@ pub fn build_title_frame(
             yaw: f32::from(title.subtitle_rotate_y) * core::f32::consts::TAU / 65536.0f32,
             joint_control: None,
             cloth: None,
+            cloth_local: None,
         },
         NpcDraw {
             mesh: &models.kirari,
@@ -2194,6 +2201,7 @@ pub fn build_title_frame(
             yaw: 0.0,
             joint_control: None,
             cloth: None,
+            cloth_local: None,
         },
     ];
     build_frame_with_actor(
