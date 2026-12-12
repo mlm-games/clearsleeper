@@ -1176,7 +1176,7 @@ pub struct PlayerIdle {
     upper_mask: Vec<bool>,
     parents: Vec<u16>,
     demos: Vec<(String, crate::j3d::bck::Morph)>,
-    gameplay: Vec<(&'static str, crate::j3d::bck::Morph)>,
+    gameplay: Vec<(String, crate::j3d::bck::Morph)>,
 }
 
 impl PlayerIdle {
@@ -1305,7 +1305,7 @@ pub fn load_link_idle(mesh: &crate::j3d::bdl::RoomMesh) -> Option<PlayerIdle> {
     for stem in PLAYER_GAMEPLAY_STEMS {
         let entry = format!("bcks/{stem}.bck");
         match anms.morph(AnmRef::Entry(&entry), parents) {
-            Some(morph) => gameplay.push((*stem, morph)),
+            Some(morph) => gameplay.push(((*stem).to_string(), morph)),
             None => log::warn!("clearsleeper: missing link gameplay animation {stem}"),
         }
     }
