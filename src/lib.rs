@@ -1964,7 +1964,7 @@ impl App {
         // The scene-change overlap fades the play scene in from black
         // (`d_s_play.cpp:334-347` sets the fade colour for the change).
         if let Some(mut fade) = self.sim.world.get_resource_mut::<sim::fade::Fade>() {
-            fade.fade_out(-1.0 / 32.0, sim::fade::BLACK_COLOR);
+            fade.fade_out(-1.0 / 48.0, sim::fade::BLACK_COLOR);
         }
         if let Some(slot) = self.pending_slot.take() {
             if let Err(e) = self.write_slot(slot) {

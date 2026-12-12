@@ -89,7 +89,13 @@ impl PlayerAnm {
     /// walk pose and the standing one for the two move modes. A mode at or past
     /// `DEMO_NEW_ANM0_e` (512) plays the demo slot's own BCK (`dProcTool_init`), whose stem the
     /// caller resolved from the slot's PRM data and hands in as `demo_stem`.
-    pub fn apply(&mut self, mode: Option<i32>, moving: bool, demo_stem: Option<String>) {
+    pub fn apply(
+        &mut self,
+        mode: Option<i32>,
+        moving: bool,
+        demo_stem: Option<String>,
+        demo_frame: Option<f32>,
+    ) {
         let stem = match mode {
             Some(2) if moving => Some("walk".to_owned()),
             Some(3) if moving => Some("dash".to_owned()),
@@ -101,6 +107,9 @@ impl PlayerAnm {
             self.frame = 0.0;
         } else if stem.is_some() {
             self.frame += FRAME_RATE;
+        }
+        if let Some(frame) = demo_frame {
+            self.frame = frame;
         }
     }
 }

@@ -2983,7 +2983,7 @@ pub fn control(
     // `update()`'s own first test (`d_demo.cpp:757-759`): with no file mounted the manager has
     // nothing to step, which also keeps the per-step actor sweep below off the frame.
     if demo.cur_file.is_none() {
-        link_anm.apply(None, false, None);
+        link_anm.apply(None, false, None, None);
         player_shape.0 = 0;
         return;
     }
@@ -3081,20 +3081,24 @@ pub fn control(
     });
     // `DEMO_NEW_ANM0_e` modes play the BCK the slot's PRM data names
     // (`dProcTool`, `d_a_player_dproc.inc:191-330`): the record's first entry
-    // is the resource id in the stage's LkD archive (`d_s_play.cpp:1318`).
-    let demo_stem = mode.flatten().and_then(|mode| {
-        if mode < 512 {
-            return None;
-        }
-        demo.object()
-            .get_actor(demo.player_id)
-            .and_then(|slot| prm_bck_id(&slot.prm().data))
-            .and_then(lk_demo_stem)
-    });
+    // is the resource id in the stage's LkD archive (`d_s_play.cpp:1318`), and
+    // the slot's animation frame drives the pose when its flag is up.
+    let (demo_stem, demo_frame) = mode
+        .flatten()
+        .and_then(|mode| {
+            if mode < 512 {
+                return None;
+            }
+            let slot = demo.object().get_actor(demo.player_id)?;
+            let stem = prm_bck_id(&slot.prm().data).and_then(lk_demo_stem);
+            let frame = (slot.check(ACTOR_ENABLE_ANM_FRAME) != 0).then(|| slot.anm_frame());
+            Some((stem, frame))
+        })
+        .unwrap_or((None, None));
     let moving = partner
         .as_deref()
         .is_some_and(|partner| partner.demo_stick.is_some_and(|stick| stick > 0.0));
-    link_anm.apply(mode.flatten(), moving, demo_stem);
+    link_anm.apply(mode.flatten(), moving, demo_stem, demo_frame);
     apply_assigned(&mut actors, assigned);
     // `dDemo_setDemoData` is called by each demo-driven NPC's own `demo` method with
     // `TRANS|ROTATE|ANM`. The port's Ls1/Ba1 bodies read `Actor::demo_actor_id`, so
