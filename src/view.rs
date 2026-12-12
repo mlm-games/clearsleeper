@@ -543,13 +543,19 @@ fn btp_page(
 ) -> Option<u32> {
     let (pattern, frame) = btp?;
     let material = u16::try_from(group.material?).ok()?;
-    let wanted = |id: u16| {
-        material == id || material == id.wrapping_add(1) || material == id.wrapping_add(2)
+    let wanted = |entry: usize, id: u16| {
+        material == id
+            || (matches!(
+                pattern.names.get(entry).map(|name| name.as_str()),
+                Some("eyeL" | "eyeR" | "mayuL" | "mayuR")
+            ) && (material == id.wrapping_add(1) || material == id.wrapping_add(2)))
     };
     pattern
         .material_ids
         .iter()
-        .position(|id| *id != u16::MAX && wanted(*id))
+        .enumerate()
+        .find(|(entry, id)| **id != u16::MAX && wanted(*entry, **id))
+        .map(|(entry, _)| entry)
         .and_then(|entry| pattern.tex_no(entry, frame))
         .map(u32::from)
 }
