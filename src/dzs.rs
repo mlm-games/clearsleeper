@@ -170,7 +170,7 @@ pub struct StageTables {
     envr: Vec<[u8; 8]>,
     colo: Vec<[u8; 8]>,
     palettes: Vec<PaletteEntry>,
-    skies: Vec<[u8; 3]>,
+    skies: Vec<VrboxEntry>,
     actors: Vec<StageActor>,
     exits: Vec<StageExit>,
     events: Vec<String>,
@@ -178,6 +178,15 @@ pub struct StageTables {
     cameras: StageCameras,
     name: String,
     has_sea: bool,
+}
+
+/// One `Virt` record (`stage_vrbox_info_class`, `tww/include/d/d_stage.h:41-55`):
+/// the cloud colours the dome pass tints with and the sky colour, all sRGB bytes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VrboxEntry {
+    pub kumo: [u8; 3],
+    pub center: [u8; 3],
+    pub sky: [u8; 3],
 }
 
 type ChunkNode = ([u8; 4], u32, u32);
@@ -398,11 +407,13 @@ pub fn parse(data: &[u8]) -> Result<StageTables, DzsError> {
         None => Vec::new(),
     };
     let skies = match locate(b"Virt") {
-        Some((count, offset)) => {
-            parse_records::<[u8; 3]>(data, count, offset, VIRT_LEN, |data, at| {
-                read_array(data, at + 0x18)
-            })?
-        }
+        Some((count, offset)) => parse_records(data, count, offset, VIRT_LEN, |data, at| {
+            Ok(VrboxEntry {
+                kumo: read_array(data, at + 0x10)?,
+                center: read_array(data, at + 0x14)?,
+                sky: read_array(data, at + 0x18)?,
+            })
+        })?,
         None => Vec::new(),
     };
     let mut actors = match locate(b"ACTR") {
@@ -845,10 +856,29 @@ impl StageTables {
         let a = self.skies.get(usize::from(first.virt_idx))?;
         let b = self.skies.get(usize::from(second.virt_idx))?;
         let mix = |channel: usize| {
-            (f32::from(a[channel]) + (f32::from(b[channel]) - f32::from(a[channel])) * blend)
+            (f32::from(a.sky[channel])
+                + (f32::from(b.sky[channel]) - f32::from(a.sky[channel])) * blend)
                 / 255.0
         };
         Some([mix(0), mix(1), mix(2), 1.0])
+    }
+
+    /// The `Virt` cloud colours at `time`: the edge (`mKumoColor`) and centre
+    /// (`mKumoCenterColor`) the dome pass blends between by each cloud's
+    /// distance falloff (`tww/src/d/d_kankyo.cpp:1040-1075`,
+    /// `wwhd/wwhd_src/d/d_kankyo_rain_drawVrkumo.cpp` carries the same pair in
+    /// the HD build), as sRGB byte triples.
+    pub fn env_vrkumo_colors(&self, time: f32) -> Option<([u8; 3], [u8; 3])> {
+        let (first, second, blend) = self.env_palette_pair(time)?;
+        let a = self.skies.get(usize::from(first.virt_idx))?;
+        let b = self.skies.get(usize::from(second.virt_idx))?;
+        let mix = |x: [u8; 3], y: [u8; 3]| -> [u8; 3] {
+            std::array::from_fn(|channel| {
+                (f32::from(x[channel]) + (f32::from(y[channel]) - f32::from(x[channel])) * blend)
+                    .round() as u8
+            })
+        };
+        Some((mix(a.kumo, b.kumo), mix(a.center, b.center)))
     }
 
     /// `bg1`'s colour and light colour at `time`, the sea's ambient/diffuse pair.

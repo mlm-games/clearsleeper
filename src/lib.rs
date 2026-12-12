@@ -2030,27 +2030,15 @@ impl App {
         let Some(index) = list.event_index(&name) else {
             return;
         };
-        // The storybook does not run the weather processes. Arm the full Vrkumo
-        // ring the way `wether_move_vrkumo` (`d_kankyo_wether.cpp:764-846`) leaves
-        // it once the prologue's sky is up, before the demo timeline starts.
+        // The storybook does not run the weather processes. Arm the full-strength
+        // Vrkumo ring the way `wether_move_vrkumo` (`d_kankyo_wether.cpp:764-846`)
+        // leaves it once the prologue's sky is up, before the demo timeline starts;
+        // `vrkumo_move` spawns the instances itself from their default status.
         if name == "awake" {
             if let Some(mut weather) = self.sim.world.get_resource_mut::<sim::weather::Weather>() {
                 weather.vrkumo_strength = 1.0;
-                weather.vrkumo_count = 70;
-                weather.vrkumo_status = 1;
-                for (index, cloud) in weather.vrkumo.inst.iter_mut().enumerate() {
-                    let bearing = index as f32 * std::f32::consts::TAU / 70.0;
-                    let distance = 14000.0 + (index % 7) as f32 * 300.0;
-                    cloud.status = 1;
-                    cloud.position = glam::Vec3::new(
-                        distance * bearing.sin(),
-                        700.0 + (index % 5) as f32 * 180.0,
-                        distance * bearing.cos(),
-                    );
-                    cloud.height = 0.3 + (index % 3) as f32 * 0.2;
-                    cloud.alpha = 0.85;
-                    cloud.dist_falloff = 0.8;
-                    cloud.speed = 0.5 + (index % 4) as f32 * 0.2;
+                if weather.vrkumo_status == 0 {
+                    weather.vrkumo_status = 1;
                 }
             }
         }
@@ -3157,16 +3145,15 @@ impl App {
                 let _ = index;
             }
         }
-        // Vrkumo: three texture layers on a camera-centred dome, drawn before the
-        // world with depth test off (`tww d_kankyo_rain.cpp:5545-5870`,
-        // `wwhd d_kankyo_rain_drawVrkumo.cpp:150-220`). The radius is the stage's
-        // far clip minus the reference's 10000-unit inset.
-        let vrkumo_count = if std::env::var_os("CS_NO_VRKUMO").is_some() {
-            0
-        } else {
-            weather.vrkumo_count.max(0) as usize
-        };
-        if vrkumo_count > 0 {
+        // Vrkumo: three texture layers per cloud on a camera-centred dome,
+        // drawn before the world with depth test off (`drawVrkumo`,
+        // `tww/src/d/d_kankyo_rain.cpp:5545-5870`,
+        // `wwhd/wwhd_src/d/d_kankyo_rain_drawVrkumo.cpp`). Each quad's corners
+        // are directions on the dome at the stage's far clip minus the
+        // reference's 10000-unit inset, sized in angle by the cloud's distance
+        // falloff and height; instances past the live count fade out in
+        // `vrkumo_move`, so the alpha gate alone decides visibility.
+        if std::env::var_os("CS_NO_VRKUMO").is_none() {
             let radius = self
                 .stage
                 .as_ref()
@@ -3174,54 +3161,75 @@ impl App {
                 .map_or(100_000.0, |stag| (stag.far_plane - 10_000.0).max(10_000.0));
             let sky_eye = self.game_camera().unwrap_or_else(|| self.cam.get()).eye();
             let envelope = 0.45 + 0.55 * weather.vrkumo_strength.clamp(0.0, 1.0);
-            for (index, cloud) in weather.vrkumo.inst.iter().take(vrkumo_count).enumerate() {
-                if cloud.alpha <= 0.0 {
+            let (edge_color, center_color) = self
+                .stage
+                .as_ref()
+                .and_then(|tables| {
+                    let day = self.sim.world.get_resource::<sim::daynight::DayNight>()?;
+                    tables.env_vrkumo_colors(day.time)
+                })
+                .map_or(
+                    ([0.85, 0.87, 0.92], [0.85, 0.87, 0.92]),
+                    |(edge, center)| (sim::env_light::linear(edge), sim::env_light::linear(center)),
+                );
+            for (index, cloud) in weather.vrkumo.inst.iter().enumerate() {
+                if cloud.alpha <= 0.000001 {
                     continue;
                 }
-                let yaw = cloud.position.x.atan2(cloud.position.z);
                 let horizontal = (cloud.position.x * cloud.position.x
                     + cloud.position.z * cloud.position.z)
                     .sqrt();
-                let pitch = cloud.position.y.atan2(horizontal);
-                let seed = f32::from(((index + 1) & 15) as u8) / 16.0;
-                let inner = 1.0 - seed.powi(3);
-                let base = inner * envelope * cloud.dist_falloff;
-                let q = (pitch / 1.9).clamp(0.0, 1.0).powi(3);
-                for layer in 0..3 {
-                    let offsets = match index & 3 {
-                        0 => [(0.0, 0.0), (0.15, 0.25), (0.25, 0.15)],
-                        1 => [(0.0, 0.0), (-0.15, 0.25), (-0.25, 0.15)],
-                        2 => [(0.0, 0.0), (0.25, -0.15), (0.15, -0.25)],
-                        _ => [(0.0, 0.0), (-0.25, -0.15), (-0.15, -0.25)],
+                let yaw0 = cloud.position.x.atan2(cloud.position.z);
+                let pitch0 = cloud.position.y.atan2(horizontal);
+                for layer in 0..3usize {
+                    let seed = ((layer + index) & 15) as f32 / 16.0;
+                    let span = (1.0 - seed.powi(3)) * envelope * cloud.dist_falloff;
+                    let tall = span * (1.0 + cloud.height);
+                    let (yaw_step, pitch_step) = match (index & 3, layer) {
+                        (0, 1) => (0.25 * span, 0.15 * span),
+                        (0, 2) => (0.15 * span, 0.25 * span),
+                        (1, 1) => (-0.15 * span, 0.15 * span),
+                        (1, 2) => (-0.25 * span, 0.25 * span),
+                        (2, 1) => (0.25 * span, -0.15 * span),
+                        (2, 2) => (0.15 * span, -0.25 * span),
+                        (3, 1) => (-0.25 * span, 0.25 * span),
+                        (3, 2) => (-0.15 * span, 0.25 * span),
+                        _ => (0.0, 0.0),
                     };
-                    let (yaw_offset, pitch_offset) = offsets[layer];
-                    let bearing = yaw + yaw_offset * base;
-                    let elevation = (pitch + pitch_offset * base).min(1.21);
-                    let direction = glam::Vec3::new(
-                        elevation.cos() * bearing.sin(),
-                        elevation.sin(),
-                        elevation.cos() * bearing.cos(),
-                    );
-                    let center = sky_eye + direction * radius;
-                    let right = glam::Vec3::Y.cross(direction).normalize_or(glam::Vec3::X);
-                    let up = direction.cross(right).normalize_or(glam::Vec3::Y);
-                    let top = radius * 0.6 * base * (1.0 + 16.0 * q);
-                    let height = radius * 0.9 * base * (1.0 + cloud.height) * (1.0 - 4.0 * q);
-                    let bottom = radius * 0.6 * base * (1.0 + 2.0 * q);
-                    let corner = |x: f32, y: f32| {
-                        let p = center + right * x + up * y;
+                    let yaw = yaw0 + yaw_step;
+                    let pitch = pitch0 + pitch_step;
+                    let mut q = pitch / 1.9;
+                    if q > 1.0 {
+                        q = 1.0;
+                    }
+                    let q = q * q * q;
+                    let top = 0.6 * span * (1.0 + 16.0 * q);
+                    let height = 0.9 * tall * (1.0 - 4.0 * q);
+                    let bottom = 0.6 * span * (1.0 + 2.0 * q);
+                    let top_pitch = (pitch + height).min(1.21);
+                    let corner = |bearing: f32, elevation: f32| {
+                        let (sin_p, cos_p) = elevation.sin_cos();
+                        let (sin_y, cos_y) = bearing.sin_cos();
+                        let p =
+                            sky_eye + glam::Vec3::new(cos_p * sin_y, sin_p, cos_p * cos_y) * radius;
                         [p.x, p.y, p.z]
                     };
+                    let mut mix = 1.0 - cloud.dist_falloff;
+                    if mix > 0.1 {
+                        mix -= layer as f32 * 0.05;
+                    }
+                    let color = std::array::from_fn(|channel| {
+                        center_color[channel] + mix * (edge_color[channel] - center_color[channel])
+                    });
                     out.push(view::OrientedWeatherView {
-                        // GC's texcoords put (0,0) on the top edge (`d_kankyo_rain.cpp:5873`).
                         corners: [
-                            corner(-top, height),
-                            corner(top, height),
-                            corner(bottom, 0.0),
-                            corner(-bottom, 0.0),
+                            corner(yaw + top, top_pitch),
+                            corner(yaw - top, top_pitch),
+                            corner(yaw - bottom, pitch),
+                            corner(yaw + bottom, pitch),
                         ],
-                        color: [0.85, 0.87, 0.92],
-                        alpha: (cloud.alpha * if layer == 0 { 1.0 } else { 0.5 }).clamp(0.0, 1.0),
+                        color,
+                        alpha: cloud.alpha.clamp(0.0, 1.0),
                         page: assets::WeatherPage::vrkumo(layer),
                         textured: true,
                         depth_test: false,
@@ -6369,6 +6377,20 @@ pub fn root_view(
                         None
                     };
                     let actor = app.sim.world.get::<sim::actor::Actor>(anm.entity)?;
+                    if anm.archive.starts_with("Knob")
+                        && std::env::var_os("CS_DEBUG_KNOB").is_some()
+                    {
+                        eprintln!(
+                            "knob archive={} bck={} frame={} morphs={} pos={:?} shape={:?} angle={:?}",
+                            anm.archive,
+                            anm.bck,
+                            anm.frame,
+                            model.morphs.len(),
+                            actor.pos,
+                            actor.shape_angle,
+                            actor.angle
+                        );
+                    }
                     let ba1 = if anm.archive == sim::actor_anm::BA_ARCHIVE {
                         app.sim.world.get::<sim::ba1::Ba1>(anm.entity)
                     } else {
