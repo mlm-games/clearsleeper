@@ -317,10 +317,15 @@ pub fn aryll(
             } else {
                 0.0
             };
+            // `dDemo_setDemoData` resolves the demo slot's animation in the room's
+            // demo archive when bit 16 is set, the actor's own archive otherwise
+            // (`d_demo.cpp:214-222`); either way the resource is `anmID & 0xFFFF`,
+            // and the demo-archive BCKs are loaded onto the Ls body by
+            // `load_actor_models`.
             anms.0.push(ActorAnm {
                 entity,
                 archive: "Ls",
-                bck: slot.anm_id() as i32,
+                bck: (slot.anm_id() & 0xFFFF) as i32,
                 frame,
                 looping: true,
             });

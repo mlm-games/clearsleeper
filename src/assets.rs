@@ -837,6 +837,28 @@ pub fn load_actor_models() -> std::collections::HashMap<&'static str, ActorModel
                 }
             }
         }
+        if archive == "Ls" {
+            // Demo-cut BCKs for Ls1 live in the room demo archives (`dDemo_setDemoData`'s
+            // `anmID & 0x10000` arm, `d_demo.cpp:214-222`); a BCK whose joint count does
+            // not fit this body simply fails to parse against its parents.
+            for demo in 1..=8u32 {
+                let demo_path = format!("files/res/Object/Demo{demo:02}.arc");
+                let Ok(anms) = AnmArchive::open(&demo_path) else {
+                    continue;
+                };
+                for id in 0x40..=0x60u16 {
+                    if morphs
+                        .iter()
+                        .any(|(existing, _)| *existing == i32::from(id))
+                    {
+                        continue;
+                    }
+                    if let Some(morph) = anms.morph(AnmRef::Id(id), &mesh.joint_parents) {
+                        morphs.push((i32::from(id), morph));
+                    }
+                }
+            }
+        }
         out.insert(
             archive,
             ActorModel {
