@@ -1079,7 +1079,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
             .spawn((actor, figure::Figure::spawn(source.parameters)))
             .id()
     } else if scenery::is_scenery(&source.name) {
-        world.spawn((actor, scenery::Scenery::spawn())).id()
+        world
+            .spawn((actor, scenery::Scenery::spawn(source.parameters)))
+            .id()
     } else if tsubo::is_tsubo(&source.name) {
         let pot = tsubo::Tsubo::spawn(source.parameters);
         world.spawn((actor, pot, carry::Carryable::Tsubo)).id()
@@ -1781,6 +1783,8 @@ pub fn build(
     sim.world.insert_resource(snap::SnapPacket::default());
     sim.world.insert_resource(snap::PhotoCapture::default());
     sim.world.insert_resource(shadow::ShadowControl::default());
+    sim.world
+        .insert_resource(scenery::SceneryInstances::default());
     sim.world.insert_resource(fade::Fade::default());
     sim.world.insert_resource(fade::Wipe::default());
     sim.world.insert_resource(fade::Fader::default());

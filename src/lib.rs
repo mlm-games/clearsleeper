@@ -850,8 +850,20 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                             (actor.name == "Ls1").then_some(actor.pos)
                         })
                         .next();
+                    let pirates = app.sim.world.iter_entities().find_map(|entity| {
+                        let actor = entity.get::<sim::actor::Actor>()?;
+                        if actor.name != "Pirates" {
+                            return None;
+                        }
+                        let modeled = app
+                            .sim
+                            .world
+                            .get_resource::<sim::actor_anm::ActorAnms>()
+                            .is_some_and(|anms| anms.0.iter().any(|anm| anm.entity == entity.id()));
+                        Some((actor.pos, modeled))
+                    });
                     eprintln!(
-                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?} aryll={aryll:?}",
+                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?} aryll={aryll:?} pirates={pirates:?}",
                         app.menu.screen
                     );
                 }
@@ -2791,6 +2803,11 @@ impl App {
             },
             sea: self.sea_view(),
             actors: self.actor_views(),
+            scenery: self
+                .sim
+                .world
+                .get_resource::<sim::scenery::SceneryInstances>()
+                .map_or_else(Vec::new, |instances| instances.0.clone()),
             particles: self.particle_views(),
             billboards: self.billboard_views(),
             oriented_weather: {

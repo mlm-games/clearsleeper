@@ -247,6 +247,9 @@ pub struct SceneSnapshot {
     pub env_bg: [Option<([f32; 3], [f32; 3])>; 4],
     pub sea: Option<SeaView>,
     pub actors: Vec<ActorView>,
+    /// The stage's registered grass/tree/flower instances (`daGrass_Create`'s
+    /// registry pushes), drawn as static tufts.
+    pub scenery: Vec<crate::sim::scenery::SceneryInstance>,
     pub particles: Vec<ParticleView>,
     pub billboards: Vec<BillboardView>,
     pub oriented_weather: Vec<OrientedWeatherView>,
@@ -673,6 +676,9 @@ pub fn build_frame_with_actor(
                 );
         }
         None => frame.push(ground_group(snapshot)),
+    }
+    if !snapshot.scenery.is_empty() {
+        frame.push(scenery_group(snapshot));
     }
     if let Some(sea) = &snapshot.sea {
         // tww d_a_sea.cpp:680-812 draws a flat far surface beyond the wave grid;
@@ -1974,6 +1980,105 @@ fn animated_uvs(room: &RoomMesh, group: &RoomGroup, tick: u64) -> Vec<[f32; 2]> 
             ]
         })
         .collect()
+}
+
+/// Static tufts for the registered scenery instances. Retail draws compiled
+/// display lists per kind (`d_grass.cpp:266-310`); the port has no compiled
+/// geometry for them, so each instance is a small crossed-quad tuft with
+/// vertex-colour shading in the same silhouette family.
+fn scenery_group(snapshot: &SceneSnapshot) -> MeshGroup {
+    let mut group = MeshGroup {
+        depth_test: true,
+        ..MeshGroup::default()
+    };
+    let blade = |group: &mut MeshGroup, pos: Vec3, yaw: f32, tip: [f32; 3]| {
+        let (sin, cos) = yaw.sin_cos();
+        let dir = Vec3::new(cos, 0.0, sin);
+        let b0 = pos - dir * 30.0;
+        let b1 = pos + dir * 30.0;
+        let mid = pos + Vec3::Y * 62.0;
+        let t0 = pos + Vec3::Y * 118.0 - dir * 7.0;
+        let t1 = pos + Vec3::Y * 118.0 + dir * 7.0;
+        let base = [tip[0] * 0.35, tip[1] * 0.35, tip[2] * 0.35];
+        let mid_c = [tip[0] * 0.65, tip[1] * 0.65, tip[2] * 0.65];
+        let a = [b0.x, b0.y, b0.z];
+        let b = [b1.x, b1.y, b1.z];
+        let m0 = [mid.x - dir.x * 17.0, mid.y, mid.z - dir.z * 17.0];
+        let m1 = [mid.x + dir.x * 17.0, mid.y, mid.z + dir.z * 17.0];
+        group.push_tri(a, b, m1, base);
+        group.push_tri(a, m1, m0, base);
+        group.push_tri(m0, m1, [t1[0], t1[1], t1[2]], mid_c);
+        group.push_tri(m0, [t1[0], t1[1], t1[2]], [t0[0], t0[1], t0[2]], mid_c);
+    };
+    for instance in &snapshot.scenery {
+        let pos = instance.pos;
+        let seed = (pos.x * 0.013 + pos.z * 0.029).fract() * std::f32::consts::TAU;
+        match instance.kind {
+            1 => {
+                let top = pos + Vec3::Y * 520.0;
+                let trunk_c: Rgb = [0.16, 0.10, 0.05];
+                for k in 0..4 {
+                    let a0 = seed + k as f32 * std::f32::consts::FRAC_PI_2;
+                    let (s0, c0) = a0.sin_cos();
+                    let a1 = a0 + std::f32::consts::FRAC_PI_2;
+                    let (s1, c1) = a1.sin_cos();
+                    let b0 = pos + Vec3::new(c0 * 30.0, 0.0, s0 * 30.0);
+                    let b1 = pos + Vec3::new(c1 * 30.0, 0.0, s1 * 30.0);
+                    let t0 = top + Vec3::new(c0 * 16.0, 0.0, s0 * 16.0);
+                    let t1 = top + Vec3::new(c1 * 16.0, 0.0, s1 * 16.0);
+                    group.push_quad(
+                        [b0.x, b0.y, b0.z],
+                        [b1.x, b1.y, b1.z],
+                        [t1.x, t1.y, t1.z],
+                        [t0.x, t0.y, t0.z],
+                        trunk_c,
+                    );
+                }
+                let leaf: Rgb = [0.05, 0.14, 0.03];
+                for k in 0..3 {
+                    let yaw = seed + k as f32 * std::f32::consts::PI / 3.0;
+                    let (sin, cos) = yaw.sin_cos();
+                    let dir = Vec3::new(cos, 0.0, sin);
+                    let c = top + Vec3::Y * 130.0;
+                    let a = c - dir * 230.0 - Vec3::Y * 30.0;
+                    let b = c + dir * 230.0 - Vec3::Y * 30.0;
+                    let t = c + Vec3::Y * 120.0;
+                    group.push_tri([a.x, a.y, a.z], [b.x, b.y, b.z], [t.x, t.y, t.z], leaf);
+                    group.push_tri([b.x, b.y, b.z], [a.x, a.y, a.z], [t.x, t.y, t.z], leaf);
+                }
+            }
+            2 | 3 => {
+                let head_c: Rgb = if instance.kind == 2 {
+                    [0.85, 0.85, 0.80]
+                } else {
+                    [0.90, 0.45, 0.55]
+                };
+                blade(&mut group, pos, seed, [0.10, 0.22, 0.05]);
+                for k in 0..2 {
+                    let yaw = seed + k as f32 * std::f32::consts::FRAC_PI_2;
+                    let (sin, cos) = yaw.sin_cos();
+                    let dir = Vec3::new(cos, 0.0, sin);
+                    let c = pos + Vec3::Y * 105.0;
+                    let a = c - dir * 26.0;
+                    let b = c + dir * 26.0;
+                    let t = c + Vec3::Y * 34.0;
+                    group.push_tri([a.x, a.y, a.z], [b.x, b.y, b.z], [t.x, t.y, t.z], head_c);
+                    group.push_tri([b.x, b.y, b.z], [a.x, a.y, a.z], [t.x, t.y, t.z], head_c);
+                }
+            }
+            _ => {
+                for k in 0..3 {
+                    blade(
+                        &mut group,
+                        pos,
+                        seed + k as f32 * std::f32::consts::FRAC_PI_3,
+                        [0.16, 0.34, 0.06],
+                    );
+                }
+            }
+        }
+    }
+    group
 }
 
 fn ground_group(snapshot: &SceneSnapshot) -> MeshGroup {
