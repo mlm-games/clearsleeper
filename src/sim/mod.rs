@@ -1786,6 +1786,7 @@ pub fn build(
     sim.world.insert_resource(wlvtag::WaterLevel::default());
     sim.world.insert_resource(events::SimEvents::default());
     sim.world.insert_resource(actor_anm::ActorAnms::default());
+    sim.world.insert_resource(actor_anm::ActorBtps::default());
     sim.world.insert_resource(snap::SnapPacket::default());
     sim.world.insert_resource(snap::PhotoCapture::default());
     sim.world.insert_resource(shadow::ShadowControl::default());

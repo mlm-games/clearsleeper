@@ -456,6 +456,11 @@ pub fn load_actor_model_entry(
 pub struct ActorModel {
     pub mesh: crate::j3d::bdl::RoomMesh,
     pub morphs: Vec<(i32, crate::j3d::bck::Morph)>,
+    /// Texture-pattern animations keyed the way their publisher names them: the
+    /// BTP resource id for table-driven actors, the paired BCK id for demo
+    /// archives (the demo slot's BTP is fetched by stem, `d_a_npc_ls1.cpp`'s
+    /// `eye_ctrl` reading `getP_BtpData`).
+    pub btps: Vec<(i32, crate::j3d::btp::TexPattern)>,
     pub cloth: Option<crate::j3d::bdl::RoomMesh>,
 }
 
@@ -508,6 +513,7 @@ pub fn load_chuchu_model() -> Option<ActorModel> {
     Some(ActorModel {
         mesh,
         morphs,
+        btps: Vec::new(),
         cloth: None,
     })
 }
@@ -837,10 +843,22 @@ pub fn load_actor_models() -> std::collections::HashMap<&'static str, ActorModel
             continue;
         };
         let mut morphs = Vec::new();
+        let mut btps = Vec::new();
         if let Ok(anms) = AnmArchive::open(path) {
             for id in min..=max {
                 if let Some(morph) = anms.morph(AnmRef::Id(id as u16), &mesh.joint_parents) {
                     morphs.push((id, morph));
+                }
+                if let Ok(bytes) = anms.bytes(AnmRef::Id(id as u16))
+                    && let Ok(mut pattern) = crate::j3d::btp::parse(&bytes)
+                {
+                    pattern.resolve(|name| {
+                        mesh.materials
+                            .iter()
+                            .position(|material| material.name.as_deref() == Some(name))
+                            .map(|index| index as u16)
+                    });
+                    btps.push((id, pattern));
                 }
             }
         }
@@ -864,6 +882,35 @@ pub fn load_actor_models() -> std::collections::HashMap<&'static str, ActorModel
                         morphs.push((i32::from(id), morph));
                     }
                 }
+                // The demo slot's BTP is fetched by the BCK's stem
+                // (`getP_BtpData`, `d_a_npc_ls1.cpp`'s `eye_ctrl`), so key each
+                // pattern by its paired BCK's resource id.
+                let ids = anms.archive.named_ids();
+                let bck_by_stem: std::collections::HashMap<&str, u16> = ids
+                    .iter()
+                    .filter(|(_, name)| name.ends_with(".bck"))
+                    .map(|(id, name)| (name.trim_end_matches(".bck"), *id))
+                    .collect();
+                for (id, name) in &ids {
+                    let Some(stem) = name.strip_suffix(".btp") else {
+                        continue;
+                    };
+                    let key = bck_by_stem.get(stem).copied().unwrap_or(*id);
+                    if btps.iter().any(|(existing, _)| *existing == i32::from(key)) {
+                        continue;
+                    }
+                    if let Ok(bytes) = anms.bytes(AnmRef::Id(*id))
+                        && let Ok(mut pattern) = crate::j3d::btp::parse(&bytes)
+                    {
+                        pattern.resolve(|name| {
+                            mesh.materials
+                                .iter()
+                                .position(|material| material.name.as_deref() == Some(name))
+                                .map(|index| index as u16)
+                        });
+                        btps.push((i32::from(key), pattern));
+                    }
+                }
             }
         }
         out.insert(
@@ -871,6 +918,7 @@ pub fn load_actor_models() -> std::collections::HashMap<&'static str, ActorModel
             ActorModel {
                 mesh,
                 morphs,
+                btps,
                 cloth: None,
             },
         );
@@ -891,6 +939,7 @@ pub fn load_helmaroc_model() -> Option<ActorModel> {
     Some(ActorModel {
         mesh,
         morphs,
+        btps: Vec::new(),
         cloth: None,
     })
 }
@@ -908,6 +957,7 @@ pub fn load_phantom_ganon_model() -> Option<ActorModel> {
     Some(ActorModel {
         mesh,
         morphs,
+        btps: Vec::new(),
         cloth: None,
     })
 }
@@ -925,6 +975,7 @@ pub fn load_amos_knight_model() -> Option<ActorModel> {
     Some(ActorModel {
         mesh,
         morphs,
+        btps: Vec::new(),
         cloth: None,
     })
 }
@@ -942,6 +993,7 @@ pub fn load_floormaster_model() -> Option<ActorModel> {
     Some(ActorModel {
         mesh,
         morphs,
+        btps: Vec::new(),
         cloth: None,
     })
 }
@@ -959,6 +1011,7 @@ pub fn load_armos_model() -> Option<ActorModel> {
     Some(ActorModel {
         mesh,
         morphs,
+        btps: Vec::new(),
         cloth: None,
     })
 }
@@ -991,6 +1044,7 @@ pub fn load_ba_model() -> Option<ActorModel> {
     Some(ActorModel {
         mesh,
         morphs,
+        btps: Vec::new(),
         cloth,
     })
 }

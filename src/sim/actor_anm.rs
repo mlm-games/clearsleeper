@@ -30,6 +30,13 @@ impl ActorAnm {
 #[derive(Resource, Debug, Default)]
 pub struct ActorAnms(pub Vec<ActorAnm>);
 
+/// One actor's texture-pattern animation as the view needs it: the pattern's
+/// key in [`crate::assets::ActorModel::btps`] and its frame cursor, the
+/// counterpart of [`ActorAnm`] for `mBtpAnm.entry(model, frame)`
+/// (`tww/src/d/actor/d_a_npc_ls1.cpp:2328`).
+#[derive(Resource, Debug, Default)]
+pub struct ActorBtps(pub Vec<(Entity, i32, f32)>);
+
 pub const BA_ARCHIVE: &str = "Ba";
 pub const CC_ARCHIVE: &str = crate::assets::CC_ARCHIVE;
 pub const AM_ARCHIVE: &str = crate::assets::AM_ARCHIVE;
@@ -39,8 +46,9 @@ pub const BDK_ARCHIVE: &str = crate::assets::BDK_ARCHIVE;
 pub const FGANON_ARCHIVE: &str = crate::assets::FGANON_ARCHIVE;
 
 /// The queue is rebuilt from the actors each tick, the way a frame's presentation list is.
-pub fn clear(mut anms: ResMut<ActorAnms>) {
+pub fn clear(mut anms: ResMut<ActorAnms>, mut btps: ResMut<ActorBtps>) {
     anms.0.clear();
+    btps.0.clear();
 }
 
 /// Grandma's cursor is the one non-Link animation already ported from its object archive:
@@ -300,9 +308,15 @@ pub fn aryll(
     entities: Query<(Entity, &super::actor::Actor, &super::aryll::Aryll)>,
     demo: Option<Res<super::demo::DemoManager>>,
     mut anms: ResMut<ActorAnms>,
+    mut btps: ResMut<ActorBtps>,
 ) {
     const IDS: [i32; 14] = [
         0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB, 0x2, 0x4, 0x3, 0x1F, 0x1E, 0x1, 0x0,
+    ];
+    // `btpResID`'s table (`tww/src/d/actor/d_a_npc_ls1.cpp:423-438`): sim
+    // `btp` number → `dRes_ID_LS_BTP_*`.
+    const BTP_IDS: [i32; 11] = [
+        0x11, 0x17, 0x12, 0x13, 0x16, 0x18, 0x19, 0x1A, 0x1B, 0x14, 0x15,
     ];
     for (entity, actor, aryll) in &entities {
         // `daNpc_Ls1_c::demo` reads the demo slot's own BCK and frame while the
@@ -329,6 +343,9 @@ pub fn aryll(
                 frame,
                 looping: true,
             });
+            // `eye_ctrl` re-enters the demo slot's BTP every execute and
+            // rewinds its frame to 0 (`tww/src/d/actor/d_a_npc_ls1.cpp:2221-2240`).
+            btps.0.push((entity, (slot.anm_id() & 0xFFFF) as i32, 0.0));
             continue;
         }
         let bck = usize::try_from(aryll.bck)
@@ -346,6 +363,12 @@ pub fn aryll(
             frame: 0.0,
             looping: false,
         });
+        if let Some(btp) = usize::try_from(aryll.btp)
+            .ok()
+            .and_then(|index| BTP_IDS.get(index))
+        {
+            btps.0.push((entity, *btp, f32::from(aryll.btp_frame)));
+        }
     }
 }
 publish_actor!(

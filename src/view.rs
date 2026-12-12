@@ -204,6 +204,10 @@ pub struct NpcDraw<'a> {
     /// matrix, for a prop the actor hangs off a joint with its own offset
     /// (Aryll's telescope on `handR`, `d_a_npc_ls1.cpp:384-396`).
     pub cloth_local: Option<Mat4>,
+    /// The texture-pattern animation entered on the body this frame
+    /// (`mBtpAnm.entry`, `tww/src/d/actor/d_a_npc_ls1.cpp:2328`): pattern and
+    /// frame cursor.
+    pub btp: Option<(&'a crate::j3d::btp::TexPattern, f32)>,
 }
 
 /// A blade-tip ribbon sampled from the cut's BCK at past frames, drawn with `blur.bti` the way
@@ -492,6 +496,24 @@ fn transparent(group: &crate::j3d::bdl::RoomGroup) -> bool {
     group.blend != crate::j3d::bdl::GX_BM_NONE || !group.z_update
 }
 
+/// The texture index a group samples under a texture-pattern animation: the
+/// pattern entry keyed on the group's material (`J3DMaterialAnm::calc` writes
+/// it through the material's tex block, `J3DMaterialAnm.cpp:60`), or the
+/// group's own page when the pattern does not name its material.
+fn btp_page(
+    group: &crate::j3d::bdl::RoomGroup,
+    btp: Option<(&crate::j3d::btp::TexPattern, f32)>,
+) -> Option<u32> {
+    let (pattern, frame) = btp?;
+    let material = u16::try_from(group.material?).ok()?;
+    pattern
+        .material_ids
+        .iter()
+        .position(|id| *id == material)
+        .and_then(|entry| pattern.tex_no(entry, frame))
+        .map(u32::from)
+}
+
 fn actor_page(group: &crate::j3d::bdl::RoomGroup, pages: &[u32], page_base: u32) -> u32 {
     group
         .texture_page
@@ -778,7 +800,7 @@ pub fn build_frame_with_actor(
         } else {
             Vec::new()
         };
-        for group in skinned_groups(mesh, page_base, &pages, &placed) {
+        for group in skinned_groups(mesh, page_base, &pages, &placed, None) {
             frame.push(group);
         }
         for group in static_actor_groups(mesh, snapshot, page_base, &pages, &pose, &hand_joints) {
@@ -918,7 +940,18 @@ pub fn build_frame_with_actor(
             .sum::<u32>();
     for npc in npcs {
         let npc_page_base = npc_page;
-        let pages = used_pages(npc.mesh);
+        let mut pages = used_pages(npc.mesh);
+        if npc.btp.is_some() {
+            for group in &npc.mesh.groups {
+                if let Some(page) = btp_page(group, npc.btp)
+                    && !pages.contains(&page)
+                {
+                    pages.push(page);
+                }
+            }
+            pages.sort_unstable();
+            pages.dedup();
+        }
         npc_page += pages.len() as u32;
         for (slot, page) in pages.iter().enumerate() {
             let Some(texture) = npc.mesh.textures.get(*page as usize) else {
@@ -947,7 +980,7 @@ pub fn build_frame_with_actor(
                 *matrix = *matrix * Mat4::from_rotation_x(backbone_x);
             }
         }
-        for group in skinned_groups(npc.mesh, npc_page_base, &pages, &placed) {
+        for group in skinned_groups(npc.mesh, npc_page_base, &pages, &placed, npc.btp) {
             frame.push(group);
         }
         if let Some((joint, mesh)) = npc.cloth {
@@ -1461,6 +1494,7 @@ fn skinned_groups(
     page_base: u32,
     pages: &[u32],
     placed: &[Mat4],
+    btp: Option<(&crate::j3d::btp::TexPattern, f32)>,
 ) -> Vec<MeshGroup> {
     if actor.joint_matrices.len() != actor.joints.len() {
         return Vec::new();
@@ -1493,7 +1527,10 @@ fn skinned_groups(
                 weights: group.joint_weights.clone(),
                 inverse_bind: inverse_bind.clone(),
                 joint_nodes: (0..actor.joints.len()).collect(),
-                texture_page: actor_page(group, pages, page_base),
+                texture_page: btp_page(group, btp)
+                    .or(group.texture_page)
+                    .and_then(|page| pages.iter().position(|candidate| *candidate == page))
+                    .map_or(page_base, |slot| page_base + slot as u32),
                 alpha_cutoff: alpha_cutoff(group.alpha_test.as_ref()),
                 depth_test: group.z_compare,
                 transparent: transparent(group),
@@ -2184,6 +2221,7 @@ pub fn build_title_frame(
             joint_control: None,
             cloth: None,
             cloth_local: None,
+            btp: None,
         },
         NpcDraw {
             mesh: &models.subtitle,
@@ -2193,6 +2231,7 @@ pub fn build_title_frame(
             joint_control: None,
             cloth: None,
             cloth_local: None,
+            btp: None,
         },
         NpcDraw {
             mesh: &models.kirari,
@@ -2202,6 +2241,7 @@ pub fn build_title_frame(
             joint_control: None,
             cloth: None,
             cloth_local: None,
+            btp: None,
         },
     ];
     build_frame_with_actor(

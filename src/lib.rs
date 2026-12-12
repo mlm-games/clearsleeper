@@ -6404,14 +6404,32 @@ pub fn root_view(
                                 .first()
                                 .map(|m| m.w_axis.truncate())
                         });
+                        let tex_mean = model.mesh.textures.first().map(|texture| {
+                            let mut sum = [0u64; 4];
+                            let mut count = 0u64;
+                            for px in texture.rgba.chunks_exact(4) {
+                                for channel in 0..4 {
+                                    sum[channel] += u64::from(px[channel]);
+                                }
+                                count += 1;
+                            }
+                            if count == 0 {
+                                [0.0; 4]
+                            } else {
+                                std::array::from_fn(|channel| {
+                                    sum[channel] as f32 / count as f32
+                                })
+                            }
+                        });
                         let group0 = model.mesh.groups.first();
                         eprintln!(
-                            "knob archive={} bck={} frame={} morphs={} pose_t={:?} groups={} g0_tex={:?} g0_pos={} joints={} pos={:?} shape={:?}",
+                            "knob archive={} bck={} frame={} morphs={} pose_t={:?} tex_mean={:?} groups={} g0_tex={:?} g0_pos={} joints={} pos={:?} shape={:?}",
                             anm.archive,
                             anm.bck,
                             anm.frame,
                             model.morphs.len(),
                             pose,
+                            tex_mean,
                             model.mesh.groups.len(),
                             group0.and_then(|g| g.texture_page),
                             group0.map_or(0, |g| g.positions.len()),
@@ -6472,6 +6490,22 @@ pub fn root_view(
                                 ),
                         );
                     }
+                    let btp = app
+                        .sim
+                        .world
+                        .get_resource::<sim::actor_anm::ActorBtps>()
+                        .and_then(|btps| {
+                            btps.0
+                                .iter()
+                                .find(|(entity, _, _)| *entity == anm.entity)
+                        })
+                        .and_then(|(_, key, frame)| {
+                            model
+                                .btps
+                                .iter()
+                                .find(|(id, _)| id == key)
+                                .map(|(_, pattern)| (pattern, *frame))
+                        });
                     Some(view::NpcDraw {
                         mesh: &model.mesh,
                         anim,
@@ -6480,6 +6514,7 @@ pub fn root_view(
                         joint_control,
                         cloth,
                         cloth_local,
+                        btp,
                     })
                 })
                 .collect::<Vec<_>>()
