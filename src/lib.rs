@@ -6422,7 +6422,7 @@ pub fn root_view(
                         model.morphs.iter().find(|(id, _)| *id == anm.bck)
                     {
                         let end = morph.frame_max().max(1.0);
-                        let frame = anm.frame * 2.0;
+                        let frame = anm.frame;
                         let frame = if anm.looping {
                             frame % end
                         } else {
