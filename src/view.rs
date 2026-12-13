@@ -1036,6 +1036,7 @@ pub fn build_frame_with_actor(
                     &locals,
                     part.color,
                     part.uv,
+                    false,
                 ) {
                     frame.push(group);
                 }
@@ -1129,6 +1130,7 @@ pub fn build_frame_with_actor(
                     &mesh.joint_matrices,
                     None,
                     None,
+                    true,
                 ) {
                     frame.push(group);
                 }
@@ -1656,6 +1658,7 @@ fn attached_groups(
     locals: &[Mat4],
     tint: Option<(u16, [f32; 3])>,
     uv_anim: Option<(u16, crate::j3d::btk::UvMatrix)>,
+    world_body: bool,
 ) -> Vec<MeshGroup> {
     if locals.len() != part.joints.len() {
         return Vec::new();
@@ -1666,7 +1669,9 @@ fn attached_groups(
         snapshot.player_pos.z,
     );
     let to_world = Mat4::from_translation(origin) * Mat4::from_rotation_y(snapshot.player_yaw);
-    let base = to_world * body;
+    // Player held parts ride the player's local pose; NPC cloth already
+    // carries its world matrix (`getAnmMtx`, `d_a_npc_ls1.cpp:384`).
+    let base = if world_body { body } else { to_world * body };
     let part_pose: Vec<Mat4> = locals.iter().map(|local| base * *local).collect();
     let inverse_bind: Vec<Mat4> = if part.inverse_bind.len() == part.joint_matrices.len() {
         part.inverse_bind.clone()

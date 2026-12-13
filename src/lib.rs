@@ -2052,17 +2052,14 @@ impl App {
         let Some(index) = list.event_index(&name) else {
             return;
         };
-        // The awake cut starts on a new game, but retail still shows the dense
-        // dome clouds through it: `wether_move_vrkumo`'s cloudy-pattern easing
-        // (`d_kankyo_wether.cpp:764-846`) arms the ring at full strength before
-        // the demo timeline runs, and the instances settle at the strength-0
-        // falloff the move computes from there.
+        // The awake cut starts on a new game; retail's dome clouds run at
+        // strength 0 through it (`wether_move_vrkumo` eases toward 0 at
+        // colpat 0, `d_kankyo_wether.cpp:769-800`), so only arm the ring.
         if name == "awake" {
-            if let Some(mut weather) = self.sim.world.get_resource_mut::<sim::weather::Weather>() {
-                weather.vrkumo_strength = 1.0;
-                if weather.vrkumo_status == 0 {
-                    weather.vrkumo_status = 1;
-                }
+            if let Some(mut weather) = self.sim.world.get_resource_mut::<sim::weather::Weather>()
+                && weather.vrkumo_status == 0
+            {
+                weather.vrkumo_status = 1;
             }
         }
         let player = {
