@@ -1311,22 +1311,10 @@ impl PlayerIdle {
                 .chain(self.demos.iter())
                 .find(|(name, _)| *name == stem)
                 .map(|(_, morph)| {
-                    let end = morph.frame_max().max(1.0);
-                    // `EMode_LOOP` wraps under `J3DFrameCtrl::update`
-                    // (`J3DAnimation.cpp:171-184` GC / `:150` HD update);
-                    // `EMode_LOOP_REVERSE` ping-pongs between the ends.
-                    let frame = match morph.attribute() {
-                        2 => frame.rem_euclid(end),
-                        4 => {
-                            let phase = frame.rem_euclid(2.0 * end);
-                            if phase <= end {
-                                phase
-                            } else {
-                                2.0 * end - phase
-                            }
-                        }
-                        _ if looping => frame.rem_euclid(end),
-                        _ => frame.min(end),
+                    let frame = if looping {
+                        frame % morph.frame_max().max(1.0)
+                    } else {
+                        frame.min(morph.frame_max().max(1.0))
                     };
                     morph.joint_matrices(frame)
                 })

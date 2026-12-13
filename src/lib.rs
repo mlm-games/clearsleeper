@@ -6337,8 +6337,7 @@ pub fn root_view(
                 let mut part = view::AttachedPart::hand(model, lhand);
                 let deg = std::f32::consts::TAU / 65536.0;
                 part.local = glam::Mat4::from_translation(glam::Vec3::new(8.0, 15.0, 1.0))
-                    * glam::Mat4::from_euler(
-                        glam::EulerRot::XYZ,
+                    * xyz_rot(
                         -0x4000 as f32 * deg,
                         0x4444 as f32 * deg,
                         -0x41F as f32 * deg,
@@ -6478,8 +6477,7 @@ pub fn root_view(
                         cloth_local = Some(
                             glam::Mat4::from_translation(offset)
                                 * glam::Mat4::from_scale(glam::Vec3::splat(aryll.telescope_scale))
-                                * glam::Mat4::from_euler(
-                                    glam::EulerRot::XYZ,
+                                * xyz_rot(
                                     -0x1D27 as f32 * deg,
                                     0x3B05 as f32 * deg,
                                     -0x5C71 as f32 * deg,
@@ -7081,6 +7079,12 @@ fn title_screen_view(app: &App, ctx: &repose_core::RenderContext) -> repose_core
         stage.uploaded.set(stage.revision);
     }
     Image(Modifier::new().fill_max_size(), handle).image_fit(ImageFit::Contain)
+}
+
+/// `mDoMtx_XYZrotM` (`m_Do_mtx.cpp:30-46` GC / `:93-107` HD): post-multiplies
+/// Z, then Y, then X, so the matrix is Rz·Ry·Rx in glam's convention.
+fn xyz_rot(x: f32, y: f32, z: f32) -> glam::Mat4 {
+    glam::Mat4::from_rotation_z(z) * glam::Mat4::from_rotation_y(y) * glam::Mat4::from_rotation_x(x)
 }
 
 /// The meter hides while the running event carries hind bit 1 (`d_meter.cpp:3096`, the
