@@ -127,7 +127,7 @@ impl PlayerAnm {
                 .blink_seed
                 .wrapping_mul(1664525)
                 .wrapping_add(1013904223);
-            if f32::from(self.blink_seed >> 8) / f32::from(1 << 24) < 0.012 {
+            if ((self.blink_seed >> 8) as f32) / ((1 << 24) as f32) < 0.012 {
                 self.blink += 1.0;
             }
         }
