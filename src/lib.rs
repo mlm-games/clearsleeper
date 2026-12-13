@@ -6555,6 +6555,19 @@ pub fn root_view(
         && let (Some(base), Some(face)) = (app.actor_model.as_ref(), app.casual_face.as_ref())
     {
         let mut mesh = base.clone();
+        // `hideHatAndBackle` (`tww/src/d/actor/d_a_player_main.cpp:1509-1532`): under casual
+        // clothes the hat shape (`ear(3)`) hides and the katsura wig takes its place.
+        for group in &mut mesh.groups {
+            let hat = group.material.is_some_and(|material| {
+                mesh.materials
+                    .get(usize::from(material))
+                    .and_then(|slot| slot.name.as_deref())
+                    == Some("ear(3)")
+            });
+            if hat {
+                group.indices.clear();
+            }
+        }
         let mut seen = 0;
         for (index, name) in mesh.texture_names.iter().enumerate() {
             if name == "linktexS3TC" {
