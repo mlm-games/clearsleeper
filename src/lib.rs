@@ -6560,7 +6560,12 @@ pub fn root_view(
     {
         let mut mesh = base.clone();
         // `hideHatAndBackle` (`tww/src/d/actor/d_a_player_main.cpp:1509-1532`): under casual
-        // clothes the hat shape (`ear(3)`) hides and the katsura wig takes its place.
+        // clothes the hat shape (`ear(3)`) and the model's own hair shapes hide and the
+        // katsura wig takes their place.
+        let hair_joints: Vec<u16> = ["hair1A_jnt", "hair1B_jnt", "hair2A_jnt", "hair2B_jnt"]
+            .iter()
+            .filter_map(|name| mesh.find_node_id(name.as_bytes()).map(|index| index as u16))
+            .collect();
         for group in &mut mesh.groups {
             let hat = group.material.is_some_and(|material| {
                 mesh.materials
@@ -6568,7 +6573,10 @@ pub fn root_view(
                     .and_then(|slot| slot.name.as_deref())
                     == Some("ear(3)")
             });
-            if hat {
+            let hair = group
+                .direct_joint
+                .is_some_and(|joint| hair_joints.contains(&joint));
+            if hat || hair {
                 group.indices.clear();
             }
         }
