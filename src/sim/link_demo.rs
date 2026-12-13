@@ -80,6 +80,12 @@ const FRAME_RATE: f32 = 2.0;
 pub struct PlayerAnm {
     pub stem: Option<String>,
     pub frame: f32,
+    /// `m3530`, the face blink counter `playTextureAnime` advances for the
+    /// maba patterns (`tww/src/d/actor/d_a_player_main.cpp:969-986`): held at
+    /// 0 (eyes open) until a 1.2% roll starts a blink, then counted up to the
+    /// pattern's frame max and reset.
+    pub blink: f32,
+    blink_seed: u32,
 }
 
 impl PlayerAnm {
@@ -110,6 +116,20 @@ impl PlayerAnm {
         }
         if let Some(frame) = demo_frame {
             self.frame = frame;
+        }
+        if self.blink != 0.0 {
+            self.blink += 1.0;
+            if self.blink >= 7.0 {
+                self.blink = 0.0;
+            }
+        } else {
+            self.blink_seed = self
+                .blink_seed
+                .wrapping_mul(1664525)
+                .wrapping_add(1013904223);
+            if f32::from(self.blink_seed >> 8) / f32::from(1 << 24) < 0.012 {
+                self.blink += 1.0;
+            }
         }
     }
 }

@@ -794,6 +794,11 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
             .iter_entities()
             .find_map(|entity| entity.get::<sim::player::Player>().copied())
             .map(|player| (player.pos, player.yaw, player.face));
+        let player_anm_dbg = app
+            .sim
+            .world
+            .get_resource::<sim::link_demo::PlayerAnm>()
+            .map(|anm| (anm.stem.clone(), anm.frame, anm.blink));
         let msg = app.sim.world.get_resource::<sim::msg::MsgBox>().map(|msg| {
             let (status, wait, cursor, len) = msg.debug_state();
             (msg.message_code(), status, wait, cursor, len, msg.is_demo())
@@ -848,7 +853,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         .world
                         .get_resource::<sim::fade::Fade>()
                         .map(|fade| (fade.is_fade(), fade.rate(), fade.color()));
-                    let aryll: Vec<(glam::Vec3, i8, u8)> = app
+                    let aryll: Vec<(glam::Vec3, i8, u8, f32)> = app
                         .sim
                         .world
                         .iter_entities()
@@ -858,6 +863,9 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                                 actor.pos,
                                 entity.get::<sim::aryll::Aryll>().map_or(-99, |a| a.prm),
                                 actor.demo_actor_id,
+                                entity
+                                    .get::<sim::aryll::Aryll>()
+                                    .map_or(-1.0, |a| a.telescope_scale),
                             ))
                         })
                         .collect();
@@ -874,7 +882,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         Some((actor.pos, modeled))
                     });
                     eprintln!(
-                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?} aryll={aryll:?} player={player_dbg:?} pirates={pirates:?}",
+                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?} aryll={aryll:?} player={player_dbg:?} player_anm={player_anm_dbg:?} pirates={pirates:?}",
                         app.menu.screen
                     );
                 }
@@ -2686,6 +2694,7 @@ impl App {
                     anm.stem.clone().map(|stem| view::PlayerAnm {
                         stem,
                         frame: anm.frame,
+                        face_frame: anm.blink,
                         looping: false,
                     })
                 })
@@ -2697,6 +2706,7 @@ impl App {
                             pose.stem.map(|stem| view::PlayerAnm {
                                 stem: stem.to_owned(),
                                 frame: pose.frame,
+                                face_frame: 0.0,
                                 looping: matches!(
                                     stem,
                                     "walk"
@@ -6632,7 +6642,11 @@ pub fn root_view(
         .player_anm
         .as_ref()
         .and_then(|anm| app.player_anim.as_ref().map(|idle| (idle, anm)))
-        .and_then(|(idle, anm)| idle.demo_btp(&anm.stem).map(|pattern| (pattern, anm.frame)));
+        .and_then(|(idle, anm)| {
+            idle.demo_btp(&anm.stem)
+                .map(|pattern| (pattern, anm.frame))
+                .or_else(|| idle.face_idle().map(|pattern| (pattern, anm.face_frame)))
+        });
     let vrbox_view = app.vrbox_models.as_ref().and_then(|models| {
         let colors = app.stage.as_ref().and_then(|stage| {
             let day = app.sim.world.get_resource::<sim::daynight::DayNight>()?;

@@ -1242,6 +1242,10 @@ pub struct PlayerIdle {
     /// `DEMO_NEW_ANM0` demo process (`setDemoTextureAnime`,
     /// `tww/src/d/actor/d_a_player_main.cpp:897-908`).
     demo_btps: Vec<(String, crate::j3d::btp::TexPattern)>,
+    /// The idle face pattern (`tmabaa.btp`, `daPyFace_TMABAA_e`): the `m3530`
+    /// blink counter's pattern for every non-demo-tool face
+    /// (`playTextureAnime`, `d_a_player_main.cpp:969-986`).
+    face_idle: Option<crate::j3d::btp::TexPattern>,
 }
 
 impl PlayerIdle {
@@ -1326,6 +1330,10 @@ impl PlayerIdle {
             .find(|(name, _)| name == stem)
             .map(|(_, pattern)| pattern)
     }
+
+    pub fn face_idle(&self) -> Option<&crate::j3d::btp::TexPattern> {
+        self.face_idle.as_ref()
+    }
 }
 
 pub fn load_link_idle(mesh: &crate::j3d::bdl::RoomMesh) -> Option<PlayerIdle> {
@@ -1388,6 +1396,19 @@ pub fn load_link_idle(mesh: &crate::j3d::bdl::RoomMesh) -> Option<PlayerIdle> {
             }
         }
     }
+    let face_idle = ["btps/tmabaa.btp", "tmabaa.btp"]
+        .iter()
+        .find_map(|entry| anms.bytes(AnmRef::Entry(entry)).ok())
+        .and_then(|bytes| crate::j3d::btp::parse(&bytes).ok())
+        .map(|mut pattern| {
+            pattern.resolve(|name| {
+                mesh.materials
+                    .iter()
+                    .position(|material| material.name.as_deref() == Some(name))
+                    .map(|index| index as u16)
+            });
+            pattern
+        });
     let mut gameplay = Vec::new();
     for stem in PLAYER_GAMEPLAY_STEMS {
         let entry = format!("bcks/{stem}.bck");
@@ -1404,6 +1425,7 @@ pub fn load_link_idle(mesh: &crate::j3d::bdl::RoomMesh) -> Option<PlayerIdle> {
         demos,
         gameplay,
         demo_btps,
+        face_idle,
     })
 }
 

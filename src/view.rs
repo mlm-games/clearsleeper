@@ -105,6 +105,9 @@ pub struct ActorAnm {
 pub struct PlayerAnm {
     pub stem: String,
     pub frame: f32,
+    /// The idle face pattern's frame (`m3530`): the blink counter for faces
+    /// with no demo-archive pattern of their own.
+    pub face_frame: f32,
     /// Walk and dash loop; a cutscene morf and a sword cut hold their last frame.
     pub looping: bool,
 }
