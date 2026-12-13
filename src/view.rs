@@ -920,13 +920,6 @@ pub fn build_frame_with_actor(
         if let Some(hair) = hair {
             let hair_pages = used_pages(hair);
             let hair_page_base = page_base + pages.len() as u32;
-            if std::env::var_os("CS_DEBUG_KNOB").is_some() {
-                eprintln!(
-                    "pages hair_base={hair_page_base} hair_pages={hair_pages:?} player_pages={} tick={}",
-                    pages.len(),
-                    snapshot.tick
-                );
-            }
             for (slot, page) in hair_pages.iter().enumerate() {
                 let Some(texture) = hair.textures.get(*page as usize) else {
                     continue;
@@ -1049,7 +1042,19 @@ pub fn build_frame_with_actor(
     }
     // NPC pages sit after every player page, in the same order the batch counted them.
     let mut npc_page = room.map_or(0, |room| room.textures.len() as u32)
-        + actor.map_or(0, |mesh| used_pages(mesh).len() as u32)
+        + actor.map_or(0, |mesh| {
+            let mut pages = used_pages(mesh);
+            if player_btp.is_some() {
+                for group in &mesh.groups {
+                    if let Some(page) = btp_page(group, player_btp)
+                        && !pages.contains(&page)
+                    {
+                        pages.push(page);
+                    }
+                }
+            }
+            pages.len() as u32
+        })
         + hair.map_or(0, |mesh| used_pages(mesh).len() as u32)
         + hands.map_or(0, |mesh| used_pages(mesh).len() as u32)
         + held
@@ -1200,11 +1205,6 @@ pub fn build_frame_with_actor(
             weather_textures.len() as u32
         };
         let mut vrbox_base = npc_page + u32::from(blur.is_some()) + weather_len;
-        if std::env::var_os("CS_DEBUG_KNOB").is_some() {
-            eprintln!(
-                "pages npc_end={npc_page} weather_len={weather_len} vrbox_base={vrbox_base} sea_page={sea_page}"
-            );
-        }
         let mut draw_mesh = |frame: &mut Frame3d,
                              mesh: &RoomMesh,
                              extra_y: f32,
