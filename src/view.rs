@@ -1291,7 +1291,7 @@ pub fn build_frame_with_actor(
                 ];
             });
         }
-        if let Some(mesh) = view.kasumi_mae {
+        if let Some(mesh) = view.kasumi_mae.filter(|_| view.kumo_alpha > 0.0) {
             draw_mesh(&mut frame, mesh, 0.0, &|_, model| {
                 model.tev_regs[1] = [
                     view.kasumi_color[0],
