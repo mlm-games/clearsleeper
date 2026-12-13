@@ -787,6 +787,12 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
             .world
             .get_resource::<sim::weather::Weather>()
             .map(|weather| (weather.vrkumo_count, weather.vrkumo_strength));
+        let player_dbg = app
+            .sim
+            .world
+            .iter_entities()
+            .find_map(|entity| entity.get::<sim::player::Player>().copied())
+            .map(|player| (player.pos, player.yaw, player.face));
         let msg = app.sim.world.get_resource::<sim::msg::MsgBox>().map(|msg| {
             let (status, wait, cursor, len) = msg.debug_state();
             (msg.message_code(), status, wait, cursor, len, msg.is_demo())
@@ -867,7 +873,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         Some((actor.pos, modeled))
                     });
                     eprintln!(
-                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?} aryll={aryll:?} pirates={pirates:?}",
+                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?} aryll={aryll:?} player={player_dbg:?} pirates={pirates:?}",
                         app.menu.screen
                     );
                 }
