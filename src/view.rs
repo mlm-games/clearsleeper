@@ -1230,8 +1230,9 @@ pub fn build_frame_with_actor(
                                 .get(usize::from(stage.tex_unit))
                                 .copied()
                                 .flatten()
-                                && let Some(slot_index) =
-                                    pages.iter().position(|candidate| *candidate == page)
+                                && let Some(slot_index) = pages
+                                    .iter()
+                                    .position(|candidate| *candidate == u32::from(page))
                             {
                                 stage.page = vrbox_base + slot_index as u32;
                             }
