@@ -1193,94 +1193,99 @@ pub fn build_frame_with_actor(
             weather_textures.len() as u32
         };
         let mut vrbox_base = npc_page + u32::from(blur.is_some()) + weather_len;
-        let mut draw_mesh = |frame: &mut Frame3d,
-                             mesh: &RoomMesh,
-                             extra_y: f32,
-                             tint: &dyn Fn(usize, &mut ShadingModel)| {
-            let pages = used_pages(mesh);
-            for (slot, page) in pages.iter().enumerate() {
-                if let Some(texture) = mesh.textures.get(*page as usize) {
-                    frame.uploads.push(SceneUpload {
-                        page: vrbox_base + slot as u32,
-                        x: 0,
-                        y: 0,
-                        w: texture.width,
-                        h: texture.height,
-                        rgba: texture.rgba.clone(),
+        let mut draw_mesh =
+            |frame: &mut Frame3d,
+             mesh: &RoomMesh,
+             extra_y: f32,
+             tint: &dyn Fn(usize, &mut ShadingModel) -> f32| {
+                let pages = used_pages(mesh);
+                for (slot, page) in pages.iter().enumerate() {
+                    if let Some(texture) = mesh.textures.get(*page as usize) {
+                        frame.uploads.push(SceneUpload {
+                            page: vrbox_base + slot as u32,
+                            x: 0,
+                            y: 0,
+                            w: texture.width,
+                            h: texture.height,
+                            rgba: texture.rgba.clone(),
+                        });
+                    }
+                }
+                let shift = origin + Vec3::Y * extra_y;
+                let mut slots: Vec<Option<usize>> = vec![None; mesh.materials.len()];
+                let mut slot_alphas: Vec<f32> = vec![1.0; mesh.materials.len()];
+                for group in &mesh.groups {
+                    if !group.joint_indices.is_empty() {
+                        continue;
+                    }
+                    let material = group.material.and_then(|material| {
+                        let material = usize::from(material);
+                        if material >= slots.len() {
+                            return None;
+                        }
+                        if slots[material].is_none() {
+                            let slot = &mesh.materials[material];
+                            let mut model = slot.model.clone()?;
+                            for stage in &mut model.stages {
+                                if let Some(page) = slot
+                                    .tex_nos
+                                    .get(usize::from(stage.tex_unit))
+                                    .copied()
+                                    .flatten()
+                                    && let Some(slot_index) = pages
+                                        .iter()
+                                        .position(|candidate| *candidate == u32::from(page))
+                                {
+                                    stage.page = vrbox_base + slot_index as u32;
+                                }
+                            }
+                            slot_alphas[material] = tint(material, &mut model);
+                            slots[material] = Some(frame.materials.len());
+                            frame.materials.push(model);
+                        }
+                        slots[material]
+                    });
+                    let positions = group
+                        .positions
+                        .iter()
+                        .map(|position| {
+                            let point = shift + Vec3::from(*position);
+                            [point.x, point.y, point.z]
+                        })
+                        .collect();
+                    let normals = if group.lit {
+                        group.normals.clone()
+                    } else {
+                        Vec::new()
+                    };
+                    let (indices, _) = group_indices(group);
+                    frame.push(MeshGroup {
+                        positions,
+                        colors: group.colors.clone(),
+                        normals,
+                        uvs: group.uvs.clone(),
+                        indices,
+                        texture_page: group.texture_page.map_or(0, |page| {
+                            vrbox_base
+                                + pages
+                                    .iter()
+                                    .position(|candidate| *candidate == page)
+                                    .map_or(0, |candidate| candidate as u32)
+                        }),
+                        alpha_cutoff: alpha_cutoff(group.alpha_test.as_ref()),
+                        alpha: group.material.map_or(1.0, |material| {
+                            slot_alphas[usize::from(material).min(slot_alphas.len() - 1)]
+                        }),
+                        depth_test: true,
+                        transparent: transparent(group),
+                        background: true,
+                        cull_mode: CullMode::None,
+                        material_index: material.unwrap_or(usize::MAX),
+                        ..MeshGroup::default()
                     });
                 }
-            }
-            let shift = origin + Vec3::Y * extra_y;
-            let mut slots: Vec<Option<usize>> = vec![None; mesh.materials.len()];
-            for group in &mesh.groups {
-                if !group.joint_indices.is_empty() {
-                    continue;
-                }
-                let material = group.material.and_then(|material| {
-                    let material = usize::from(material);
-                    if material >= slots.len() {
-                        return None;
-                    }
-                    if slots[material].is_none() {
-                        let slot = &mesh.materials[material];
-                        let mut model = slot.model.clone()?;
-                        for stage in &mut model.stages {
-                            if let Some(page) = slot
-                                .tex_nos
-                                .get(usize::from(stage.tex_unit))
-                                .copied()
-                                .flatten()
-                                && let Some(slot_index) = pages
-                                    .iter()
-                                    .position(|candidate| *candidate == u32::from(page))
-                            {
-                                stage.page = vrbox_base + slot_index as u32;
-                            }
-                        }
-                        tint(material, &mut model);
-                        slots[material] = Some(frame.materials.len());
-                        frame.materials.push(model);
-                    }
-                    slots[material]
-                });
-                let positions = group
-                    .positions
-                    .iter()
-                    .map(|position| {
-                        let point = shift + Vec3::from(*position);
-                        [point.x, point.y, point.z]
-                    })
-                    .collect();
-                let normals = if group.lit {
-                    group.normals.clone()
-                } else {
-                    Vec::new()
-                };
-                let (indices, _) = group_indices(group);
-                frame.push(MeshGroup {
-                    positions,
-                    colors: group.colors.clone(),
-                    normals,
-                    uvs: group.uvs.clone(),
-                    indices,
-                    texture_page: group.texture_page.map_or(0, |page| {
-                        vrbox_base
-                            + pages
-                                .iter()
-                                .position(|candidate| *candidate == page)
-                                .map_or(0, |candidate| candidate as u32)
-                    }),
-                    alpha_cutoff: alpha_cutoff(group.alpha_test.as_ref()),
-                    depth_test: true,
-                    transparent: transparent(group),
-                    background: true,
-                    cull_mode: CullMode::None,
-                    material_index: material.unwrap_or(usize::MAX),
-                    ..MeshGroup::default()
-                });
-            }
-            vrbox_base += pages.len() as u32;
-        };
+                vrbox_base += pages.len() as u32;
+            };
         if let Some(mesh) = view.uso_umi {
             draw_mesh(&mut frame, mesh, 0.0, &|_, model| {
                 model.kcolors[0] = [
@@ -1289,6 +1294,7 @@ pub fn build_frame_with_actor(
                     view.uso_color[2],
                     model.kcolors[0][3],
                 ];
+                1.0
             });
         }
         if let Some(mesh) = view.kasumi_mae.filter(|_| view.kumo_alpha > 0.0) {
@@ -1300,6 +1306,7 @@ pub fn build_frame_with_actor(
                     model.tev_regs[1][3],
                 ];
                 model.kcolors[0] = [view.kumo_alpha, 0.0, 0.0, 0.0];
+                1.0
             });
         }
         draw_mesh(&mut frame, view.sky, 0.0, &|material, model| {
@@ -1309,6 +1316,7 @@ pub fn build_frame_with_actor(
                 view.sky_color
             };
             model.kcolors[0] = [color[0], color[1], color[2], model.kcolors[0][3]];
+            if material == 0 { 0.4 } else { 1.0 }
         });
         if let Some(mesh) = view.back_cloud {
             draw_mesh(&mut frame, mesh, 100.0, &|_, model| {
@@ -1318,6 +1326,7 @@ pub fn build_frame_with_actor(
                     view.kumo_color[2],
                     model.kcolors[0][3],
                 ];
+                1.0
             });
         }
     }
