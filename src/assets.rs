@@ -1867,6 +1867,31 @@ impl WeatherPage {
 
 pub const WEATHER_IDS: [u16; 6] = [0x81, 0x82, 0x85, 0x6D, 0x6E, 0x84];
 
+/// The stage's vrbox dome models (`d_a_vrbox.cpp:165-171`, `d_a_vrbox2.cpp:261-281`): both
+/// actors spawn only when `vr_sky.bdl` is in the stage archive (`d_stage.cpp:2241-2244`).
+pub struct VrboxModels {
+    pub sky: crate::j3d::bdl::RoomMesh,
+    pub back_cloud: Option<crate::j3d::bdl::RoomMesh>,
+    pub kasumi_mae: Option<crate::j3d::bdl::RoomMesh>,
+    pub uso_umi: Option<crate::j3d::bdl::RoomMesh>,
+}
+
+pub fn load_vrbox_models(stage: &str) -> Option<VrboxModels> {
+    let root = AssetRoot::from_env().ok()?;
+    let archive = root.read_archive(&stage_map(stage)).ok()?;
+    let load = |name: &str| {
+        let data = archive.read(name).ok()?;
+        crate::j3d::bdl::parse(data, [0.0, 0.0], 0.0, None).ok()
+    };
+    let sky = load("vr_sky.bdl")?;
+    Some(VrboxModels {
+        sky,
+        back_cloud: load("vr_back_cloud.bdl"),
+        kasumi_mae: load("vr_kasumi_mae.bdl"),
+        uso_umi: load("vr_uso_umi.bdl"),
+    })
+}
+
 pub fn load_weather_textures(stage: &str) -> Vec<Option<(Vec<u8>, u32, u32)>> {
     let Some(root) = AssetRoot::from_env().ok() else {
         return vec![None; WeatherPage::COUNT];

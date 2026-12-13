@@ -180,13 +180,26 @@ pub struct StageTables {
     has_sea: bool,
 }
 
+/// The blended `Virt` colours at one clock time, sRGB bytes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VrboxColors {
+    pub sky: [u8; 3],
+    pub kasumi: [u8; 3],
+    pub kumo: [u8; 3],
+    pub kumo_alpha: u8,
+    pub uso_umi: [u8; 3],
+}
+
 /// One `Virt` record (`stage_vrbox_info_class`, `tww/include/d/d_stage.h:41-55`):
 /// the cloud colours the dome pass tints with and the sky colour, all sRGB bytes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct VrboxEntry {
     pub kumo: [u8; 3],
+    pub kumo_alpha: u8,
     pub center: [u8; 3],
     pub sky: [u8; 3],
+    pub uso_umi: [u8; 3],
+    pub kasumi: [u8; 3],
 }
 
 type ChunkNode = ([u8; 4], u32, u32);
@@ -410,8 +423,11 @@ pub fn parse(data: &[u8]) -> Result<StageTables, DzsError> {
         Some((count, offset)) => parse_records(data, count, offset, VIRT_LEN, |data, at| {
             Ok(VrboxEntry {
                 kumo: read_array(data, at + 0x10)?,
+                kumo_alpha: *data.get(at + 0x13).ok_or(DzsError::Truncated)?,
                 center: read_array(data, at + 0x14)?,
                 sky: read_array(data, at + 0x18)?,
+                uso_umi: read_array(data, at + 0x1B)?,
+                kasumi: read_array(data, at + 0x1E)?,
             })
         })?,
         None => Vec::new(),
@@ -879,6 +895,31 @@ impl StageTables {
             })
         };
         Some((mix(a.kumo, b.kumo), mix(a.center, b.center)))
+    }
+
+    /// Every `Virt` colour the vrbox draws read at `time` (`setLight`'s
+    /// `kankyo_color_ratio_set` blends, `tww/src/d/d_kankyo.cpp:1000-1090`):
+    /// sky, kasumi-front, dome-cloud edge with its alpha, and the fake sea.
+    /// The HD build's `d_kankyo_6.cpp` carries the same blends.
+    pub fn env_vrbox_colors(&self, time: f32) -> Option<VrboxColors> {
+        let (first, second, blend) = self.env_palette_pair(time)?;
+        let a = self.skies.get(usize::from(first.virt_idx))?;
+        let b = self.skies.get(usize::from(second.virt_idx))?;
+        let mix = |x: [u8; 3], y: [u8; 3]| -> [u8; 3] {
+            std::array::from_fn(|channel| {
+                (f32::from(x[channel]) + (f32::from(y[channel]) - f32::from(x[channel])) * blend)
+                    .round() as u8
+            })
+        };
+        Some(VrboxColors {
+            sky: mix(a.sky, b.sky),
+            kasumi: mix(a.kasumi, b.kasumi),
+            kumo: mix(a.kumo, b.kumo),
+            kumo_alpha: (f32::from(a.kumo_alpha)
+                + (f32::from(b.kumo_alpha) - f32::from(a.kumo_alpha)) * blend)
+                .round() as u8,
+            uso_umi: mix(a.uso_umi, b.uso_umi),
+        })
     }
 
     /// `bg1`'s colour and light colour at `time`, the sea's ambient/diffuse pair.

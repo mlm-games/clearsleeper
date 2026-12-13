@@ -299,6 +299,24 @@ pub struct BillboardView {
     pub depth_test: bool,
 }
 
+/// The vrbox dome models and the `Virt` colours they draw under
+/// (`d_a_vrbox.cpp:16-92`, `d_a_vrbox2.cpp:28-244`; the HD build's
+/// `d_a_vrbox.cpp` draws the same two actors).
+pub struct VrboxView<'a> {
+    pub sky: &'a crate::j3d::bdl::RoomMesh,
+    pub back_cloud: Option<&'a crate::j3d::bdl::RoomMesh>,
+    pub kasumi_mae: Option<&'a crate::j3d::bdl::RoomMesh>,
+    pub uso_umi: Option<&'a crate::j3d::bdl::RoomMesh>,
+    pub sky_color: [f32; 3],
+    pub kasumi_color: [f32; 3],
+    pub kumo_color: [f32; 3],
+    pub kumo_alpha: f32,
+    pub uso_color: [f32; 3],
+    /// The room's sea level (`FILI`'s `mSeaLevel`), for the dome's height
+    /// compensation (`d_a_vrbox.cpp:36-44`).
+    pub sea_level: f32,
+}
+
 /// Weather drawn on a world-space plane rather than camera-facing (`d_kankyo_rain.cpp:4220-4234`
 /// for sibuki's XZ splash, `:5332-5370` for wave's sheared crest).
 #[derive(Debug, Clone, PartialEq)]
@@ -591,6 +609,7 @@ pub fn build_frame(snapshot: &SceneSnapshot, cam: OrbitCamera, room: Option<&Roo
         &[],
         None,
         None,
+        None,
     )
 }
 
@@ -609,7 +628,20 @@ pub fn build_frame_with_actor(
     weather_textures: &[Option<(Vec<u8>, u32, u32)>],
     sea_texture: Option<&(Vec<u8>, u32, u32)>,
     sea_yura_texture: Option<&(Vec<u8>, u32, u32)>,
+    vrbox: Option<&VrboxView<'_>>,
 ) -> Frame3d {
+    let vrbox_pages: usize = vrbox.map_or(0, |view| {
+        [
+            Some(view.sky),
+            view.back_cloud,
+            view.kasumi_mae,
+            view.uso_umi,
+        ]
+        .into_iter()
+        .flatten()
+        .map(|mesh| used_pages(mesh).len())
+        .sum()
+    });
     let mut frame = Frame3d {
         cam,
         // The decomp clipper opens at 100000 units (tww/src/JSystem/J3DU/J3DUClipper.cpp:20),
@@ -630,11 +662,11 @@ pub fn build_frame_with_actor(
             held,
             npcs,
             blur.is_some(),
-            if snapshot.billboards.is_empty() && snapshot.oriented_weather.is_empty() {
+            (if snapshot.billboards.is_empty() && snapshot.oriented_weather.is_empty() {
                 0
             } else {
                 weather_textures.len()
-            },
+            }) + vrbox_pages,
             if sea_texture.is_some() && sea_yura_texture.is_some() {
                 2
             } else {
@@ -673,6 +705,7 @@ pub fn build_frame_with_actor(
             .map(|n| npc_pages(n).len() + n.cloth.map_or(0, |(_, mesh)| used_pages(mesh).len()))
             .sum::<usize>() as u32
         + u32::from(blur.is_some())
+        + vrbox_pages as u32
         + if snapshot.billboards.is_empty() && snapshot.oriented_weather.is_empty() {
             0
         } else {
@@ -1135,6 +1168,155 @@ pub fn build_frame_with_actor(
                 transparent: true,
                 depth_test: false,
                 ..MeshGroup::default()
+            });
+        }
+    }
+    if let Some(view) = vrbox
+        && view
+            .sky_color
+            .iter()
+            .chain(&view.kasumi_color)
+            .chain(&view.kumo_color)
+            .copied()
+            .sum::<f32>()
+            > 0.001
+    {
+        // `daVrbox_Draw`/`daVrbox2_Draw`: the dome models ride the camera eye, sunk by
+        // `(eye.y - seaLevel) * 0.09` so the horizon band stays put as the eye climbs.
+        let eye = cam.eye();
+        let y_offset = (eye.y - view.sea_level) * 0.09;
+        let origin = Vec3::new(eye.x, eye.y - y_offset, eye.z);
+        let weather_len = if snapshot.billboards.is_empty() && snapshot.oriented_weather.is_empty()
+        {
+            0
+        } else {
+            weather_textures.len() as u32
+        };
+        let mut vrbox_base = npc_page + u32::from(blur.is_some()) + weather_len;
+        let mut draw_mesh = |frame: &mut Frame3d,
+                             mesh: &RoomMesh,
+                             extra_y: f32,
+                             tint: &dyn Fn(usize, &mut ShadingModel)| {
+            let pages = used_pages(mesh);
+            for (slot, page) in pages.iter().enumerate() {
+                if let Some(texture) = mesh.textures.get(*page as usize) {
+                    frame.uploads.push(SceneUpload {
+                        page: vrbox_base + slot as u32,
+                        x: 0,
+                        y: 0,
+                        w: texture.width,
+                        h: texture.height,
+                        rgba: texture.rgba.clone(),
+                    });
+                }
+            }
+            let shift = origin + Vec3::Y * extra_y;
+            let mut slots: Vec<Option<usize>> = vec![None; mesh.materials.len()];
+            for group in &mesh.groups {
+                if !group.joint_indices.is_empty() {
+                    continue;
+                }
+                let material = group.material.and_then(|material| {
+                    let material = usize::from(material);
+                    if material >= slots.len() {
+                        return None;
+                    }
+                    if slots[material].is_none() {
+                        let slot = &mesh.materials[material];
+                        let mut model = slot.model.clone()?;
+                        for stage in &mut model.stages {
+                            if let Some(page) = slot
+                                .tex_nos
+                                .get(usize::from(stage.tex_unit))
+                                .copied()
+                                .flatten()
+                                && let Some(slot_index) =
+                                    pages.iter().position(|candidate| *candidate == page)
+                            {
+                                stage.page = vrbox_base + slot_index as u32;
+                            }
+                        }
+                        tint(material, &mut model);
+                        slots[material] = Some(frame.materials.len());
+                        frame.materials.push(model);
+                    }
+                    slots[material]
+                });
+                let positions = group
+                    .positions
+                    .iter()
+                    .map(|position| {
+                        let point = shift + Vec3::from(*position);
+                        [point.x, point.y, point.z]
+                    })
+                    .collect();
+                let normals = if group.lit {
+                    group.normals.clone()
+                } else {
+                    Vec::new()
+                };
+                let (indices, _) = group_indices(group);
+                frame.push(MeshGroup {
+                    positions,
+                    colors: group.colors.clone(),
+                    normals,
+                    uvs: group.uvs.clone(),
+                    indices,
+                    texture_page: group.texture_page.map_or(0, |page| {
+                        vrbox_base
+                            + pages
+                                .iter()
+                                .position(|candidate| *candidate == page)
+                                .map_or(0, |candidate| candidate as u32)
+                    }),
+                    alpha_cutoff: alpha_cutoff(group.alpha_test.as_ref()),
+                    depth_test: true,
+                    transparent: transparent(group),
+                    background: true,
+                    cull_mode: CullMode::None,
+                    material_index: material.unwrap_or(usize::MAX),
+                    ..MeshGroup::default()
+                });
+            }
+            vrbox_base += pages.len() as u32;
+        };
+        if let Some(mesh) = view.uso_umi {
+            draw_mesh(&mut frame, mesh, 0.0, &|_, model| {
+                model.kcolors[0] = [
+                    view.uso_color[0],
+                    view.uso_color[1],
+                    view.uso_color[2],
+                    model.kcolors[0][3],
+                ];
+            });
+        }
+        if let Some(mesh) = view.kasumi_mae {
+            draw_mesh(&mut frame, mesh, 0.0, &|_, model| {
+                model.tev_regs[1] = [
+                    view.kasumi_color[0],
+                    view.kasumi_color[1],
+                    view.kasumi_color[2],
+                    model.tev_regs[1][3],
+                ];
+                model.kcolors[0] = [view.kumo_alpha, 0.0, 0.0, model.kcolors[0][3]];
+            });
+        }
+        draw_mesh(&mut frame, view.sky, 0.0, &|material, model| {
+            let color = if material == 0 {
+                view.kasumi_color
+            } else {
+                view.sky_color
+            };
+            model.kcolors[0] = [color[0], color[1], color[2], model.kcolors[0][3]];
+        });
+        if let Some(mesh) = view.back_cloud {
+            draw_mesh(&mut frame, mesh, 100.0, &|_, model| {
+                model.kcolors[0] = [
+                    view.kumo_color[0],
+                    view.kumo_color[1],
+                    view.kumo_color[2],
+                    model.kcolors[0][3],
+                ];
             });
         }
     }
@@ -2393,6 +2575,7 @@ pub fn build_title_frame(
         &npcs,
         None,
         &[],
+        None,
         None,
         None,
     )

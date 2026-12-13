@@ -201,6 +201,7 @@ pub struct App {
     /// The 16x4 `blur.bti` swirl used for the sword trail (Link.arc id 0x70).
     pub blur_texture: Option<(Vec<u8>, u32, u32)>,
     pub weather_textures: Vec<Option<(Vec<u8>, u32, u32)>>,
+    pub vrbox_models: Option<assets::VrboxModels>,
     /// `b_sea_tex0and2.bti` from `Always.arc`, decoded to RGBA for the water surface
     /// (`d_a_sea.cpp:750-810` loads it as the sea's indirect/warp texture).
     pub sea_texture: Option<(Vec<u8>, u32, u32)>,
@@ -970,6 +971,7 @@ impl App {
             actor_models: std::collections::HashMap::new(),
             blur_texture: None,
             weather_textures: Vec::new(),
+            vrbox_models: None,
             sea_texture: assets::load_sea_texture(),
             sea_yura_texture: assets::load_sea_yura_texture(),
             bottle_liquid_model: None,
@@ -1254,6 +1256,7 @@ impl App {
         // Vrkumo cloud pages live in the stage archive (`tww/src/d/d_kankyo_wether.cpp:818-834`;
         // `wwhd/wwhd_src/d/d_kankyo_wether.cpp:2830-2846`), so reload them once the stage is known.
         self.weather_textures = assets::load_weather_textures(&self.stage_name);
+        self.vrbox_models = assets::load_vrbox_models(&self.stage_name);
         self.title_actor = None;
         self.stage_progress.clear();
         self.sim = Sim::new(Duration::from_secs_f64(1.0 / SIM_HZ));
@@ -5476,6 +5479,7 @@ impl App {
             .world
             .get_resource::<sim::area::StageName>()
             .is_some_and(|name| name.0 == tables.name());
+        self.vrbox_models = assets::load_vrbox_models(tables.name());
         // `dScnKy_env_light_c::init`'s time arms (`d_kankyo.cpp:467-481`): the pending time a cut
         // asked for with `dKy_set_nexttime` (`d_event_data.cpp:45-46`) becomes the clock as the
         // next stage mounts and the pending slot goes back to `-1.0f`, then the new stage's own
@@ -6617,6 +6621,49 @@ pub fn root_view(
         .as_ref()
         .and_then(|anm| app.player_anim.as_ref().map(|idle| (idle, anm)))
         .and_then(|(idle, anm)| idle.demo_btp(&anm.stem).map(|pattern| (pattern, anm.frame)));
+    let vrbox_view = app.vrbox_models.as_ref().and_then(|models| {
+        let colors = app.stage.as_ref().and_then(|stage| {
+            let day = app.sim.world.get_resource::<sim::daynight::DayNight>()?;
+            stage.env_vrbox_colors(day.time)
+        })?;
+        Some(view::VrboxView {
+            sky: &models.sky,
+            back_cloud: models.back_cloud.as_ref(),
+            kasumi_mae: models.kasumi_mae.as_ref(),
+            uso_umi: models.uso_umi.as_ref(),
+            sky_color: sim::env_light::linear(colors.sky),
+            kasumi_color: sim::env_light::linear(colors.kasumi),
+            kumo_color: sim::env_light::linear(colors.kumo),
+            kumo_alpha: f32::from(colors.kumo_alpha) / 255.0,
+            uso_color: sim::env_light::linear(colors.uso_umi),
+            sea_level: app
+                .sim
+                .world
+                .get_resource::<sim::weather::Weather>()
+                .map_or(0.0, |weather| weather.sea_level),
+        })
+    });
+    let vrbox_pages: usize = vrbox_view.as_ref().map_or(0, |view| {
+        [
+            Some(view.sky),
+            view.back_cloud,
+            view.kasumi_mae,
+            view.uso_umi,
+        ]
+        .into_iter()
+        .flatten()
+        .map(|mesh| {
+            let mut pages: Vec<u32> = mesh
+                .groups
+                .iter()
+                .filter_map(|group| group.texture_page)
+                .collect();
+            pages.sort_unstable();
+            pages.dedup();
+            pages.len()
+        })
+        .sum()
+    });
     let mut frame = match &app.dff {
         Some(presented) => j3d::present::frame(presented, camera),
         None => view::build_frame_with_actor(
@@ -6634,6 +6681,7 @@ pub fn root_view(
             &app.weather_textures,
             app.sea_texture.as_ref(),
             app.sea_yura_texture.as_ref(),
+            vrbox_view.as_ref(),
         ),
     };
     if app.dff.is_none() {
@@ -6669,11 +6717,11 @@ pub fn root_view(
             held,
             npcs,
             blur.is_some(),
-            if snapshot.billboards.is_empty() && snapshot.oriented_weather.is_empty() {
+            (if snapshot.billboards.is_empty() && snapshot.oriented_weather.is_empty() {
                 0
             } else {
                 app.weather_textures.len()
-            },
+            }) + vrbox_pages,
             if app.sea_texture.is_some() && app.sea_yura_texture.is_some() {
                 2
             } else {
