@@ -2,11 +2,12 @@
 """Compare the port's opening demo with BlueWake's frame by frame.
 
 Both games run the same authored demo, and the retail timeline places its
-play-scene event at retrace 14083 while the port counts demo frames from that
-start, so retail_retrace = 14083 + 2 * demo_frame (the demo advances one frame
-per 30 Hz tick, retail counts 60 Hz retraces). The anchor: the port opens
-message 857 at demo frame 1892, and retail's own record puts the matching page
-at retrace 17,868 = 14083 + 2 * 1892.
+play-scene event at retrace 13947 while the port counts demo frames from that
+start, so retail_retrace = 13947 + 2 * demo_frame (the demo advances one frame
+per 30 Hz tick, retail counts 60 Hz retraces). The anchor: retail closes
+message 0x359 at retrace 17,868 = 13947 + 2 * 1960, matching the port's close
+at demo frame 1960, and the fine-capture shot cuts land on the authored JCMR
+starts (140/390/710/869+19) under this offset.
 
     tools/demo_compare.py ~/temp/opening/bw/dense ~/temp/opening/cs/full.log ~/temp/opening/cs/full
 """
@@ -18,7 +19,7 @@ import re
 import numpy as np
 from PIL import Image
 
-PLAY_SCENE = 14083
+PLAY_SCENE = 13947
 FRAME = re.compile(r"\[capture\] retrace=(\d+).*demo_frame=Some\(\((\d+),")
 
 

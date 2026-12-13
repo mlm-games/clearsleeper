@@ -915,7 +915,7 @@ fn bspline_nonuniform(
             knots[5] = if after == 1 || after == 2 {
                 2.0 * knots[4] - knots[3]
             } else {
-                value(at + 2)
+                time(at + 2)
             };
         }
         2 => {
@@ -957,7 +957,7 @@ fn end_points(
         _ => {
             points[3] = value(at + 1);
             knots[4] = time(at + 1);
-            knots[5] = value(at + 2);
+            knots[5] = time(at + 2);
         }
     }
 }
