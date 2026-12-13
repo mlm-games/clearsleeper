@@ -1223,6 +1223,26 @@ pub fn build_frame_with_actor(
                 }
             }
             let shift = origin + Vec3::Y * extra_y;
+            if std::env::var_os("CS_DEBUG_KNOB").is_some() {
+                let alpha_span = mesh
+                    .groups
+                    .iter()
+                    .flat_map(|group| group.alphas.iter().copied())
+                    .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), value| {
+                        (lo.min(value), hi.max(value))
+                    });
+                eprintln!(
+                    "vrbox stages={:?} alphas={alpha_span:?}",
+                    mesh.materials
+                        .iter()
+                        .map(|slot| slot.model.as_ref().map(|model| model
+                            .stages
+                            .iter()
+                            .map(|stage| (stage.alpha_arg, stage.alpha_op, stage.ras_sel))
+                            .collect::<Vec<_>>()))
+                        .collect::<Vec<_>>()
+                );
+            }
             let mut slots: Vec<Option<usize>> = vec![None; mesh.materials.len()];
             for group in &mesh.groups {
                 if !group.joint_indices.is_empty() {
