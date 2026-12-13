@@ -74,6 +74,8 @@ pub struct MeshGroup {
     /// Hazard: uvs without an uploaded page sample empty texels
     /// (transparent black that discards). Upload the page or strip uvs.
     pub colors: Vec<[f32; 3]>,
+    /// Per-vertex alpha, parallel to `positions`. Empty broadcasts `alpha`.
+    pub alphas: Vec<f32>,
     /// Per-vertex normals, unit length, world space. Empty = unlit.
     pub normals: Vec<[f32; 3]>,
     /// Per-vertex uvs, 0..1, y-down. Empty = untextured.
@@ -113,6 +115,7 @@ impl Default for MeshGroup {
         Self {
             positions: Vec::new(),
             colors: Vec::new(),
+            alphas: Vec::new(),
             normals: Vec::new(),
             uvs: Vec::new(),
             texture_page: 0,

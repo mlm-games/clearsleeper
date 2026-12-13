@@ -276,6 +276,9 @@ impl RoomMesh {
 pub struct RoomGroup {
     pub positions: Vec<[f32; 3]>,
     pub colors: Vec<[f32; 3]>,
+    /// Per-vertex alpha (`VA_COLOR0`'s fourth component), the rasterizer alpha
+    /// TEV stages read as `GX_CA_RAS`. Empty on groups built without colours.
+    pub alphas: Vec<f32>,
     pub normals: Vec<[f32; 3]>,
     pub uvs: Vec<[f32; 2]>,
     pub indices: Vec<u32>,
@@ -318,6 +321,7 @@ impl Default for RoomGroup {
         Self {
             positions: Vec::new(),
             colors: Vec::new(),
+            alphas: Vec::new(),
             normals: Vec::new(),
             uvs: Vec::new(),
             indices: Vec::new(),
@@ -2485,6 +2489,14 @@ fn decode_display_list(
                     ]
                 }
                 None => WHITE,
+            });
+            group.alphas.push(match color_index {
+                Some(index) => {
+                    let color_at = context.vertices.color_at + index * COLOR_STRIDE;
+                    let alpha = data.get(color_at + 3).ok_or(BdlError::Truncated)?;
+                    f32::from(*alpha) / 255.0
+                }
+                None => 1.0,
             });
             if layout.matrix_field.is_some() {
                 group.joint_indices.push(binding.indices);
