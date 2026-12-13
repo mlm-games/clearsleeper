@@ -6514,7 +6514,7 @@ pub fn root_view(
         }?;
         let frame = snapshot.player_anm.as_ref().map_or(0.0, |anm| anm.frame);
         let to_world = glam::Mat4::from_translation(snapshot.player_pos)
-            * glam::Mat4::from_rotation_y(-snapshot.player_yaw);
+            * glam::Mat4::from_rotation_y(snapshot.player_yaw);
         let points = (0..16u32)
             .map(|k| {
                 let past = (frame - k as f32 * 2.0).max(0.0);

@@ -1284,7 +1284,7 @@ fn hair_groups(
         snapshot.player_pos.z,
     );
     let transform =
-        Mat4::from_translation(origin) * Mat4::from_rotation_y(-snapshot.player_yaw) * *head;
+        Mat4::from_translation(origin) * Mat4::from_rotation_y(snapshot.player_yaw) * *head;
     hair.groups
         .iter()
         .filter(|group| group.joint_indices.is_empty())
@@ -1346,7 +1346,7 @@ fn hands_groups(
         snapshot.player_pos.y,
         snapshot.player_pos.z,
     );
-    let to_world = Mat4::from_translation(origin) * Mat4::from_rotation_y(-snapshot.player_yaw);
+    let to_world = Mat4::from_translation(origin) * Mat4::from_rotation_y(snapshot.player_yaw);
     hands
         .groups
         .iter()
@@ -1464,7 +1464,7 @@ fn attached_groups(
         snapshot.player_pos.y,
         snapshot.player_pos.z,
     );
-    let to_world = Mat4::from_translation(origin) * Mat4::from_rotation_y(-snapshot.player_yaw);
+    let to_world = Mat4::from_translation(origin) * Mat4::from_rotation_y(snapshot.player_yaw);
     let base = to_world * body;
     let part_pose: Vec<Mat4> = locals.iter().map(|local| base * *local).collect();
     let inverse_bind: Vec<Mat4> = if part.inverse_bind.len() == part.joint_matrices.len() {
@@ -1692,7 +1692,7 @@ fn static_actor_groups(
         snapshot.player_pos.y,
         snapshot.player_pos.z,
     );
-    let to_world = Mat4::from_translation(origin) * Mat4::from_rotation_y(-snapshot.player_yaw);
+    let to_world = Mat4::from_translation(origin) * Mat4::from_rotation_y(snapshot.player_yaw);
     actor
         .groups
         .iter()
@@ -1771,7 +1771,7 @@ fn place_actor(pose: Vec<Mat4>, snapshot: &SceneSnapshot) -> Vec<Mat4> {
         snapshot.player_pos.y,
         snapshot.player_pos.z,
     );
-    let to_world = Mat4::from_translation(origin) * Mat4::from_rotation_y(-snapshot.player_yaw);
+    let to_world = Mat4::from_translation(origin) * Mat4::from_rotation_y(snapshot.player_yaw);
     pose.into_iter().map(|joint| to_world * joint).collect()
 }
 
