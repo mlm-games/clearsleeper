@@ -976,8 +976,6 @@ fn blit(
     if image.width == 0 || image.height == 0 {
         return;
     }
-    let half_w = rect[2] * 0.5;
-    let half_h = rect[3] * 0.5;
     // The pane's own corner relative to the pivot, and the pivot relative to the
     // pane's box: `J2DPane::makeMatrix` turns the quad about the base position
     // (`J2DPane.cpp:245-257`).
@@ -987,11 +985,14 @@ fn blit(
     let mut min_y = f32::MAX;
     let mut max_x = f32::MIN;
     let mut max_y = f32::MIN;
+    // The quad's corners sit `origin` from the pivot (`J2DPane::makeMatrix`
+    // rotates about the base position, `J2DPane.cpp:244-258` GC / `:243` HD),
+    // not symmetrically around it.
     for corner in [
-        [-half_w, -half_h],
-        [half_w, -half_h],
-        [half_w, half_h],
-        [-half_w, half_h],
+        [-origin[0], -origin[1]],
+        [rect[2] - origin[0], -origin[1]],
+        [rect[2] - origin[0], rect[3] - origin[1]],
+        [-origin[0], rect[3] - origin[1]],
     ] {
         let rx = cos * corner[0] + sin * corner[1];
         let ry = -sin * corner[0] + cos * corner[1];

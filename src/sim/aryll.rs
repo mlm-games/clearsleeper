@@ -1943,7 +1943,7 @@ impl Aryll {
         }
     }
 
-    pub fn demo(&mut self, demo_actor: Option<i32>) -> bool {
+    pub fn demo(&mut self, demo_actor: Option<i32>, demo_shape: Option<u32>) -> bool {
         if demo_actor.unwrap_or(0) == 0 {
             if self.m841 {
                 if self.kind == 3 {
@@ -1970,6 +1970,11 @@ impl Aryll {
             if self.btk_frame >= self.btk_frame_max {
                 self.btk_frame = self.btk_frame_max;
             }
+        }
+        // `ENABLE_SHAPE` writes the telescope scale from the shape id
+        // (`d_a_npc_ls1.cpp:2267-2272` GC, `:1872` HD).
+        if let Some(shape) = demo_shape {
+            self.telescope_scale = if shape == 1 { 1.0 } else { 0.0 };
         }
         self.m841
     }
@@ -2556,7 +2561,7 @@ impl Aryll {
         }
         self.partner_search(others);
         self.check_order(ctx);
-        if !self.demo(ctx.demo_actor) {
+        if !self.demo(ctx.demo_actor, ctx.demo_shape) {
             let mut staff = -1;
             if ctx.text.info.event_run_check() && !ctx.talk_command {
                 staff = self.is_event_entry();
@@ -2692,6 +2697,8 @@ pub struct Ctx<'a> {
     pub present_done: bool,
     pub present_item: u8,
     pub demo_actor: Option<i32>,
+    /// The demo slot's shape id while its shape flag is up (`d_a_npc_ls1.cpp:2267`).
+    pub demo_shape: Option<u32>,
     pub partner_chirp: bool,
     pub partner_odoroki: bool,
     pub scope_zoom: Option<f32>,
@@ -2846,6 +2853,7 @@ pub fn control(
     mut commands: Commands,
     mut world: World,
     mut msg: Msg,
+    demo: Res<super::demo::DemoManager>,
     pad: Res<super::intent::PadButtons>,
     camera: Res<super::camera::Camera>,
     mut scope: Option<ResMut<super::scope::Scope>>,
@@ -2882,6 +2890,12 @@ pub fn control(
             .as_ref()
             .filter(|scope| scope.active)
             .map(|scope| scope.zoom);
+        let demo_shape = (actor.demo_actor_id != 0)
+            .then(|| demo.object().get_actor(actor.demo_actor_id))
+            .flatten()
+            .and_then(|slot| {
+                (slot.check(super::demo::ACTOR_ENABLE_SHAPE) != 0).then(|| slot.shape_id())
+            });
         let mut ctx = Ctx {
             entity,
             pos: actor.pos,
@@ -2896,6 +2910,7 @@ pub fn control(
             present_done: false,
             present_item: ITEM_NONE,
             demo_actor: Some(i32::from(actor.demo_actor_id)),
+            demo_shape,
             partner_chirp: false,
             partner_odoroki: false,
             scope_zoom,
