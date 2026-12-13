@@ -345,6 +345,9 @@ pub struct Morph {
     skeleton: Skeleton,
     joint_count: usize,
     frame_max: f32,
+    /// The ANK1 block's `mAttribute` (`EMode_*`, `J3DAnimation.h:828-834`):
+    /// 2 loops under `J3DFrameCtrl::update` (`J3DAnimation.cpp:171-184`).
+    attribute: u8,
 }
 
 impl Morph {
@@ -356,6 +359,7 @@ impl Morph {
     pub fn parse(data: &[u8], parents: &[u16]) -> Result<Self, BckError> {
         let animation = parse(data)?;
         let start = find_block(data, b"ANK1")?;
+        let attribute = read_u8(data, start + 8)?;
         let frame_max = f32::from(read_i16(data, start + 0x0A)?);
         let skeleton = Skeleton {
             parents: parents
@@ -373,12 +377,17 @@ impl Morph {
             skeleton,
             joint_count: parents.len(),
             frame_max,
+            attribute,
         })
     }
 
     /// `mDoExt_McaMorf::getEndFrame` (`m_Do/m_Do_ext.h:349`) over the `ANK1` frame count.
     pub fn frame_max(&self) -> f32 {
         self.frame_max
+    }
+
+    pub fn attribute(&self) -> u8 {
+        self.attribute
     }
 
     /// `mModel->getAnmMtx(no)` (`J3DModel.h:75`) at `frame`, in joint order: sample every track at
