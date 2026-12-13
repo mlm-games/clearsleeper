@@ -1299,7 +1299,7 @@ pub fn build_frame_with_actor(
                     view.kasumi_color[2],
                     model.tev_regs[1][3],
                 ];
-                model.kcolors[0] = [view.kumo_alpha, 0.0, 0.0, model.kcolors[0][3]];
+                model.kcolors[0] = [view.kumo_alpha, 0.0, 0.0, 0.0];
             });
         }
         draw_mesh(&mut frame, view.sky, 0.0, &|material, model| {
