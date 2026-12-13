@@ -448,6 +448,7 @@ struct Running {
     stage: Stage,
     staffs: Vec<StaffRun>,
     actor: Entity,
+    hind: u16,
     /// [`ActiveEvent::order`] read [`ActiveEvent::ordering`] when it ran, i.e. this is the
     /// actor pass's request: `dComIfGp_event_check` converts it in the next frame, and the
     /// start pass holds a run back for that frame. `false` is an order the manager already
@@ -557,6 +558,18 @@ impl LinkAnms {
 
 impl ActiveEvent {
     pub fn order(&mut self, list: &EventList, index: usize, actor: Entity) -> bool {
+        self.order_with_hind(list, index, actor, 0)
+    }
+
+    /// `dEvt_control_c::order`'s hind flag (`d_event.h:50`): the meter hides a
+    /// widget while the running event carries its bit (`d_meter.cpp:3096`).
+    pub fn order_with_hind(
+        &mut self,
+        list: &EventList,
+        index: usize,
+        actor: Entity,
+        hind: u16,
+    ) -> bool {
         if list.event(index).is_none() {
             return false;
         }
@@ -571,10 +584,17 @@ impl ActiveEvent {
                 stage: Stage::Order,
                 staffs: Vec::new(),
                 actor,
+                hind,
                 requested: self.ordering,
             },
         );
         true
+    }
+
+    /// `dComIfGp_event_checkHind` (`d_com_inf_game.h:3484`): any running event's
+    /// hind bits answer for the flag.
+    pub fn check_hind(&self, flag: u16) -> bool {
+        self.running.iter().any(|running| running.hind & flag != 0)
     }
 
     pub fn stage_of(&self, index: usize) -> Option<Stage> {

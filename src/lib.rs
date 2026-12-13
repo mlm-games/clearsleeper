@@ -1986,10 +1986,11 @@ impl App {
         }
         let new_game = self.pending_slot.is_some();
         self.menu.screen = menus::Screen::Playing;
-        // The scene-change overlap fades the play scene in from black
-        // (`d_s_play.cpp:334-347` sets the fade colour for the change).
+        // The scene-change overlap fades the play scene in from black over 26 frames:
+        // `d_s_play.cpp:334-347` sets the fade colour, `d_ovlp_fade.cpp` FadeIn starts
+        // `startFadeOut(26)` (WWHD `d_ovlp_fade.cpp:89` `mDoGph_startFadeOutHD(26)`).
         if let Some(mut fade) = self.sim.world.get_resource_mut::<sim::fade::Fade>() {
-            fade.fade_out(-1.0 / 72.0, sim::fade::BLACK_COLOR);
+            fade.fade_out(-1.0 / 26.0, sim::fade::BLACK_COLOR);
         }
         if let Some(slot) = self.pending_slot.take() {
             if let Err(e) = self.write_slot(slot) {
@@ -2066,10 +2067,12 @@ impl App {
         let Some(player) = player else {
             return;
         };
+        // Exception events order through `fopAcM_orderOtherEventId` with the
+        // default hind `-1` (`f_op_actor_mng.h:572`, `d_event_manager.cpp:596`).
         self.sim
             .world
             .resource_mut::<sim::event::ActiveEvent>()
-            .order(&list, index, player);
+            .order_with_hind(&list, index, player, 0xFFFF);
     }
 
     /// The opening scene's `execute` runs once a 30 Hz frame (`d_s_open.cpp:67-72`), so its
@@ -2205,7 +2208,8 @@ impl App {
     /// `dMeter_heartMove`/`dMeter_heartDraw` (`d_meter.cpp:1581-1605`) once per tick while the
     /// game is on screen; the canvas is repainted only when the row it draws changed.
     fn step_meter(&mut self) {
-        if self.menu.screen != menus::Screen::Playing || self.intro.is_some() {
+        if self.menu.screen != menus::Screen::Playing || self.intro.is_some() || meter_hidden(self)
+        {
             return;
         }
         let health = *self.sim.world.resource::<sim::health::Health>();
@@ -7068,9 +7072,21 @@ fn title_screen_view(app: &App, ctx: &repose_core::RenderContext) -> repose_core
     Image(Modifier::new().fill_max_size(), handle).image_fit(ImageFit::Contain)
 }
 
+/// The meter hides while the running event carries hind bit 1 (`d_meter.cpp:3096`, the
+/// heart row's gate; exception events carry every bit, `f_op_actor_mng.h:572`).
+fn meter_hidden(app: &App) -> bool {
+    app.sim
+        .world
+        .get_resource::<sim::event::ActiveEvent>()
+        .is_some_and(|active| active.check_hind(1))
+}
+
 /// The retail meter's heart row over the 3D view (`d_meter.cpp`'s `meter1_draw` layers build
 /// the same screen; this composes the hearts it already ports).
 fn meter_hud_view(app: &App, ctx: &repose_core::RenderContext) -> repose_core::View {
+    if meter_hidden(app) {
+        return Spacer();
+    }
     let Some(stage) = app.meter.as_ref() else {
         return Spacer();
     };

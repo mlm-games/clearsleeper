@@ -1031,12 +1031,23 @@ fn blit(
                 sample_nearest(image, s, t)
             };
             let shade = corner(tint, u, v);
-            let alpha = if image.alpha_enabled {
+            let tex_alpha = if image.alpha_enabled {
                 f32::from(texel[3]) / 255.0
             } else {
                 1.0
-            } * (shade[3] / 255.0)
-                * opacity;
+            };
+            // Tinted pictures blend alpha between the black/white colours by the texel
+            // (`J2DPicture::setTevMode`, `J2DPicture.cpp:493`); untinted ones pass the
+            // texel alpha through.
+            let tinted = white != [255, 255, 255, 255]
+                || !(black == [0, 0, 0, 0] || black == [0, 0, 0, 255]);
+            let base_alpha = if tinted {
+                (f32::from(black[3]) + (f32::from(white[3]) - f32::from(black[3])) * tex_alpha)
+                    / 255.0
+            } else {
+                tex_alpha
+            };
+            let alpha = base_alpha * (shade[3] / 255.0) * opacity;
             if alpha <= 0.0 {
                 continue;
             }
