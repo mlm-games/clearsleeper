@@ -1195,9 +1195,11 @@ pub fn follow(camera: &mut Camera, player: &Player, input: &FollowInput) -> bool
     if cache.direction.latitude() > pitch_cap {
         cache.direction.set_latitude(pitch_cap);
     }
-    if std::env::var_os("CS_CAMDBG").is_some() && cache.direction.latitude().degree() > 70.0 {
+    if std::env::var_os("CS_CAMDBG").is_some()
+        && (cache.direction.latitude().degree() > 70.0 || frame < 30)
+    {
         eprintln!(
-            "[camdbg] frame={} lat={} want={} lerp={} pitch_deg={} pitch_target={} lean={} ramp={} ramp_ratio={} charge={} before_lat={} stiff={}",
+            "[camdbg] frame={} lat={} want={} lerp={} pitch_deg={} pitch_target={} lean={} ramp={} ramp_ratio={} charge={} before_lat={} stiff={} center={:?} eye={:?} target={:?} before_r={}",
             frame,
             cache.direction.latitude().degree(),
             latitude.degree(),
@@ -1210,6 +1212,10 @@ pub fn follow(camera: &mut Camera, player: &Player, input: &FollowInput) -> bool
             follow.charge_frames,
             before.latitude().degree(),
             stiff,
+            cache.center,
+            cache.eye,
+            target,
+            before.radius(),
         );
     }
 
