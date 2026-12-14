@@ -1246,6 +1246,28 @@ pub struct PlayerIdle {
     /// blink counter's pattern for every non-demo-tool face
     /// (`playTextureAnime`, `d_a_player_main.cpp:969-986`).
     face_idle: Option<crate::j3d::btp::TexPattern>,
+    /// The demo-to-idle morf (`initOldFrameMorf(0.0f, 0, 0x2A)`,
+    /// `d_a_player_main.cpp:5417-5428` GC): the matrices the last demo pose
+    /// returned and the calls left in the blend, so the bck the demo leaves
+    /// does not snap to the standing pair mid-shot.
+    demo_blend: std::cell::RefCell<Option<(Vec<glam::Mat4>, u32)>>,
+    last_pose: std::cell::RefCell<Vec<glam::Mat4>>,
+    last_demo_stem: std::cell::RefCell<Option<String>>,
+}
+
+fn blend_poses(from: &[glam::Mat4], to: &[glam::Mat4], t: f32) -> Vec<glam::Mat4> {
+    from.iter()
+        .zip(to)
+        .map(|(a, b)| {
+            let (sa, qa, ta) = a.to_scale_rotation_translation();
+            let (sb, qb, tb) = b.to_scale_rotation_translation();
+            glam::Mat4::from_scale_rotation_translation(
+                sa.lerp(sb, t),
+                qa.slerp(qb, t),
+                ta.lerp(tb, t),
+            )
+        })
+        .collect()
 }
 
 impl PlayerIdle {
@@ -1305,6 +1327,8 @@ impl PlayerIdle {
     /// The bck gameplay put the body on. `looping` wraps walk and dash the way the retail move
     /// controller does, while a sword cut holds its last frame like a demo (`d_demo.cpp:229`).
     pub fn pose_named(&self, named: Option<(&str, f32, bool)>, idle_frame: f32) -> Vec<glam::Mat4> {
+        let is_demo =
+            named.is_some_and(|(stem, _, _)| self.demos.iter().any(|(name, _)| name == stem));
         let posed = named.and_then(|(stem, frame, looping)| {
             self.gameplay
                 .iter()
@@ -1319,7 +1343,45 @@ impl PlayerIdle {
                     morph.joint_matrices(frame)
                 })
         });
-        posed.unwrap_or_else(|| self.pose(idle_frame))
+        let mut result = posed.unwrap_or_else(|| self.pose(idle_frame));
+        // `DEMO_INIT_WAIT_e` morphs back to `ANM_WAITS` over 0x2A player
+        // frames (`initOldFrameMorf`, `d_a_player_main.cpp:5423` GC /
+        // `d_a_player_main_01.cpp:2415` HD) instead of snapping: the first
+        // idle call after a demo stem blends from the pose just returned.
+        if named.is_none()
+            && self.last_demo_stem.borrow().is_some()
+            && self.demo_blend.borrow().is_none()
+        {
+            *self.demo_blend.borrow_mut() = Some((self.last_pose.borrow().clone(), 21));
+        }
+        if is_demo {
+            *self.demo_blend.borrow_mut() = None;
+        }
+        let blend_step = {
+            let mut slot = self.demo_blend.borrow_mut();
+            match slot.as_mut() {
+                Some((from, left)) if *left > 0 => {
+                    let t = 1.0 - f32::from(*left) / 21.0;
+                    let blended = blend_poses(from, &result, t);
+                    *left -= 1;
+                    if *left == 0 {
+                        *slot = None;
+                    }
+                    Some(blended)
+                }
+                _ => None,
+            }
+        };
+        if let Some(blended) = blend_step {
+            result = blended;
+        }
+        *self.last_pose.borrow_mut() = result.clone();
+        *self.last_demo_stem.borrow_mut() = if is_demo {
+            named.map(|(stem, _, _)| stem.to_owned())
+        } else {
+            None
+        };
+        result
     }
 
     /// The demo archive's texture pattern for a stem, resolved against the
@@ -1426,6 +1488,9 @@ pub fn load_link_idle(mesh: &crate::j3d::bdl::RoomMesh) -> Option<PlayerIdle> {
         gameplay,
         demo_btps,
         face_idle,
+        demo_blend: std::cell::RefCell::new(None),
+        last_pose: std::cell::RefCell::new(Vec::new()),
+        last_demo_stem: std::cell::RefCell::new(None),
     })
 }
 
