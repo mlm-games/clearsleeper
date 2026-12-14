@@ -1361,7 +1361,7 @@ impl PlayerIdle {
             let mut slot = self.demo_blend.borrow_mut();
             match slot.as_mut() {
                 Some((from, left)) if *left > 0 => {
-                    let t = 1.0 - f32::from(*left) / 21.0;
+                    let t = 1.0 - (*left as f32) / 21.0;
                     let blended = blend_poses(from, &result, t);
                     *left -= 1;
                     if *left == 0 {
