@@ -23,6 +23,12 @@ pub fn ground_check(collision: Option<Res<Collision>>, mut players: Query<&mut P
         };
         if let Some(surface) = surface {
             if player.pos.y <= surface {
+                if surface - player.pos.y > 50.0 && std::env::var_os("CS_POS_TRACE").is_some() {
+                    eprintln!(
+                        "[pos-trace] ground_check snap-up {} -> {surface}",
+                        player.pos.y
+                    );
+                }
                 player.pos.y = surface;
                 player.speed_y = 0.0;
             }

@@ -2468,6 +2468,12 @@ impl Ba1 {
         // `current.pos`/`old.pos` and both angles (`d_a_player_main.cpp:13021-13040`)
         // and nothing else - the port's `Player` has no separate shape angle.
         if let Some(player) = ctx.player.as_deref_mut() {
+            if std::env::var_os("CS_POS_TRACE").is_some() {
+                eprintln!(
+                    "[pos-trace] ba1 ev_player_init ba1={:?} angle={:?} target={target:?} yaw={yaw}",
+                    ctx.pos, ctx.angle
+                );
+            }
             player.pos = target;
             player.yaw = from_s16(yaw);
         }
