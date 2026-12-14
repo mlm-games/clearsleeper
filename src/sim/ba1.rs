@@ -3059,6 +3059,7 @@ pub fn control(
             clear_count,
             archive,
         };
+        let demo_accept = world.active.demo_accept(entity);
         let mut ctx = Ctx {
             entity,
             proc_id,
@@ -3081,7 +3082,7 @@ pub fn control(
             next: &mut *world.next,
             text: &mut text,
             attention: world.attention.chk_attention(entity),
-            demo_accept: world.active.demo_accept(entity),
+            demo_accept,
             talk_command: pad.trig.a && !event_running && talk_target == Some(entity),
             talk_xy: false,
             present_done: false,

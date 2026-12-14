@@ -2896,6 +2896,7 @@ pub fn control(
             .and_then(|slot| {
                 (slot.check(super::demo::ACTOR_ENABLE_SHAPE) != 0).then(|| slot.shape_id())
             });
+        let demo_accept = world.active.demo_accept(entity);
         let mut ctx = Ctx {
             entity,
             pos: actor.pos,
@@ -2905,7 +2906,7 @@ pub fn control(
             select_item: [ITEM_NONE; ITEM_BUTTON_COUNT],
             frame,
             attention: msg.attention.chk_attention(entity),
-            demo_accept: world.active.demo_accept(entity),
+            demo_accept,
             talk_xy: false,
             present_done: false,
             present_item: ITEM_NONE,
