@@ -868,7 +868,12 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         .world
                         .get_resource::<sim::fade::Fade>()
                         .map(|fade| (fade.is_fade(), fade.rate(), fade.color()));
-                    let aryll: Vec<(glam::Vec3, i8, u8, f32)> = app
+                    let lock_dbg = app
+                        .sim
+                        .world
+                        .get_resource::<sim::lock::Lock>()
+                        .map(|lock| (lock.state, lock.target, lock.lockon_target(0)));
+                    let aryll: Vec<(glam::Vec3, i8, u8, f32, i8, i8, bool)> = app
                         .sim
                         .world
                         .iter_entities()
@@ -881,6 +886,11 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                                 entity
                                     .get::<sim::aryll::Aryll>()
                                     .map_or(-1.0, |a| a.telescope_scale),
+                                entity.get::<sim::aryll::Aryll>().map_or(-99, |a| a.stt),
+                                entity.get::<sim::aryll::Aryll>().map_or(-99, |a| a.order),
+                                entity
+                                    .get::<sim::aryll::Aryll>()
+                                    .map_or(false, |a| a.order_talk),
                             ))
                         })
                         .collect();
@@ -897,7 +907,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         Some((actor.pos, modeled))
                     });
                     eprintln!(
-                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} cam_state={cam_state:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?} aryll={aryll:?} player={player_dbg:?} player_anm={player_anm_dbg:?} pirates={pirates:?}",
+                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} cam_state={cam_state:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?} aryll={aryll:?} lock={lock_dbg:?} player={player_dbg:?} player_anm={player_anm_dbg:?} pirates={pirates:?}",
                         app.menu.screen
                     );
                 }
