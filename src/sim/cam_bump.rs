@@ -141,12 +141,19 @@ fn comp_wall_margin(solid: Option<&Collision>, origin: Vec3, point: Vec3, radius
     }
 }
 
-/// `dCamera_c::groundHeight`, `d_camera.cpp:1985-2006`: the higher of the object-layer and
-/// the camera-layer ground cross, or the query's own height when neither has ground. The
-/// port has the one ground query where retail has the pair.
+/// `dCamera_c::groundHeight`, `d_camera.cpp:1985-2006` (GC) / `d_camera_bg.cpp:658` (HD):
+/// the higher of the object-layer and camera-layer ground crosses at `pos`, or the query's
+/// own height when neither has ground. A ground cross searches *below* its point
+/// (`cBgW::GroundCrossRp`, `c_bg_w.cpp:515`), so the port probes from just above `pos`
+/// rather than taking the highest surface in the column.
 pub fn ground_height(pos: Vec3, solid: Option<&Collision>) -> f32 {
+    let Some(solid) = solid else {
+        return pos.y;
+    };
+    let probe = pos + Vec3::Y * super::ground::GROUND_PROBE;
     solid
-        .and_then(|solid| solid.ground_at(pos.x, pos.z))
+        .ground_cross_below(probe)
+        .map(|hit| hit.height)
         .unwrap_or(pos.y)
 }
 
@@ -156,7 +163,11 @@ pub fn ground_height(pos: Vec3, solid: Option<&Collision>) -> f32 {
 /// `d_camera.cpp:2370-2378` has no port equivalent and is left out.
 pub fn water_surface_height(pos: Vec3, solid: Option<&Collision>, sea: Option<&Sea>) -> f32 {
     let mut height = f32::NEG_INFINITY;
-    if let Some(ground) = solid.and_then(|solid| solid.ground_at(pos.x, pos.z)) {
+    if let Some(ground) = solid.and_then(|solid| {
+        solid
+            .ground_cross_below(pos + Vec3::Y * super::ground::GROUND_PROBE)
+            .map(|hit| hit.height)
+    }) {
         if ground + 5.0 > pos.y {
             height = ground + 5.0;
         }
@@ -347,7 +358,21 @@ impl Camera {
     ) {
         let head = player.pos + Vec3::new(0.0, player_height, 0.0);
         let head_ground = ground_height(head, solid);
-        let floor = ground_height(player.pos, solid);
+        // `checkGroundInfo`'s floor channel (`mBG.m00`, `d_camera.cpp:2661-2713` GC):
+        // the cross starts at the feet, raised to the roof height when a roof stands
+        // over them, so m354 is the floor under the roof rather than the roof itself.
+        let floor = solid
+            .and_then(|solid| {
+                let start_y = solid
+                    .roof_chk(player.pos)
+                    .map(|roof| roof.height)
+                    .filter(|&roof_y| player.pos.y < roof_y)
+                    .unwrap_or(player.pos.y + super::ground::GROUND_PROBE);
+                solid
+                    .ground_cross_below(Vec3::new(player.pos.x, start_y, player.pos.z))
+                    .map(|hit| hit.height)
+            })
+            .unwrap_or(player.pos.y);
 
         self.bump.head_ground = head_ground;
         self.bump.floor = floor;
