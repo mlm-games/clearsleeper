@@ -749,7 +749,7 @@ impl Probe<'_> {
 
     /// `getSlidePolygon`, `main.cpp:6700`: the ground polygon the slide states run on.
     fn slide(&self, pos: Vec3) -> Option<Slide> {
-        let poly = self.collision?.slide_polygon(pos.x, pos.z)?;
+        let poly = self.collision?.slide_polygon(pos)?;
         Some(Slide {
             height: poly.height,
             normal: poly.normal,

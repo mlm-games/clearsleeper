@@ -1132,12 +1132,12 @@ impl Collision {
         })
     }
 
-    /// `getSlidePolygon`, `main.cpp:3995`: the ground polygon the slide states run on, which is
-    /// the one whose special code is [`SpecialCode::Slide`] and whose ground code is not
-    /// [`GroundCode::TooSteep`]. `main.cpp:4900` and `main.cpp:4902` enter the front and back
-    /// slides off its normal.
-    pub fn slide_polygon(&self, x: f32, z: f32) -> Option<GroundHit> {
-        let hit = self.ground_cross(x, z)?;
+    /// `getSlidePolygon`, `main.cpp:3992-4004` (GC) / `d_a_player_main_02.cpp:487-497` (HD):
+    /// the polygon the accessor's own ground check found (`mAcch.m_gnd`), gated on the ground
+    /// hit landing, whose special code is [`SpecialCode::Slide`] and whose ground code is not
+    /// [`GroundCode::TooSteep`] - not the highest polygon in the column.
+    pub fn slide_polygon(&self, pos: Vec3) -> Option<GroundHit> {
+        let hit = self.ground_cross_below(pos + Vec3::Y * super::ground::GROUND_PROBE)?;
         let codes = self.codes.get(hit.tri)?;
         (codes.special == SpecialCode::Slide && codes.ground != GroundCode::TooSteep).then_some(hit)
     }

@@ -2992,7 +2992,9 @@ pub fn control(
     // nothing to step, which also keeps the per-step actor sweep below off the frame.
     if demo.cur_file.is_none() {
         link_anm.apply(None, false, None, None);
-        player_shape.0 = 0;
+        // The demo shape is a persistent toggle, not a per-demo value: retail swaps the
+        // casual linktex when the slot's shape differs and never clears it at demo end
+        // (`d_a_player_main.cpp:10345-10363` GC, casual flag `d_a_player_main_04b.cpp:4142` HD).
         return;
     }
     let mut rows = actor_rows(&mut actors);
