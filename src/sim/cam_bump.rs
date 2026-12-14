@@ -398,8 +398,10 @@ impl Camera {
         } else {
             cache.center
         };
+        // `Run` copies the cache centre (floor-clamped) every frame
+        // (`d_camera.cpp:1041-1055` GC); only the eye/direction pair carries over.
+        self.bump.center = center;
         if self.bump.direction.radius() == 0.0 {
-            self.bump.center = center;
             self.bump.eye = cache.eye;
             self.bump.direction = cache.direction;
         }
