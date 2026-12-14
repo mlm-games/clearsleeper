@@ -2875,6 +2875,14 @@ pub fn apply_transform(actor: &mut Actor, demo: &DemoActor, mask: u16) -> u8 {
 pub fn apply_player_transform(player: &mut Player, demo: &DemoActor) -> bool {
     let flags = demo.check(ACTOR_ENABLE_TRANS | ACTOR_ENABLE_ROTATE) as u8;
     if flags & ACTOR_ENABLE_TRANS as u8 != 0 {
+        if std::env::var_os("CS_POS_TRACE").is_some() && (player.pos - demo.trans()).length() > 50.0
+        {
+            eprintln!(
+                "[pos-trace] demo apply_player_transform {:?} -> {:?}",
+                player.pos,
+                demo.trans()
+            );
+        }
         player.pos = demo.trans();
     }
     if flags & ACTOR_ENABLE_ROTATE as u8 != 0 {

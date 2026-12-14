@@ -1550,6 +1550,12 @@ fn slide_tick(player: &mut Player, probe: &Probe, back: bool) -> Option<(Proc, M
     let step = facing(player.yaw) * player.speed;
     player.pos.x += step.x;
     player.pos.z += step.z;
+    if std::env::var_os("CS_POS_TRACE").is_some() && (player.pos.y - slide.height).abs() > 50.0 {
+        eprintln!(
+            "[pos-trace] slide snap {} -> {}",
+            player.pos.y, slide.height
+        );
+    }
     player.pos.y = slide.height;
     player.speed_y = 0.0;
     None
@@ -1674,6 +1680,9 @@ fn crawl_corner_tick(
 /// speed killed.
 fn stand_on_ledge(player: &mut Player, state: &MoveState, stand: Option<Vec3>) {
     if let Some(stand) = stand {
+        if std::env::var_os("CS_POS_TRACE").is_some() {
+            eprintln!("[pos-trace] stand_on_ledge {:?} -> {stand:?}", player.pos);
+        }
         player.pos = stand;
     }
     player.face = from_s16(state.wall_yaw.wrapping_add(-0x8000));

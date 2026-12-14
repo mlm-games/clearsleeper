@@ -428,6 +428,9 @@ fn backjump_tick(
     if let Some(surface) = surface
         && player.pos.y <= surface
     {
+        if surface - player.pos.y > 50.0 && std::env::var_os("CS_POS_TRACE").is_some() {
+            eprintln!("[pos-trace] backjump snap {} -> {surface}", player.pos.y);
+        }
         player.pos.y = surface;
         player.speed_y = 0.0;
         player.speed = 0.0;
@@ -459,6 +462,12 @@ fn slowfall_tick(
     if let Some(surface) = surface
         && player.pos.y <= surface
     {
+        if surface - player.pos.y > 50.0 && std::env::var_os("CS_POS_TRACE").is_some() {
+            eprintln!(
+                "[pos-trace] walk snap {} -> {surface} pos={:?}",
+                player.pos.y, player.pos
+            );
+        }
         player.pos.y = surface;
         player.speed_y = 0.0;
         partner.demo_landed = true;

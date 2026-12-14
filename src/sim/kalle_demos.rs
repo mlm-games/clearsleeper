@@ -561,6 +561,9 @@ impl Env<'_> {
         if !self.event_run {
             return;
         }
+        if std::env::var_os("CS_POS_TRACE").is_some() {
+            eprintln!("[pos-trace] kalle place {:?} -> {pos:?}", self.player.pos);
+        }
         self.player.pos = pos;
         self.player.face = from_s16(angle);
         self.player.yaw = from_s16(angle);
