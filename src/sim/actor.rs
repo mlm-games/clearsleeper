@@ -42,6 +42,11 @@ pub struct Actor {
     /// the two a correction pair early-outs on, and the reference's own player and boat take 120
     /// and 0xF0. `super::weight` holds the per-process values this starts from.
     pub weight_uc: u8,
+    /// `attention_info.distances[fopAc_Attn_TYPE_TALK_e]`, the dist-table row
+    /// the attention judge weighs this actor by (`d_attention.cpp:350-362`):
+    /// the battle row 5 unless the actor's profile names another (`Ls1` 0xA9,
+    /// `d_a_npc_ls1.cpp:297-298`; `Ba1` 0x1B, `d_a_npc_ba1.cpp:194`).
+    pub attn_index: u8,
     /// `cCcD_ObjCo::ChkNoCrr` (`c_cc_d.h:493`) reading `cCcD_CoSPrm_NoCrr_e` (`c_cc_d.h:57`) on the
     /// process's own collision body, which `dCcS::SetPosCorrect` (`d_cc_s.cpp:237`) returns on for
     /// either side of the pair, before any weight is read. `super::weight` names the processes
@@ -76,6 +81,7 @@ impl Default for Actor {
             steal_item_bit_no: 0,
             steal_item_left: 0,
             weight_uc: 100,
+            attn_index: 5,
             no_crr: false,
             demo_actor_id: 0,
         }

@@ -509,6 +509,11 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         // `wwhd_src/f_op/f_op_actor.cpp:192`), so a placed actor's model
         // faces its authored yaw before any system turns it.
         shape_angle: source.angle,
+        attn_index: match source.name.as_str() {
+            "Ls1" => 0xA9,
+            "Ba1" => 0x1B,
+            _ => 5,
+        },
         scale: Vec3::from_array(source.scale),
         set_id: source.set_id,
         room: source.room,

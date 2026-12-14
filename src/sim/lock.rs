@@ -58,11 +58,11 @@ struct DistTbl {
     m_front_angle_check_bits: u32,
 }
 
-/// The one row the port uses. The port's actors carry no `attention_info`, so it has no
-/// per-actor distance to read, and the row it already spelled out is the battle row at
-/// `d_att_dist.cpp:15`: a reach of 150, a release reach of 200, a height window of a
-/// hundred either way, a weight divisor of two and the front-angle bits that keep a
-/// target inside forty-five degrees of the player's facing.
+/// The battle row at `d_att_dist.cpp:15`, the default every actor without a
+/// profile row of its own weighs by: a reach of 150, a release reach of 200,
+/// a height window of a hundred either way, a weight divisor of two and the
+/// front-angle bits that keep a target inside forty-five degrees of the
+/// player's facing.
 const ROW: DistTbl = DistTbl {
     m_dist_xz_max: 150.0,
     m_dist_xz_max_release: 200.0,
@@ -72,6 +72,34 @@ const ROW: DistTbl = DistTbl {
     m_weight_divisor: 2.0,
     m_front_angle_check_bits: 0x0011,
 };
+
+/// The dist-table row an actor's talk distance index names
+/// (`d_att_dist.cpp`): `Ls1`'s 0xA9 (`d_a_npc_ls1.cpp:297-298` GC, HD
+/// `d_a_npc_ls1.cpp:595-597`) and `Ba1`'s 0x1B (`d_a_npc_ba1.cpp:194`) are the
+/// talk rows the profiles in play carry; everything else keeps the battle row.
+fn dist_row(index: u8) -> DistTbl {
+    match index {
+        0xA9 => DistTbl {
+            m_dist_xz_max: 200.0,
+            m_dist_xz_max_release: 200.0,
+            m_dist_xz_angle_adjust: 0.0,
+            m_delta_y_max: 300.0,
+            m_delta_y_min: -300.0,
+            m_weight_divisor: 1.0,
+            m_front_angle_check_bits: 0x0004,
+        },
+        0x1B => DistTbl {
+            m_dist_xz_max: 600.0,
+            m_dist_xz_max_release: 700.0,
+            m_dist_xz_angle_adjust: 0.0,
+            m_delta_y_max: 300.0,
+            m_delta_y_min: -300.0,
+            m_weight_divisor: 1.0,
+            m_front_angle_check_bits: 0x0004,
+        },
+        _ => ROW,
+    }
+}
 
 /// `dAttention_c::LockState`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -263,17 +291,18 @@ impl Lock {
         };
         let (weight, distance, angle1, angle2) = measure(player, actor);
         if weight <= 0.0 {
-            if check_front_of_player(ROW.m_front_angle_check_bits, angle1, angle2) {
+            let row = dist_row(actor.attn_index);
+            if check_front_of_player(row.m_front_angle_check_bits, angle1, angle2) {
                 return false;
             }
             if !check_distance(
                 player.pos,
                 angle1,
                 actor.pos,
-                ROW.m_dist_xz_max_release,
-                ROW.m_dist_xz_angle_adjust,
-                ROW.m_delta_y_max,
-                ROW.m_delta_y_min,
+                row.m_dist_xz_max_release,
+                row.m_dist_xz_angle_adjust,
+                row.m_delta_y_max,
+                row.m_delta_y_min,
             ) {
                 return false;
             }
@@ -392,19 +421,20 @@ fn measure(player: &Player, actor: &Actor) -> (f32, f32, i16, i16) {
     let distance = delta.length();
     let angle1 = azimuth(delta).wrapping_sub(to_s16(player.face));
     let angle2 = azimuth(player.pos - actor.pos).wrapping_sub(actor.shape_angle[1]);
-    let weight = if check_front_of_player(ROW.m_front_angle_check_bits, angle1, angle2)
+    let row = dist_row(actor.attn_index);
+    let weight = if check_front_of_player(row.m_front_angle_check_bits, angle1, angle2)
         || !check_distance(
             player.pos,
             angle1,
             actor.pos,
-            ROW.m_dist_xz_max,
-            ROW.m_dist_xz_angle_adjust,
-            ROW.m_delta_y_max,
-            ROW.m_delta_y_min,
+            row.m_dist_xz_max,
+            row.m_dist_xz_angle_adjust,
+            row.m_delta_y_max,
+            row.m_delta_y_min,
         ) {
         0.0
     } else {
-        distance_weight(distance, angle1, WEIGHT_RATIO) / ROW.m_weight_divisor
+        distance_weight(distance, angle1, WEIGHT_RATIO) / row.m_weight_divisor
     };
     (weight, distance, angle1, angle2)
 }
