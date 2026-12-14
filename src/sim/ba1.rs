@@ -96,8 +96,8 @@ use crate::text::msgbox::Msg2Box;
 use crate::text::msgbox1::Msg1Box;
 use crate::text::msgget::MsgArchive;
 use crate::text::msgproc::{
-    DA_EVT_MODE_NONE, FPC_M_ERROR_PROCESS_ID, FPC_NM_MSG, FPC_NM_MSG2, MsgGameInfo, MsgProcs,
-    fop_msgm_message_set, fop_msgm_message_set_actor,
+    DA_EVT_MODE_NONE, FPC_M_ERROR_PROCESS_ID, FPC_NM_MSG, FPC_NM_MSG2, MsgFlags, MsgGameInfo,
+    MsgProcs, fop_msgm_message_set, fop_msgm_message_set_actor,
 };
 use crate::text::{
     STATUS_BOX_CLOSED, STATUS_MSG_CONTINUES, STATUS_MSG_DESTROYED, STATUS_MSG_DISPLAYED,
@@ -2866,6 +2866,7 @@ fn player_eye_pos(ctx: &Ctx, offset_y: f32) -> Vec3 {
 pub struct Text<'a> {
     pub procs: &'a mut MsgProcs,
     pub info: &'a mut MsgGameInfo,
+    pub flags: &'a mut MsgFlags,
     pub one: &'a mut Msg1Box,
     pub two: &'a mut Msg2Box,
     pub clear_count: u8,
@@ -3008,6 +3009,7 @@ pub struct World<'w> {
 pub struct Msg<'w, 's> {
     pub procs: ResMut<'w, MsgProcs>,
     pub info: ResMut<'w, MsgGameInfo>,
+    pub flags: ResMut<'w, MsgFlags>,
     pub one: ResMut<'w, Msg1Box>,
     pub two: ResMut<'w, Msg2Box>,
     pub text_flags: Res<'w, TextFlags>,
@@ -3057,6 +3059,7 @@ pub fn control(
         let mut text = Text {
             procs: &mut msg.procs,
             info: &mut msg.info,
+            flags: &mut msg.flags,
             one: &mut msg.one,
             two: &mut msg.two,
             clear_count,
