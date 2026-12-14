@@ -544,7 +544,17 @@ pub fn track(
         .as_ref()
         .and_then(|lock| lock.lockon_target(0))
         .and_then(|entity| locked.get(entity).ok())
-        .map(|actor| actor.eye);
+        .map(|actor| {
+            if actor.eye.length_squared() > 1.0 {
+                actor.eye
+            } else {
+                Vec3::new(
+                    actor.old.pos.x,
+                    actor.old.pos.y + 115.0 * actor.scale.y.max(0.1),
+                    actor.old.pos.z,
+                )
+            }
+        });
     let demo_camera = demo.as_deref().is_some_and(|demo| demo.camera().is_some());
     let talk_active = talk_eye.is_some()
         && !demo_camera
