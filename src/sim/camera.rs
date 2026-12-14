@@ -493,6 +493,7 @@ pub fn track(
     mut events: Option<ResMut<super::event_manager::EventManager>>,
     mut paths: ResMut<super::cam_event::SplinePaths>,
     demo: Option<Res<super::demo::DemoManager>>,
+    text: Option<Res<crate::text::driver::TextDriver>>,
     mut camera: ResMut<Camera>,
 ) {
     let Some(player) = players.iter().next() else {
@@ -539,6 +540,25 @@ pub fn track(
         0.0
     };
     camera.yaw_trim += SAngle::from_degrees(orbit_delta + turn);
+    let talk_eye = lock
+        .as_ref()
+        .and_then(|lock| lock.lockon_target(0))
+        .and_then(|entity| locked.get(entity).ok())
+        .map(|actor| actor.eye);
+    let demo_camera = demo.as_deref().is_some_and(|demo| demo.camera().is_some());
+    let talk_active = talk_eye.is_some()
+        && !demo_camera
+        && (event_camera || text.as_ref().is_some_and(|text| text.live));
+    if talk_active
+        && camera.mode != 3
+        && TYPES
+            .get(camera.cam_type)
+            .is_some_and(|kind| kind.styles[3] >= 0)
+    {
+        camera.set_style(camera.cam_type, 3);
+    } else if !talk_active && camera.mode == 3 {
+        camera.set_style(camera.cam_type, 0);
+    }
     camera.ground_pass(player, solid.as_deref(), &status, PLAYER_HEIGHT);
     camera.run_engine(
         player,
@@ -559,6 +579,7 @@ pub fn track(
                 truth: lock.as_ref().is_none_or(|lock| lock.lockon_truth()),
                 focus: false,
             },
+            talk_eye,
         },
         paths.as_mut(),
         events.as_deref_mut(),

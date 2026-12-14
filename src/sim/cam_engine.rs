@@ -86,6 +86,8 @@ pub struct EngineInput<'a> {
     pub cstick: Vec2,
     pub collision: Option<&'a Collision>,
     pub lockon: LockInput,
+    /// `eyePos` of the lock-on target, the speaker the talk engine frames against.
+    pub talk_eye: Option<Vec3>,
 }
 
 /// `dCamera_c::mWork.crawl`, `d_camera.h:350-361`. The tag `m378` and the spare `m39A` bytes are

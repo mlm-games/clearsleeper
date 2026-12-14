@@ -420,6 +420,7 @@ pub struct State {
     pub hookshot: Hookshot,
     pub manual: Manual,
     pub ride: Ride,
+    pub talk: Talk,
 }
 
 impl Default for State {
@@ -429,33 +430,218 @@ impl Default for State {
             hookshot: Hookshot::default(),
             manual: Manual::default(),
             ride: Ride::default(),
+            talk: Talk::default(),
         }
     }
 }
 
-/// `dCamera_c::talktoCamera`, `sibling d_camera.cpp:5199-6769`.
-///
-/// Nothing of the body is ported and the engine settles and declines, which is what its own
-/// guard at `sibling d_camera.cpp:5296-5299` does when either of the two actors it frames between is
-/// missing. That guard is the whole of what the port can answer, because every line below it
-/// reaches one of those two actors:
-///
-/// - The listener and the speaker themselves. `sibling d_camera.cpp:5276-5286` picks them from the
-///   message camera, from the running event camera's staff, or from the player and its lock-on
-///   target, and `sibling d_camera.cpp:5316-5320` then reads the speaker's own name to pick between the
-///   cut arms. The port has a lock-on position and nothing else: no second actor, no message
-///   camera, no event staff and no actor names.
-/// - The attention point, position, eye point, base point, facing and attention radius of each.
-///   `relationalPos2` at `sibling d_camera.cpp:117-142` takes an explicit camera yaw, `relationalPos` at
-///   `:2348-2374` reads the eye's own, and `talkEyePos` and `talkBasePos` behind the cut arms
-///   from `sibling d_camera.cpp:5691-6600` read the rest.
-/// - The message camera's cut number, which `getMsgCmdCut` answers from the message system and
-///   which chooses between those cut arms.
-/// - The thirty-six step search at `sibling d_camera.cpp:5572-5625` and the eighteen step searches
-///   inside the cut arms, which need an actor collision the port does not query.
-pub fn talkto(camera: &mut Camera, _player: &Player, _input: &EngineInput<'_>) -> bool {
-    camera.settled = true;
-    false
+/// `TalkWork`, the members `talktoCamera`'s cut-0 arm touches (`d_camera.cpp:3952`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Talk {
+    pub age: i32,
+    pub side: i32,
+    pub frames: i32,
+    pub budget: f32,
+    pub radius: f32,
+    pub fovy: f32,
+    pub latitude: f32,
+    pub globe: SGlobe,
+    pub center: Vec3,
+}
+
+impl Default for Talk {
+    fn default() -> Self {
+        Self {
+            age: 0,
+            side: -1,
+            frames: 20,
+            budget: 0.0,
+            radius: 0.0,
+            fovy: 0.0,
+            latitude: 0.0,
+            globe: SGlobe::new(0.0, SAngle::ZERO, SAngle::ZERO),
+            center: Vec3::ZERO,
+        }
+    }
+}
+
+/// `dCamera_c::talktoCamera` cut 0, `d_camera.cpp:3952-4214` (non-event arm): the two-shot
+/// between the player and its lock-on speaker, eased over twenty frames. The listener and
+/// speaker attention points take their heights from the eye points, as the target writes
+/// them. The numbered close-up cuts and the actor-collision arm of the step search are not
+/// carried; the message cut number is not published to the camera yet, so cut 0 always runs.
+pub fn talkto(camera: &mut Camera, player: &Player, input: &EngineInput<'_>) -> bool {
+    let Some(speaker_eye) = input.talk_eye else {
+        camera.settled = true;
+        return false;
+    };
+    let listener_attn = Vec3::new(player.pos.x, player.pos.y + PLAYER_HEIGHT, player.pos.z);
+    let speaker_attn = speaker_eye;
+    let val_radius = camera.val(param::UNK10);
+    let val_fovy = camera.val(param::FOVY_BASE);
+    let val_latitude = camera.val(param::UNK15);
+    let offset = Vec3::new(
+        camera.val(param::UNK1),
+        camera.val(param::CENTER_HEIGHT_BASE),
+        camera.val(param::UNK0),
+    );
+    let val3 = camera.val(param::UNK3);
+    let long_max_deg = camera.val(param::LOCKON_LONGITUDE_MAX);
+    let lat_min = SAngle::from_degrees(camera.val(param::LOCKON_LATITUDE_MIN));
+    let lat_max = SAngle::from_degrees(camera.val(param::LOCKON_LATITUDE_MAX));
+    let cache = &mut camera.view_cache;
+    if camera.setup_age == 0 {
+        let talk = &mut camera.work.tp.talk;
+        talk.age = 0;
+        talk.side = -1;
+        talk.frames = 20;
+        talk.radius = val_radius;
+        talk.fovy = val_fovy;
+        talk.latitude = val_latitude;
+        talk.center = relational_pos(
+            listener_attn,
+            speaker_attn,
+            offset,
+            SAngle::from_radians(player.face),
+            cache.direction.longitude(),
+        );
+        let to_eye = cache.eye - talk.center;
+        let chosen_u = SAngle::from_radians(to_eye.x.atan2(to_eye.z));
+        let rel = SGlobe::from_xyz(listener_attn - speaker_attn);
+        let mut globe = cache.direction;
+        globe.set_radius(talk.radius);
+        let long_max = SAngle::from_degrees(long_max_deg);
+        let long_min = SAngle::from_degrees(180.0) - long_max;
+        let mut delta = chosen_u - rel.longitude();
+        if delta > long_min {
+            delta = long_min;
+        }
+        if delta > SAngle::ZERO && delta < long_max {
+            delta = long_max;
+        }
+        if delta < -long_min {
+            delta = -long_min;
+        }
+        if delta < SAngle::ZERO && delta > -long_max {
+            delta = -long_max;
+        }
+        globe.set_longitude(rel.longitude() + delta);
+        let lat = rel.latitude() * ((rel.longitude() - chosen_u).cos() + 0.1) * val3
+            + SAngle::from_degrees(talk.latitude);
+        let lat = if lat > lat_max {
+            lat_max
+        } else if lat < lat_min {
+            lat_min
+        } else {
+            lat
+        };
+        globe.set_latitude(lat);
+        let step = if rel.longitude() - globe.longitude() > SAngle::ZERO {
+            SAngle::from_degrees(10.0)
+        } else {
+            SAngle::from_degrees(-10.0)
+        };
+        for _ in 0..36 {
+            let cur = globe.longitude() - rel.longitude();
+            if cur.degree().abs() < 10.0 {
+                globe.set_longitude(globe.longitude() + step);
+                continue;
+            }
+            let mut eye = talk.center + globe.to_xyz();
+            if eye.y < player.pos.y {
+                eye.y = player.pos.y + 10.0;
+                globe = SGlobe::from_xyz(eye - talk.center);
+            }
+            let blocked = input.collision.is_some_and(|solid| {
+                solid.line_cross(listener_attn, eye).is_some()
+                    || solid.line_cross(speaker_attn, eye).is_some()
+                    || solid.line_cross(talk.center, eye).is_some()
+            });
+            if !blocked {
+                break;
+            }
+            globe.set_longitude(globe.longitude() + step);
+            globe.set_latitude(lat);
+        }
+        talk.budget = (talk.frames * (talk.frames + 1) / 2) as f32;
+        let eye = talk.center + globe.to_xyz();
+        let insight = radius_in_sight(talk.center, eye, listener_attn, speaker_attn, talk.fovy);
+        if insight > 0.0 {
+            globe.set_radius(globe.radius() + insight);
+        }
+        if talk.side == -1 {
+            talk.side = if rel.longitude() - globe.longitude() > SAngle::ZERO {
+                0
+            } else {
+                1
+            };
+        }
+        talk.globe = globe;
+    }
+    let talk = &mut camera.work.tp.talk;
+    if camera.settled {
+        cache.center = talk.center;
+        cache.direction = talk.globe;
+        cache.eye = cache.center + talk.globe.to_xyz();
+        cache.fovy = talk.fovy;
+        talk.age += 1;
+        return true;
+    }
+    let remain = (talk.frames - talk.age) as f32;
+    let t = remain / talk.budget;
+    cache.center += (talk.center - cache.center) * t;
+    let dir = &mut cache.direction;
+    dir.set_radius(dir.radius() + (talk.globe.radius() - dir.radius()) * t);
+    dir.set_latitude(dir.latitude() + (talk.globe.latitude() - dir.latitude()) * t);
+    dir.set_longitude(dir.longitude() + (talk.globe.longitude() - dir.longitude()) * t);
+    cache.eye = cache.center + dir.to_xyz();
+    cache.fovy += (talk.fovy - cache.fovy) * t;
+    talk.budget -= remain;
+    if talk.age >= talk.frames - 1 {
+        camera.settled = true;
+    }
+    talk.age += 1;
+    camera.settled
+}
+
+/// `dCamera_c::relationalPos` four-argument form, `d_camera.cpp:1824-1844`.
+fn relational_pos(
+    listener: Vec3,
+    speaker: Vec3,
+    offset: Vec3,
+    listener_facing: SAngle,
+    view_longitude: SAngle,
+) -> Vec3 {
+    let mid = listener + (speaker - listener) * 0.5;
+    let mut delta_globe = SGlobe::from_xyz(speaker - listener);
+    let mut offset_globe = SGlobe::from_xyz(offset);
+    offset_globe.set_longitude(listener_facing + offset_globe.longitude());
+    let cos = (view_longitude - delta_globe.longitude()).cos();
+    delta_globe.set_radius(delta_globe.radius() * 0.5 * delta_globe.radius() * cos * 0.25);
+    mid + delta_globe.to_xyz() + offset_globe.to_xyz()
+}
+
+/// `dCamera_c::radiusActorInSight`, `d_camera.cpp:1858-1982`, in geometric form.
+fn radius_in_sight(center: Vec3, eye: Vec3, attn1: Vec3, attn2: Vec3, fovy_deg: f32) -> f32 {
+    let delta = attn1 - attn2;
+    let dir = delta.normalize_or_zero();
+    let p1 = attn1 + dir * 50.0;
+    let p2 = attn2 - dir * 50.0;
+    let forward = (center - eye).normalize_or_zero();
+    let zaxis = -forward;
+    let xaxis = Vec3::Y.cross(zaxis).normalize_or_zero();
+    let yaxis = zaxis.cross(xaxis);
+    let half_v = SAngle::from_degrees(fovy_deg * 0.5 * 0.95);
+    let half_h = SAngle::from_degrees(fovy_deg * (4.0 / 3.0) * 0.5 * 0.95);
+    let mut radius = 0.0f32;
+    for point in [p1, p2] {
+        let rel = point - eye;
+        let depth = rel.dot(forward);
+        let extra_h = rel.dot(xaxis).abs() / (half_h.sin() / half_h.cos()) - depth;
+        let extra_v = rel.dot(yaxis).abs() / (half_v.sin() / half_v.cos()) - depth;
+        radius = radius.max(extra_h).max(extra_v);
+    }
+    radius.max(0.0)
 }
 
 /// `dCamera_c::towerCamera`, `sibling d_camera.cpp:7383-7823`.
