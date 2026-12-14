@@ -855,6 +855,7 @@ pub fn follow(camera: &mut Camera, player: &Player, input: &FollowInput) -> bool
     if first {
         follow.yaw_deg = 0.0;
         follow.drift_y = 0.0;
+        camera.yaw_trim = SAngle::ZERO;
     }
 
     let setup = camera.setup;
