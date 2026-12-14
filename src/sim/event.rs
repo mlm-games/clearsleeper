@@ -597,6 +597,16 @@ impl ActiveEvent {
         self.running.iter().any(|running| running.hind & flag != 0)
     }
 
+    /// `eventInfo.checkCommandDemoAccrpt()` (`f_op_actor.h:177`): the actor is
+    /// the ordering partner (`mActor1`) of an event the manager has started
+    /// (`dEvt_control_c::demoCheck` sets `dEvtCmd_INDEMO_e` on both partners,
+    /// `d_event.cpp:313-316`).
+    pub fn demo_accept(&self, entity: Entity) -> bool {
+        self.running
+            .iter()
+            .any(|running| running.actor == entity && running.stage == Stage::Play)
+    }
+
     pub fn stage_of(&self, index: usize) -> Option<Stage> {
         self.running
             .iter()

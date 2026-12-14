@@ -2905,7 +2905,7 @@ pub fn control(
             select_item: [ITEM_NONE; ITEM_BUTTON_COUNT],
             frame,
             attention: msg.attention.chk_attention(entity),
-            demo_accept: false,
+            demo_accept: world.active.demo_accept(entity),
             talk_xy: false,
             present_done: false,
             present_item: ITEM_NONE,

@@ -3081,7 +3081,7 @@ pub fn control(
             next: &mut *world.next,
             text: &mut text,
             attention: world.attention.chk_attention(entity),
-            demo_accept: false,
+            demo_accept: world.active.demo_accept(entity),
             talk_command: pad.trig.a && !event_running && talk_target == Some(entity),
             talk_xy: false,
             present_done: false,
