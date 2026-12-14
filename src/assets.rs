@@ -1335,10 +1335,24 @@ impl PlayerIdle {
                 .chain(self.demos.iter())
                 .find(|(name, _)| *name == stem)
                 .map(|(_, morph)| {
-                    let frame = if looping {
-                        frame % morph.frame_max().max(1.0)
-                    } else {
-                        frame.min(morph.frame_max().max(1.0))
+                    let end = morph.frame_max().max(1.0);
+                    // `J3DFrameCtrl::update` owns the ends (`J3DAnimation.cpp:143-210` GC):
+                    // the file attribute `setAnm` adopts when the caller passes -1
+                    // (`m_Do_ext.cpp:1425-1428`) wraps a looping bck and holds a
+                    // one-shot at its last frame; the caller's `looping` only breaks
+                    // the tie for the attribute-less case.
+                    let frame = match morph.attribute() {
+                        2 => frame.rem_euclid(end),
+                        4 => {
+                            let phase = frame.rem_euclid(2.0 * end);
+                            if phase <= end {
+                                phase
+                            } else {
+                                2.0 * end - phase
+                            }
+                        }
+                        _ if looping => frame.rem_euclid(end),
+                        _ => frame.min(end),
                     };
                     morph.joint_matrices(frame)
                 })
