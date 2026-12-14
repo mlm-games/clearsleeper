@@ -617,7 +617,7 @@ fn relational_pos(
     let mut offset_globe = SGlobe::from_xyz(offset);
     offset_globe.set_longitude(listener_facing + offset_globe.longitude());
     let cos = (view_longitude - delta_globe.longitude()).cos();
-    delta_globe.set_radius(delta_globe.radius() * 0.5 * delta_globe.radius() * cos * 0.25);
+    delta_globe.set_radius(delta_globe.radius() * 0.5 * cos * 0.25);
     mid + delta_globe.to_xyz() + offset_globe.to_xyz()
 }
 
