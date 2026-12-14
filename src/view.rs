@@ -2383,14 +2383,14 @@ fn scenery_group(snapshot: &SceneSnapshot) -> MeshGroup {
     let blade = |group: &mut MeshGroup, pos: Vec3, yaw: f32, tip: [f32; 3]| {
         let (sin, cos) = yaw.sin_cos();
         let dir = Vec3::new(cos, 0.0, sin);
-        let b0 = pos - dir * 13.0;
-        let b1 = pos + dir * 13.0;
-        let t = pos + Vec3::Y * 88.0 + dir * 22.0;
+        let b0 = pos - dir * 6.0;
+        let b1 = pos + dir * 6.0;
+        let t = pos + Vec3::Y * 122.0 + dir * 16.0;
         let base = [tip[0] * 0.35, tip[1] * 0.35, tip[2] * 0.35];
         let mid_c = [tip[0] * 0.7, tip[1] * 0.7, tip[2] * 0.7];
         let a = [b0.x, b0.y, b0.z];
         let b = [b1.x, b1.y, b1.z];
-        let m = [pos.x + dir.x * 11.0, pos.y + 44.0, pos.z + dir.z * 11.0];
+        let m = [pos.x + dir.x * 8.0, pos.y + 64.0, pos.z + dir.z * 8.0];
         let tp = [t.x, t.y, t.z];
         group.push_tri(a, b, m, base);
         group.push_tri(a, m, tp, mid_c);
@@ -2453,12 +2453,12 @@ fn scenery_group(snapshot: &SceneSnapshot) -> MeshGroup {
                 }
             }
             _ => {
-                for k in 0..11 {
+                for k in 0..7 {
                     blade(
                         &mut group,
                         pos,
-                        seed + k as f32 * std::f32::consts::TAU / 11.0,
-                        [0.08, 0.20, 0.04],
+                        seed + k as f32 * std::f32::consts::TAU / 7.0,
+                        [0.16, 0.34, 0.06],
                     );
                 }
             }
