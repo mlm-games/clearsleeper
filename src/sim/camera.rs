@@ -549,15 +549,14 @@ pub fn track(
     let talk_active = talk_eye.is_some()
         && !demo_camera
         && (event_camera || text.as_ref().is_some_and(|text| text.live));
+    let cam_type = camera.cam_type;
     if talk_active
         && camera.mode != 3
-        && TYPES
-            .get(camera.cam_type)
-            .is_some_and(|kind| kind.styles[3] >= 0)
+        && TYPES.get(cam_type).is_some_and(|kind| kind.styles[3] >= 0)
     {
-        camera.set_style(camera.cam_type, 3);
+        camera.set_style(cam_type, 3);
     } else if !talk_active && camera.mode == 3 {
-        camera.set_style(camera.cam_type, 0);
+        camera.set_style(cam_type, 0);
     }
     camera.ground_pass(player, solid.as_deref(), &status, PLAYER_HEIGHT);
     camera.run_engine(
