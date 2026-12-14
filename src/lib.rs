@@ -704,6 +704,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
             app.stage_pad_state(&tape.state_at(retrace));
         }
         app.stage_camera();
+        app.stage_steer(retrace);
         app.advance(dt);
         let dump_at = std::env::var("CS_DUMP_GROUPS")
             .ok()
@@ -2280,6 +2281,155 @@ impl App {
         stage.hud.step(&stage.assets, &facts, &mut stage.canvas);
         stage.meter.render(&mut stage.canvas, &stage.assets);
         stage.revision = stage.revision.wrapping_add(1);
+    }
+
+    /// Harness steer for route captures, mirroring the host-side waypoint steer the BlueWake
+    /// reference runs use: while armed by `CS_STEER_*` env vars, the stick is recomputed each
+    /// frame from the live camera toward the configured target, down the ladder when the
+    /// player's process is a ladder process, then along the post-ladder route.
+    pub fn stage_steer(&mut self, retrace: u64) {
+        use std::sync::Mutex;
+        struct Steer {
+            target: Option<(f32, f32)>,
+            route: Vec<(f32, f32)>,
+            route_idx: usize,
+            ladder_down: bool,
+            confirm: bool,
+            start_after: u64,
+            length: u64,
+            started: Option<u64>,
+            ladder_move_seen: bool,
+            post_started: bool,
+            post_active: bool,
+            complete_at: Option<u64>,
+            pulsed: bool,
+            done: bool,
+        }
+        static STATE: std::sync::OnceLock<Mutex<Steer>> = std::sync::OnceLock::new();
+        let state = STATE.get_or_init(|| {
+            let f = |key: &str| std::env::var(key).ok().and_then(|v| v.parse::<f32>().ok());
+            let target = match (f("CS_STEER_TARGET_X"), f("CS_STEER_TARGET_Z")) {
+                (Some(x), Some(z)) => Some((x, z)),
+                _ => None,
+            };
+            let route = std::env::var("CS_STEER_ROUTE")
+                .map(|text| {
+                    text.split(';')
+                        .filter_map(|pair| {
+                            let mut it = pair.split(',');
+                            Some((it.next()?.parse().ok()?, it.next()?.parse().ok()?))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            Mutex::new(Steer {
+                target,
+                route,
+                route_idx: 0,
+                ladder_down: std::env::var("CS_STEER_LADDER_DOWN").as_deref() == Ok("1"),
+                confirm: std::env::var("CS_STEER_CONFIRM").as_deref() == Ok("1"),
+                start_after: std::env::var("CS_STEER_START_AFTER")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0),
+                length: std::env::var("CS_STEER_LENGTH")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(40000),
+                started: None,
+                ladder_move_seen: false,
+                post_started: false,
+                post_active: false,
+                complete_at: None,
+                pulsed: false,
+                done: false,
+            })
+        });
+        let mut st = state.lock().unwrap();
+        if st.done || retrace < st.start_after || (st.target.is_none() && st.route.is_empty()) {
+            return;
+        }
+        let started = *st.started.get_or_insert(retrace);
+        if retrace >= started + st.length {
+            st.done = true;
+            self.stage_axis(glam::Vec2::ZERO);
+            return;
+        }
+        let Some(cam) = self.game_camera() else {
+            return;
+        };
+        let eye = cam.eye();
+        let center = cam.target;
+        let Some(player) = self
+            .sim
+            .world
+            .iter_entities()
+            .find_map(|entity| entity.get::<sim::player::Player>().copied())
+        else {
+            return;
+        };
+        let proc = self
+            .sim
+            .world
+            .get_resource::<sim::link_proc::LinkProc>()
+            .map_or(0, |p| p.current as u32);
+        let steer_axis = |world_angle: f32| {
+            let cam_angle = (center.x - eye.x).atan2(center.z - eye.z);
+            let raw = world_angle - cam_angle - std::f32::consts::PI;
+            glam::Vec2::new(100.0 * raw.sin() / 127.0, -100.0 * raw.cos() / 127.0)
+        };
+        let mut axis = None;
+        if st.ladder_down && (0x38..=0x3C).contains(&proc) {
+            if proc == 0x3C {
+                st.ladder_move_seen = true;
+            }
+            axis = Some(steer_axis(player.face + std::f32::consts::PI));
+        } else if st.ladder_down && st.ladder_move_seen && !st.post_started {
+            st.post_started = true;
+            st.post_active = !st.route.is_empty();
+            if !st.post_active {
+                st.done = true;
+            }
+        }
+        if axis.is_none() && !st.done {
+            if st.post_active {
+                while st.route_idx < st.route.len() {
+                    let (tx, tz) = st.route[st.route_idx];
+                    if (tx - player.pos.x).hypot(tz - player.pos.z) <= 75.0 {
+                        st.route_idx += 1;
+                    } else {
+                        break;
+                    }
+                }
+                if st.route_idx >= st.route.len() {
+                    if st.complete_at.is_none() {
+                        st.complete_at = Some(retrace);
+                    }
+                    axis = Some(glam::Vec2::ZERO);
+                } else {
+                    let (tx, tz) = st.route[st.route_idx];
+                    axis = Some(steer_axis((tx - player.pos.x).atan2(tz - player.pos.z)));
+                }
+            } else if let Some((tx, tz)) = st.target {
+                axis = Some(steer_axis((tx - player.pos.x).atan2(tz - player.pos.z)));
+            }
+        }
+        if st.confirm {
+            if let Some(done_at) = st.complete_at {
+                let mut buttons = self.sim.world.resource_mut::<sim::intent::PadButtons>();
+                if !st.pulsed && retrace >= done_at + 15 {
+                    buttons.trig.a = true;
+                    buttons.hold.a = true;
+                    st.pulsed = true;
+                } else if st.pulsed && retrace >= done_at + 17 {
+                    buttons.hold.a = false;
+                    st.done = true;
+                }
+            }
+        }
+        if let Some(axis) = axis {
+            self.stage_axis(axis);
+        }
     }
 
     /// Stage the orbit view yaw into the sim's camera-relative walk frame.
@@ -5939,6 +6089,7 @@ pub fn run() {
             app.stage_polled(sched);
         }
         app.stage_camera();
+        app.stage_steer(app.frame);
         app.advance(dt);
         app.pump_audio(dt);
         root_view(&app, sched, ctx)
@@ -7225,6 +7376,7 @@ pub extern "C" fn android_main(android_app: winit::platform::android::activity::
         last = now;
         app.stage_polled(sched);
         app.stage_camera();
+        app.stage_steer(app.frame);
         app.advance(dt);
         app.pump_audio(dt);
         root_view(&app, sched, ctx)
