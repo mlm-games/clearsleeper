@@ -607,6 +607,9 @@ pub struct MoveState {
     /// itself at `pushpull.inc:101`, raises the unknown bit of every label that carries one at
     /// `pushpull.inc:24`, and is raised again by each moving state's initialiser at `:130` and `:173`.
     pub armed: bool,
+    /// `m370C`, `ladder.inc:307`: the point on the ladder the moving states walk the player onto,
+    /// one rung (37.5) above or below where they stood.
+    pub ladder_pos: Vec3,
     /// The corner `procCrawlAutoMove` is walking, while it is walking one.
     pub corner: Option<CrawlCorner>,
 }
@@ -621,6 +624,7 @@ impl Default for MoveState {
             grab: Vec3::ZERO,
             keep_yaw: 0,
             armed: false,
+            ladder_pos: Vec3::ZERO,
             corner: None,
         }
     }
@@ -1406,6 +1410,23 @@ fn want_climb(player: &Player, probe: &Probe) -> Option<(Proc, MoveGap)> {
     }
 }
 
+/// `changeFrontWallTypeProc`, `main.cpp:4838-4863`: a ladder wall (type 4) the player stands
+/// before is climbed up from its foot, and a grounded-or-ladder wall (type 5) is climbed down
+/// from its head. The swim quick-catch above the ladder foot is the branch left out.
+fn want_ladder(player: &Player, probe: &Probe) -> Option<(Proc, MoveGap)> {
+    if probe.dead || probe.riding || probe.busy() {
+        return None;
+    }
+    if !grounded(probe.collision, player.pos) {
+        return None;
+    }
+    match probe.front_wall().map(|wall| wall.kind) {
+        Some(FrontWall::LadderUp) => Some((Proc::LadderUpStart, MoveGap::Ready)),
+        Some(FrontWall::LadderDown) => Some((Proc::LadderDownStart, MoveGap::Ready)),
+        _ => None,
+    }
+}
+
 /// `changeFrontWallTypeProc`, `main.cpp:4873-4876`: the catch counter has to be past the wall catch
 /// table's own word and the classification has to be one of the four ledge bands, which are the only
 /// ones that leave a point to catch on.
@@ -1435,6 +1456,7 @@ const ASKS: &[for<'a> fn(&Player, &Probe<'a>) -> Option<(Proc, MoveGap)>] = &[
     want_wait_turn,
     want_move_turn,
     want_climb,
+    want_ladder,
     want_hang,
 ];
 
@@ -2206,6 +2228,11 @@ fn tick(
         Proc::HangWait => hang_wait_tick(player, probe),
         Proc::HangMove => hang_move_tick(player, probe),
         Proc::HangClimb => hang_climb_tick(clock),
+        Proc::LadderUpStart | Proc::LadderDownStart => {
+            ladder_start_tick(player, probe, state, clock)
+        }
+        Proc::LadderMove => ladder_move_tick(player, probe, state, clock),
+        Proc::LadderUpEnd | Proc::LadderDownEnd => ladder_end_tick(player, probe, state, clock),
         Proc::ClimbUpStart | Proc::ClimbDownStart => {
             climb_correct(player, probe, false).map(|proc| (proc, MoveGap::Ready))
         }
@@ -2253,6 +2280,173 @@ fn arm_climb_down(player: &mut Player, state: &MoveState) {
     player.pos.x -= CLIMB_DOWN_BACK * wall.x;
     player.pos.z -= CLIMB_DOWN_BACK * wall.z;
     player.pos.y -= CLIMB_DOWN_DROP;
+}
+
+/// `procLadderUpStart_init`, `ladder.inc:101-165`: stood off the ledge along the wall facing,
+/// turned into the wall, with the first rung target 37.5 above the ledge foot.
+fn arm_ladder_up(player: &mut Player, state: &mut MoveState, clock: &mut FrameCtrl) {
+    if let Some(ledge) = state.ledge {
+        let wall = facing(from_s16(state.wall_yaw));
+        player.face = from_s16(state.wall_yaw.wrapping_add(-0x8000));
+        player.yaw = player.face;
+        player.pos.x = ledge.x + 25.0 * wall.x;
+        player.pos.y = ledge.y;
+        player.pos.z = ledge.z + 25.0 * wall.z;
+        state.ladder_pos = Vec3::new(
+            ledge.x + 20.5 * wall.x - wall.z,
+            ledge.y + 37.5,
+            ledge.z + 20.5 * wall.z + wall.x,
+        );
+    }
+    player.speed = 0.0;
+    player.speed_y = 0.0;
+    state.armed = true;
+    clock.set_frame_ctrl(Mode::None, 0, 19, 1.0, 0.0);
+}
+
+/// `procLadderDownStart_init`, `ladder.inc:217-276`: the same stand-off, turned back out along
+/// the wall facing, with the first rung target 112.5 below the ledge.
+fn arm_ladder_down(player: &mut Player, state: &mut MoveState, clock: &mut FrameCtrl) {
+    if let Some(ledge) = state.ledge {
+        let wall = facing(from_s16(state.wall_yaw));
+        player.face = from_s16(state.wall_yaw);
+        player.yaw = player.face;
+        player.pos.x = ledge.x + 25.0 * wall.x;
+        player.pos.y = ledge.y;
+        player.pos.z = ledge.z + 25.0 * wall.z;
+        state.ladder_pos = Vec3::new(
+            ledge.x - 30.5 * wall.x + wall.z,
+            ledge.y - 112.5,
+            ledge.z - 30.5 * wall.z - wall.x,
+        );
+    }
+    player.speed = 0.0;
+    player.speed_y = 0.0;
+    state.armed = true;
+    clock.set_frame_ctrl(Mode::None, 0, 43, 1.3, 0.0);
+}
+
+/// `setMoveBGLadderCorrect`, `ladder.inc:92-105`: the ladder has to still be ahead of the rung
+/// target along the player's facing, or the climb is abandoned to a fall.
+fn ladder_correct(player: &Player, probe: &Probe, state: &MoveState) -> Option<Proc> {
+    let collision = probe.collision?;
+    let from = state.ladder_pos;
+    let to = from + facing(player.face) * 50.0;
+    match collision.line_cross(from, to) {
+        Some(hit) if collision.wall_code(hit.tri) == Some(WallCode::Ladder) => None,
+        _ => Some(Proc::Fall),
+    }
+}
+
+/// `changeLadderMoveProc`, `ladder.inc:28-81`: walk the player onto the rung target, then read
+/// the stick against the facing: forward climbs a rung, back descends one, and a stick square
+/// across refuses. Past the ladder's own end the climb finishes instead.
+fn change_ladder_move(
+    player: &mut Player,
+    probe: &Probe,
+    state: &mut MoveState,
+) -> Option<(Proc, MoveGap)> {
+    add_calc(&mut player.pos.x, state.ladder_pos.x, 0.5, 0.5, 0.05);
+    add_calc(&mut player.pos.y, state.ladder_pos.y, 0.5, 0.5, 0.05);
+    add_calc(&mut player.pos.z, state.ladder_pos.z, 0.5, 0.5, 0.05);
+    if probe.stick() <= 0.05 {
+        return None;
+    }
+    let diff = turn_between(probe.wanted(), to_s16(player.face));
+    if diff > 0x3c72 && diff < 0x438e {
+        return None;
+    }
+    let forward = diff < 0x4000;
+    let collision = probe.collision?;
+    let from = Vec3::new(
+        player.pos.x,
+        if forward {
+            player.pos.y + 175.0
+        } else {
+            player.pos.y - 50.0
+        },
+        player.pos.z,
+    );
+    let to = from + facing(player.face) * 50.0;
+    let held = collision
+        .line_cross(from, to)
+        .is_some_and(|hit| collision.wall_code(hit.tri) == Some(WallCode::Ladder));
+    if !held {
+        return Some((
+            if forward {
+                Proc::LadderUpEnd
+            } else {
+                Proc::LadderDownEnd
+            },
+            MoveGap::Ready,
+        ));
+    }
+    state.ladder_pos.y += if forward { 37.5 } else { -37.5 };
+    state.armed = false;
+    Some((Proc::LadderMove, MoveGap::Ready))
+}
+
+/// `procLadderUpStart` and `procLadderDownStart`, `ladder.inc:167-205` and `:278-306`: wait out
+/// the grab animation, then let the stick choose the first rung.
+fn ladder_start_tick(
+    player: &mut Player,
+    probe: &Probe,
+    state: &mut MoveState,
+    clock: &FrameCtrl,
+) -> Option<(Proc, MoveGap)> {
+    if let Some(fall) = ladder_correct(player, probe, state) {
+        return Some((fall, MoveGap::Ready));
+    }
+    if clock.rate() < 0.01 {
+        if probe.jump_trigger() {
+            return Some((Proc::Fall, MoveGap::Ready));
+        }
+        return change_ladder_move(player, probe, state);
+    }
+    None
+}
+
+/// `procLadderMove`, `ladder.inc:322-348`: wait out one rung's animation at the stick's rate,
+/// then choose the next.
+fn ladder_move_tick(
+    player: &mut Player,
+    probe: &Probe,
+    state: &mut MoveState,
+    clock: &mut FrameCtrl,
+) -> Option<(Proc, MoveGap)> {
+    if let Some(fall) = ladder_correct(player, probe, state) {
+        return Some((fall, MoveGap::Ready));
+    }
+    if probe.jump_trigger() {
+        return Some((Proc::Fall, MoveGap::Ready));
+    }
+    if clock.rate().abs() < 0.01 {
+        return change_ladder_move(player, probe, state);
+    }
+    let rate = 0.5 + 0.7 * probe.stick();
+    clock.set_rate(if state.ladder_pos.y >= player.pos.y {
+        rate
+    } else {
+        -rate
+    });
+    None
+}
+
+/// `procLadderUpEnd` and `procLadderDownEnd`, `ladder.inc:166-204` and `:277-305`: wait out the
+/// dismount animation, then hand back to the ordinary dispatcher.
+fn ladder_end_tick(
+    player: &mut Player,
+    probe: &Probe,
+    state: &MoveState,
+    clock: &FrameCtrl,
+) -> Option<(Proc, MoveGap)> {
+    if let Some(fall) = ladder_correct(player, probe, state) {
+        return Some((fall, MoveGap::Ready));
+    }
+    if clock.rate() < 0.01 {
+        return next_mode(player, probe);
+    }
+    None
 }
 
 /// The words each state latches on entry, which the reference writes in its own initialiser. The
@@ -2327,6 +2521,11 @@ fn arm(
         }
         Proc::ClimbUpStart => arm_climb(player, state),
         Proc::ClimbDownStart => arm_climb_down(player, state),
+        Proc::LadderUpStart => arm_ladder_up(player, state, clock),
+        Proc::LadderDownStart => arm_ladder_down(player, state, clock),
+        Proc::LadderUpEnd => clock.set_frame_ctrl(Mode::None, 0, 32, 0.9, 0.0),
+        Proc::LadderDownEnd => clock.set_frame_ctrl(Mode::None, 0, 19, 1.0, 0.0),
+        Proc::LadderMove => clock.set_frame_ctrl(Mode::None, 0, 9, 1.0, 0.0),
         Proc::PushPullWait => arm_push_pull_wait(probe, state, player, dispatched),
         Proc::PushMove | Proc::PullMove => state.armed = true,
         Proc::CrawlEnd => {
