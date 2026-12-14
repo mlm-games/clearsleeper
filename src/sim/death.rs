@@ -112,12 +112,6 @@ fn respawn(
     dialogue: &mut Dialogue,
     events: &mut SimEvents,
 ) {
-    if std::env::var_os("CS_POS_TRACE").is_some() {
-        eprintln!(
-            "[pos-trace] death respawn {:?} -> {:?}",
-            player.pos, area.spawn
-        );
-    }
     player.pos = area.spawn;
     player.yaw = area.yaw;
     player.speed = 0.0;

@@ -999,12 +999,6 @@ impl Knob00 {
     }
 
     fn set_start(&self, arg1: f32, arg2: f32, here: Vec3, player: &mut Player) {
-        if std::env::var_os("CS_POS_TRACE").is_some() {
-            eprintln!(
-                "[pos-trace] knob set_start here={here:?} player={:?}",
-                player.pos
-            );
-        }
         let mut sp14 = here;
         let angle = self.shape_angle.wrapping_add(HALF_TURN);
         sp14.x += sin_s(angle) * arg2 - cos_s(angle) * arg1;

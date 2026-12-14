@@ -2571,12 +2571,6 @@ fn link_cut(
                 let mut placed: Option<Vec3> = None;
                 if let Some((_, mut player)) = players.iter_mut().next() {
                     if let Some(pos) = pos {
-                        if std::env::var_os("CS_POS_TRACE").is_some() {
-                            eprintln!(
-                                "[pos-trace] link_cut mode={mode} cut={} pos={pos:?} goal={goal:?} angle={angle}",
-                                run.cut
-                            );
-                        }
                         player.pos = pos;
                         placed = Some(pos);
                     }

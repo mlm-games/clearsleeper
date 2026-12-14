@@ -2875,14 +2875,6 @@ pub fn apply_transform(actor: &mut Actor, demo: &DemoActor, mask: u16) -> u8 {
 pub fn apply_player_transform(player: &mut Player, demo: &DemoActor) -> bool {
     let flags = demo.check(ACTOR_ENABLE_TRANS | ACTOR_ENABLE_ROTATE) as u8;
     if flags & ACTOR_ENABLE_TRANS as u8 != 0 {
-        if std::env::var_os("CS_POS_TRACE").is_some() && (player.pos - demo.trans()).length() > 50.0
-        {
-            eprintln!(
-                "[pos-trace] demo apply_player_transform {:?} -> {:?}",
-                player.pos,
-                demo.trans()
-            );
-        }
         player.pos = demo.trans();
     }
     if flags & ACTOR_ENABLE_ROTATE as u8 != 0 {
@@ -3074,7 +3066,10 @@ pub fn control(
     // demo_actor_p->getAnmId()` (`d_a_player_main.cpp:10325`) is the `daPy_demo_c::Mode_e`
     // value `changeDemoProc` dispatches on (`:5379-5400`), and each process init selects the
     // `mAnmDataTable` row behind the stem [`super::link_demo::stem`] answers.
-    player_shape.0 = demo
+    // The shape toggle only fires while the slot carries it (`d_a_player_main.cpp:10345-10363`):
+    // a demo that is not driving the player, or a slot without the shape flag, leaves the
+    // persistent casual flag as it stands.
+    if let Some(shape) = demo
         .drives_player()
         .then(|| {
             demo.object()
@@ -3083,7 +3078,9 @@ pub fn control(
                 .map(|slot| slot.shape_id())
         })
         .flatten()
-        .unwrap_or(0);
+    {
+        player_shape.0 = shape;
+    }
     let mode = demo.drives_player().then(|| {
         demo.object()
             .get_actor(demo.player_id)

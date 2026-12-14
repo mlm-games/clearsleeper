@@ -17,34 +17,12 @@ fn floor_below(collision: &Collision, pos: Vec3) -> Option<f32> {
 
 pub fn ground_check(collision: Option<Res<Collision>>, mut players: Query<&mut Player>) {
     for mut player in &mut players {
-        if std::env::var_os("CS_POS_TRACE").is_some() {
-            thread_local! {
-                static PREV: std::cell::Cell<Option<(f32, f32, f32)>> = const { std::cell::Cell::new(None) };
-            }
-            PREV.with(|prev| {
-                if let Some((x, y, z)) = prev.get()
-                    && (player.pos.x - x).abs()
-                        + (player.pos.y - y).abs()
-                        + (player.pos.z - z).abs()
-                        > 50.0
-                {
-                    eprintln!("[pos-trace] watcher jump ({x},{y},{z}) -> {:?}", player.pos);
-                }
-                prev.set(Some((player.pos.x, player.pos.y, player.pos.z)));
-            });
-        }
         let surface = match &collision {
             Some(collision) => floor_below(collision, player.pos),
             None => Some(0.0),
         };
         if let Some(surface) = surface {
             if player.pos.y <= surface {
-                if surface - player.pos.y > 50.0 && std::env::var_os("CS_POS_TRACE").is_some() {
-                    eprintln!(
-                        "[pos-trace] ground_check snap-up {} -> {surface}",
-                        player.pos.y
-                    );
-                }
                 player.pos.y = surface;
                 player.speed_y = 0.0;
             }
