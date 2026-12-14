@@ -846,6 +846,21 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                     let cam = app
                         .game_camera()
                         .map(|camera| (camera.eye(), camera.target, camera.fov_y_deg));
+                    let cam_state = app
+                        .sim
+                        .world
+                        .get_resource::<sim::camera::Camera>()
+                        .map(|c| {
+                            (
+                                c.cam_type,
+                                c.mode,
+                                c.current_style,
+                                c.age,
+                                c.settled,
+                                c.view_cache.center,
+                                c.view_cache.eye,
+                            )
+                        });
                     let sea = app.sea_view().is_some();
                     let room = app.room.is_some();
                     let fade = app
@@ -882,7 +897,7 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
                         Some((actor.pos, modeled))
                     });
                     eprintln!(
-                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?} aryll={aryll:?} player={player_dbg:?} player_anm={player_anm_dbg:?} pirates={pirates:?}",
+                        "[capture] retrace={retrace} screen={:?} intro={intro:?} demo_frame={demo_frame:?} demo_cam={demo:?} cam={cam:?} cam_state={cam_state:?} sea={sea} room={room} msg={msg:?} clock={clock:?} vrkumo={vrkumo:?} fade={fade:?} aryll={aryll:?} player={player_dbg:?} player_anm={player_anm_dbg:?} pirates={pirates:?}",
                         app.menu.screen
                     );
                 }
