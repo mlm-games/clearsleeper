@@ -23,7 +23,7 @@ use crate::text::msgproc::{
 use crate::text::{
     STATUS_BOX_CLOSED, STATUS_BOX_CLOSING, STATUS_BOX_OPENING, STATUS_CLOSE_WAIT,
     STATUS_MSG_CONTINUES, STATUS_MSG_DESTROYED, STATUS_MSG_DISPLAYED, STATUS_MSG_ENDS,
-    STATUS_SCOPE_WAIT, STATUS_TYPING, STATUS_UNK0,
+    STATUS_PREPARING, STATUS_SCOPE_WAIT, STATUS_TYPING, STATUS_UNK0,
 };
 
 const PROJECT_LIFT: f32 = 2000.0;
@@ -2419,6 +2419,9 @@ impl Aryll {
             self.msg_bound = false;
         } else if self.msg_bound {
             status = ctx.text.status().unwrap_or(NO_STATUS);
+            if status == STATUS_PREPARING {
+                ctx.text.flags.demo_msg_flag_on();
+            }
             if status == STATUS_MSG_DISPLAYED {
                 let mut next_no = self.msg_no;
                 let next = self.next_msg_status(&mut next_no, ctx.clear_count);

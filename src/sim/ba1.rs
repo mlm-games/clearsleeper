@@ -101,7 +101,7 @@ use crate::text::msgproc::{
 };
 use crate::text::{
     STATUS_BOX_CLOSED, STATUS_MSG_CONTINUES, STATUS_MSG_DESTROYED, STATUS_MSG_DISPLAYED,
-    STATUS_MSG_ENDS,
+    STATUS_MSG_ENDS, STATUS_PREPARING,
 };
 
 pub const BA1_ACTOR: &str = "Ba1";
@@ -1819,6 +1819,9 @@ impl Ba1 {
             self.msg_bound = false;
         } else if self.msg_bound {
             status = ctx.text.status().unwrap_or(NO_STATUS);
+            if status == STATUS_PREPARING {
+                ctx.text.flags.demo_msg_flag_on();
+            }
             if status == STATUS_MSG_DISPLAYED {
                 let mut next_no = self.msg_no;
                 let next = self.next_msg_status(&mut next_no, ctx);

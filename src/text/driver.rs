@@ -272,6 +272,7 @@ pub fn control(
     c_stick: Res<crate::sim::intent::CStick>,
     mut procs: ResMut<MsgProcs>,
     mut info: ResMut<MsgGameInfo>,
+    mut flags: ResMut<super::msgproc::MsgFlags>,
     mut driver: ResMut<TextDriver>,
     mut one: ResMut<Msg1Box>,
     mut two: ResMut<Msg2Box>,
@@ -421,6 +422,12 @@ pub fn control(
                 },
             };
             one.create(&mut ctx, &mut info);
+            // `dMsg_initProc`'s gate (`d_msg.cpp:3153-3155`): the camera-attention
+            // arm the create env just raised is the same disjunction the execute
+            // env reads as `demo_msg_flag`, so fold it into the persistent flag.
+            if env.camera_attention {
+                flags.demo_msg_flag_on();
+            }
         }
         driver.phase1 = 1;
     }
@@ -432,6 +439,7 @@ pub fn control(
         archive.resource(COLOR_TABLE).unwrap_or_default(),
     );
     let mut env = Msg1Env::default();
+    env.demo_msg_flag = flags.demo_msg_flag_check();
     let mut ctx = Msg1Ctx {
         hio: &driver.msg1_hio,
         env: &mut env,
@@ -454,6 +462,7 @@ pub fn control(
     if !one.execute(&mut ctx, &mut info) {
         driver.phase1 = 0;
         driver.live = false;
+        flags.demo_msg_flag_off();
         procs.delete(pid);
     }
 }
