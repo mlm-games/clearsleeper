@@ -1001,6 +1001,16 @@ pub fn follow(camera: &mut Camera, player: &Player, input: &FollowInput) -> bool
         cache
             .direction
             .set_latitude(current + (want.latitude() - current) * share);
+        if std::env::var_os("CS_CAMDBG").is_some() && cache.direction.latitude().degree() > 70.0 {
+            eprintln!(
+                "[camdbg-place] frame={} lat={} want_lat={} share={} steps={}",
+                frame,
+                cache.direction.latitude().degree(),
+                want.latitude().degree(),
+                share,
+                follow.steps,
+            );
+        }
         cache.eye = cache.center + cache.direction.to_xyz();
         follow.eye = cache.eye;
 
@@ -1184,6 +1194,23 @@ pub fn follow(camera: &mut Camera, player: &Player, input: &FollowInput) -> bool
 
     if cache.direction.latitude() > pitch_cap {
         cache.direction.set_latitude(pitch_cap);
+    }
+    if std::env::var_os("CS_CAMDBG").is_some() && cache.direction.latitude().degree() > 70.0 {
+        eprintln!(
+            "[camdbg] frame={} lat={} want={} lerp={} pitch_deg={} pitch_target={} lean={} ramp={} ramp_ratio={} charge={} before_lat={} stiff={}",
+            frame,
+            cache.direction.latitude().degree(),
+            latitude.degree(),
+            follow.pitch_lerp,
+            follow.pitch_deg,
+            follow.pitch_target,
+            follow.lean.degree(),
+            follow.ramp,
+            follow.ramp_ratio,
+            follow.charge_frames,
+            before.latitude().degree(),
+            stiff,
+        );
     }
 
     let mut radius = before.radius();
