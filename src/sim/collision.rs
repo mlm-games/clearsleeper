@@ -1680,7 +1680,7 @@ impl Collision {
     /// horizontal segment at each circle height against the wall list, front faces only
     /// (the link check's `mFrontFlag` default, `c_bg_s_lin_chk.cpp:16-17`, so a back face
     /// the move crosses does not stop it).
-    fn blocking_tri(&self, from: Vec3, to: Vec3) -> Option<usize> {
+    pub fn blocking_tri(&self, from: Vec3, to: Vec3) -> Option<usize> {
         if from.x == to.x && from.z == to.z {
             return None;
         }

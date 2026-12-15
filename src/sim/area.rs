@@ -68,9 +68,14 @@ pub fn clamp_to_area(
                         && player.pos.z == from.0.z
                         && (before.x != from.0.x || before.z != from.0.z)
                     {
+                        let tri = collision.blocking_tri(from.0, before);
                         eprintln!(
-                            "[slide] fully blocked from={:?} wanted={:?} at={:?}",
-                            from.0, before, player.pos
+                            "[slide] fully blocked tri={:?} wall={:?} from={:?} wanted={:?} at={:?}",
+                            tri,
+                            tri.and_then(|t| collision.wall_code(t)),
+                            from.0,
+                            before,
+                            player.pos
                         );
                     }
                 }
