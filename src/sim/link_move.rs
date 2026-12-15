@@ -2936,9 +2936,21 @@ pub fn control(
     {
         state.latch_wall(&trace);
     }
+    // The ladder states own the position outright and cross the deck edge as they descend, so
+    // the ground coming and going under the hole is not a landing: retail asks the landing
+    // dispatcher only from its airborne processes, and `ladder.inc` leaves by its own exits.
+    let on_ladder = matches!(
+        proc.current,
+        Proc::LadderUpStart
+            | Proc::LadderDownStart
+            | Proc::LadderMove
+            | Proc::LadderUpEnd
+            | Proc::LadderDownEnd
+    );
     if landed
         && !probe.riding
         && !probe.dead
+        && !on_ladder
         && !matches!(proc.current, Proc::BackJumpLand | Proc::SideStepLand)
     {
         // `changeLandProc`, `main.cpp:4922-4964`: the landing dispatcher. The bands come first,

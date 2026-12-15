@@ -49,20 +49,6 @@ const ROOM_SHIFT: u32 = 0x06;
 const ARG1_SHIFT: u32 = 0x08;
 const ROOM_NONE: u8 = 0x3F;
 
-/// The stage Grandma's `"tale_1"` event runs in, which is the only place in the
-/// game that hands the player a house to enter.
-const HOUSE_MOUTH_STAGE: &str = "sea";
-
-/// `d_a_npc_ba1.cpp:1231`, the `START_TALE1` cut of Grandma's `"tale_1"` event:
-/// `dComIfGp_setNextStage("LinkRM", 200, 0, 8, 0.0f, 0, 1, 0)` for a first
-/// playthrough and `("LinkRM", 202, ...)` once the game has been cleared
-/// (`d_a_npc_ba1.cpp:1220`). This is the only call in the game that enters
-/// Link's house, and it is what a door standing at its mouth resolves to.
-const HOUSE_STAGE: &str = "LinkRM";
-const HOUSE_ROOM: u8 = 0;
-const HOUSE_SPAWN: u8 = 200;
-const HOUSE_SPAWN_CLEARED: u8 = 202;
-
 const A_INIT: u8 = 0;
 const A_WAIT: u8 = 1;
 const A_DEMO: u8 = 2;
@@ -822,37 +808,6 @@ impl Knob00 {
         }
     }
 
-    /// What the door is a mouth of.
-    ///
-    /// `d_door.cpp:279-283` skips the room-status bookkeeping when either
-    /// room number is `0x3F`. Every door standing at a house mouth carries that
-    /// pair, so the room pair itself never names a destination and the stage
-    /// change has to come from the only call in the game that enters a house.
-    fn open_init_destination(&mut self, env: &mut Env<'_>) {
-        // A door whose room pair is all `0x3F` names no room on either side, and
-        // the deck that would order the change is the demo event it falls back
-        // to. There is exactly one in the game that leads into a house, and it
-        // runs on the island the stage name picks out, so a door anywhere else
-        // keeps its faithful behaviour of opening and changing nothing. The
-        // destination, its layer included, is the one `cut_move_START_TALE1`
-        // writes (`sim/ba1.rs`): `"LinkRM", 200/202, room 0, layer 8`.
-        if self.from_room == ROOM_NONE
-            && self.to_room == ROOM_NONE
-            && env.stage == HOUSE_MOUTH_STAGE
-        {
-            env.next.set(
-                HOUSE_STAGE,
-                HOUSE_ROOM,
-                if env.clear_count == 0 {
-                    HOUSE_SPAWN
-                } else {
-                    HOUSE_SPAWN_CLEARED
-                },
-                super::ba1::NEXT_STAGE_TALE_LAYER,
-            );
-        }
-    }
-
     fn close_end_com(&mut self, env: &Env<'_>) {
         if self.from_room != self.to_room
             && self.from_room != ROOM_NONE
@@ -928,11 +883,15 @@ impl Knob00 {
         }
     }
 
-    fn open_init(&mut self, arg1: i32, env: &mut Env<'_>) {
+    fn open_init(&mut self, arg1: i32, _env: &mut Env<'_>) {
+        // `openInitCom(0)`, `ladder.inc`'s knob twin at `d_a_knob00.cpp:210-224`: no stage
+        // is named here. A house mouth carries the exit on the ground polygon under the
+        // doorway, and the ordinary ground check that settles there asks
+        // `dStage_changeSceneExitId` for it (`d_stage.cpp:2300-2339`, called from
+        // `d_a_player_main.cpp:10819`); `transition::check` is that ask in the port.
         self.bck = Self::bck_of(arg1);
         self.anim.init();
         self.open_init_com();
-        self.open_init_destination(env);
         self.on_flag(FLAG_OPEN);
         if arg1 >= 2 {
             self.anim.set_frame(OPEN_SET_FRAME);
