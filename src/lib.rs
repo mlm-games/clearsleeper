@@ -2350,7 +2350,13 @@ impl App {
             })
         });
         let mut st = state.lock().unwrap();
-        if st.done || retrace < st.start_after || (st.target.is_none() && st.route.is_empty()) {
+        if st.done {
+            // The tape keeps staging its own axis after the steer finishes; hold it neutral
+            // so a finished route stands still (its buttons still reach the game).
+            self.stage_axis(glam::Vec2::ZERO);
+            return;
+        }
+        if retrace < st.start_after || (st.target.is_none() && st.route.is_empty()) {
             return;
         }
         let started = *st.started.get_or_insert(retrace);
@@ -2399,7 +2405,11 @@ impl App {
             st.post_started = true;
             st.post_active = !st.route.is_empty();
             if let Some(collision) = self.sim.world.get_resource::<sim::collision::Collision>() {
-                let probe = glam::Vec3::new(tx, 180.0, tz);
+                let py = std::env::var("CS_TELEPORT_Y")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(180.0);
+                let probe = glam::Vec3::new(tx, py, tz);
                 let surface = sim::ground::surface(Some(collision), probe).unwrap_or(150.0);
                 let entity = self
                     .sim
