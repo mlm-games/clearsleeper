@@ -2399,12 +2399,13 @@ impl App {
             if let Some(collision) = self.sim.world.get_resource::<sim::collision::Collision>() {
                 let probe = glam::Vec3::new(tx, 180.0, tz);
                 let surface = sim::ground::surface(Some(collision), probe).unwrap_or(150.0);
-                if let Some(entity) = self
+                let entity = self
                     .sim
                     .world
                     .iter_entities()
                     .find(|entity| entity.get::<sim::player::Player>().is_some())
-                    .map(|entity| entity.id())
+                    .map(|entity| entity.id());
+                if let Some(entity) = entity
                     && let Some(mut player) = self.sim.world.get_mut::<sim::player::Player>(entity)
                 {
                     player.pos = glam::Vec3::new(tx, surface, tz);
