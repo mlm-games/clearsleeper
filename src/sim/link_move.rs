@@ -2588,6 +2588,23 @@ fn ladder_root_move(
     }
     let delta = cur - state.root_prev;
     state.root_prev = cur;
+    if std::env::var_os("CS_CAMDBG").is_some() {
+        eprintln!(
+            "[ladder] root stem={} frame={:.3} cur=({:.3},{:.3},{:.3}) delta=({:.3},{:.3},{:.3}) face={:.4} pos=({:.2},{:.2},{:.2})",
+            stem,
+            clock.frame(),
+            cur.x,
+            cur.y,
+            cur.z,
+            delta.x,
+            delta.y,
+            delta.z,
+            player.face,
+            player.pos.x,
+            player.pos.y,
+            player.pos.z
+        );
+    }
     // Retail turns the step by `shape_angle.y` (`main.cpp:2614-2617`); the port's ladder face
     // stands half a turn off the shape yaw (the arms turn the body onto the correct-probe’s
     // convention), so the turn is by the face plus that half turn. Measured against the
