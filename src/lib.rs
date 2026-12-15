@@ -2491,8 +2491,8 @@ impl App {
         }
         // The camera still stands where the teleport left it; hold the stick neutral while
         // the follow settles behind the player so the first route steps run the intended way.
-        if st.teleport_at.is_some_and(|at| retrace < at + 120)
-            || st.teleport2_at.is_some_and(|at| retrace < at + 120)
+        if st.teleport_at.is_some_and(|at| retrace < at + 900)
+            || st.teleport2_at.is_some_and(|at| retrace < at + 900)
         {
             self.stage_axis(glam::Vec2::ZERO);
             return;
