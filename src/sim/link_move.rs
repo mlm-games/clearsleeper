@@ -2317,15 +2317,15 @@ fn arm_climb_down(player: &mut Player, state: &MoveState) {
 fn arm_ladder_up(player: &mut Player, state: &mut MoveState, clock: &mut FrameCtrl) {
     if let Some(ledge) = state.ledge {
         let wall = facing(from_s16(state.wall_yaw));
-        player.face = from_s16(state.wall_yaw.wrapping_add(-0x8000));
+        player.face = from_s16(state.wall_yaw);
         player.yaw = player.face;
-        player.pos.x = ledge.x + 25.0 * wall.x;
+        player.pos.x = ledge.x - 25.0 * wall.x;
         player.pos.y = ledge.y;
-        player.pos.z = ledge.z + 25.0 * wall.z;
+        player.pos.z = ledge.z - 25.0 * wall.z;
         state.ladder_pos = Vec3::new(
-            ledge.x + 20.5 * wall.x - wall.z,
+            ledge.x - 20.5 * wall.x + wall.z,
             ledge.y + 37.5,
-            ledge.z + 20.5 * wall.z + wall.x,
+            ledge.z - 20.5 * wall.z - wall.x,
         );
     }
     player.speed = 0.0;
@@ -2341,13 +2341,13 @@ fn arm_ladder_down(player: &mut Player, state: &mut MoveState, clock: &mut Frame
         let wall = facing(from_s16(state.wall_yaw));
         player.face = from_s16(state.wall_yaw.wrapping_add(-0x8000));
         player.yaw = player.face;
-        player.pos.x = ledge.x + 25.0 * wall.x;
+        player.pos.x = ledge.x - 25.0 * wall.x;
         player.pos.y = ledge.y;
-        player.pos.z = ledge.z + 25.0 * wall.z;
+        player.pos.z = ledge.z - 25.0 * wall.z;
         state.ladder_pos = Vec3::new(
-            ledge.x - 30.5 * wall.x + wall.z,
+            ledge.x + 30.5 * wall.x - wall.z,
             ledge.y - 112.5,
-            ledge.z - 30.5 * wall.z - wall.x,
+            ledge.z + 30.5 * wall.z + wall.x,
         );
     }
     player.speed = 0.0;
