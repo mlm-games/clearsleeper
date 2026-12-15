@@ -2334,7 +2334,18 @@ fn ladder_correct(player: &Player, probe: &Probe, state: &MoveState) -> Option<P
     let to = from + facing(player.face) * 50.0;
     match collision.line_cross(from, to) {
         Some(hit) if collision.wall_code(hit.tri) == Some(WallCode::Ladder) => None,
-        _ => Some(Proc::Fall),
+        other => {
+            if std::env::var_os("CS_CAMDBG").is_some() {
+                eprintln!(
+                    "[ladder] correct miss from={:?} to={:?} hit={:?} face={}",
+                    from,
+                    to,
+                    other.map(|h| (h.tri, collision.wall_code(h.tri))),
+                    player.face,
+                );
+            }
+            Some(Proc::Fall)
+        }
     }
 }
 
@@ -2368,9 +2379,19 @@ fn change_ladder_move(
         player.pos.z,
     );
     let to = from + facing(player.face) * 50.0;
-    let held = collision
-        .line_cross(from, to)
-        .is_some_and(|hit| collision.wall_code(hit.tri) == Some(WallCode::Ladder));
+    let held_hit = collision.line_cross(from, to);
+    let held = held_hit.is_some_and(|hit| collision.wall_code(hit.tri) == Some(WallCode::Ladder));
+    if std::env::var_os("CS_CAMDBG").is_some() {
+        eprintln!(
+            "[ladder] change_move fwd={} diff={} from={:?} hit={:?} pos={:?} lpos={:?}",
+            forward,
+            diff,
+            from,
+            held_hit.map(|h| (h.tri, collision.wall_code(h.tri))),
+            player.pos,
+            state.ladder_pos,
+        );
+    }
     if !held {
         return Some((
             if forward {
