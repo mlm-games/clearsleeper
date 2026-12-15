@@ -2362,7 +2362,7 @@ fn ladder_correct(player: &Player, probe: &Probe, state: &MoveState) -> Option<P
     let collision = probe.collision?;
     let from = state.ladder_pos;
     let to = from + facing(player.face) * 50.0;
-    match collision.line_cross(from, to) {
+    match collision.line_cross_front(from, to) {
         Some(hit) if collision.wall_code(hit.tri) == Some(WallCode::Ladder) => None,
         other => {
             if std::env::var_os("CS_CAMDBG").is_some() {
@@ -2409,7 +2409,7 @@ fn change_ladder_move(
         player.pos.z,
     );
     let to = from + facing(player.face) * 50.0;
-    let held_hit = collision.line_cross(from, to);
+    let held_hit = collision.line_cross_front(from, to);
     let held = held_hit.is_some_and(|hit| collision.wall_code(hit.tri) == Some(WallCode::Ladder));
     if std::env::var_os("CS_CAMDBG").is_some() {
         eprintln!(

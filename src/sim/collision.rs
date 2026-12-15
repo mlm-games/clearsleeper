@@ -1031,6 +1031,38 @@ impl Collision {
         self.codes.get(tri).is_some_and(|codes| codes.hook_stick)
     }
 
+    /// `cBgW::RwgLineCheck` with the player link check's front-face flag (`c_bg_w.cpp:368-390`):
+    /// only faces the ray travels along the port plane normal of count, so a back face in front
+    /// of the wall being probed does not shadow it.
+    pub fn line_cross_front(&self, from: Vec3, to: Vec3) -> Option<LineHit> {
+        let dir = to - from;
+        let mut nearest: Option<(f32, usize)> = None;
+        for (index, tri) in self.tris.iter().enumerate() {
+            let surface = self.planes[index];
+            if dir.dot(surface.normal) <= 0.0 {
+                continue;
+            }
+            if signed_len(surface, from) < 0.0 || signed_len(surface, to) > 0.0 {
+                continue;
+            }
+            let [a, b, c] = self.corners(tri);
+            let Some(t) = segment_triangle(from, dir, a, b, c) else {
+                continue;
+            };
+            if nearest.is_none_or(|(best, _)| t < best) {
+                nearest = Some((t, index));
+            }
+        }
+        let (t, tri) = nearest?;
+        let surface = self.planes[tri];
+        Some(LineHit {
+            point: from + dir * t,
+            normal: surface.normal,
+            plane_d: surface.d,
+            tri,
+        })
+    }
+
     pub fn line_cross(&self, from: Vec3, to: Vec3) -> Option<LineHit> {
         let dir = to - from;
         let mut nearest: Option<(f32, usize)> = None;
