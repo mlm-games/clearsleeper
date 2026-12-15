@@ -420,7 +420,7 @@ fn segment_triangle(from: Vec3, dir: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<
     }
     let qvec = offset.cross(edge1);
     let v = dir.dot(qvec) * inv;
-    if !(0.0..=1.0).contains(&(u + v)) {
+    if !(0.0..=1.0).contains(&v) || !(0.0..=1.0).contains(&(u + v)) {
         return None;
     }
     let t = edge2.dot(qvec) * inv;
