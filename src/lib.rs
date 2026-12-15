@@ -2304,6 +2304,7 @@ impl App {
             complete_at: Option<u64>,
             pulsed: bool,
             done: bool,
+            teleported: bool,
         }
         static STATE: std::sync::OnceLock<Mutex<Steer>> = std::sync::OnceLock::new();
         let state = STATE.get_or_init(|| {
@@ -2343,6 +2344,7 @@ impl App {
                 complete_at: None,
                 pulsed: false,
                 done: false,
+                teleported: false,
             })
         });
         let mut st = state.lock().unwrap();
@@ -2379,6 +2381,37 @@ impl App {
             glam::Vec2::new(100.0 * raw.sin() / 127.0, -100.0 * raw.cos() / 127.0)
         };
         let mut axis = None;
+        // Harness teleport for beats whose walk-up is already proven: place the player on
+        // the ground at the named spot once armed, then let the route/confirm machinery run.
+        if !st.teleported
+            && let (Some(tx), Some(tz)) = (
+                std::env::var("CS_TELEPORT_X")
+                    .ok()
+                    .and_then(|v| v.parse().ok()),
+                std::env::var("CS_TELEPORT_Z")
+                    .ok()
+                    .and_then(|v| v.parse().ok()),
+            )
+        {
+            st.teleported = true;
+            st.post_started = true;
+            st.post_active = !st.route.is_empty();
+            if let Some(collision) = self.sim.world.get_resource::<sim::collision::Collision>() {
+                let probe = glam::Vec3::new(tx, 180.0, tz);
+                let surface = sim::ground::surface(Some(collision), probe).unwrap_or(150.0);
+                if let Some(entity) = self
+                    .sim
+                    .world
+                    .iter_entities()
+                    .find(|entity| entity.get::<sim::player::Player>().is_some())
+                    && let Some(mut player) = self.sim.world.get_mut::<sim::player::Player>(entity)
+                {
+                    player.pos = glam::Vec3::new(tx, surface, tz);
+                    player.speed = 0.0;
+                    player.speed_y = 0.0;
+                }
+            }
+        }
         if st.ladder_down && (0x38..=0x3C).contains(&proc) {
             if proc == 0x3C {
                 st.ladder_move_seen = true;
