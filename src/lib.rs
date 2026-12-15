@@ -2434,8 +2434,20 @@ impl App {
             }
             st.teleport_at = Some(retrace);
         }
-        // A second teleport for the far side of a stage change the first route ends in.
+        // A second teleport for the far side of a stage change the first route ends in:
+        // it waits until the named stage is actually mounted, so its ground probe reads
+        // the new stage's collision and not the old one's.
+        let stage_now = self
+            .sim
+            .world
+            .get_resource::<sim::area::StageName>()
+            .map_or("", |name| name.0.as_str());
         if !st.teleported2
+            && stage_now
+                == std::env::var("CS_TELEPORT2_STAGE")
+                    .ok()
+                    .filter(|stage| !stage.is_empty())
+                    .unwrap_or_default()
             && retrace
                 >= std::env::var("CS_TELEPORT2_AFTER")
                     .ok()
