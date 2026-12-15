@@ -2339,7 +2339,7 @@ fn arm_ladder_up(player: &mut Player, state: &mut MoveState, clock: &mut FrameCt
 fn arm_ladder_down(player: &mut Player, state: &mut MoveState, clock: &mut FrameCtrl) {
     if let Some(ledge) = state.ledge {
         let wall = facing(from_s16(state.wall_yaw));
-        player.face = from_s16(state.wall_yaw);
+        player.face = from_s16(state.wall_yaw.wrapping_add(-0x8000));
         player.yaw = player.face;
         player.pos.x = ledge.x + 25.0 * wall.x;
         player.pos.y = ledge.y;
