@@ -41,7 +41,12 @@ pub fn ground_check(
             None => Some(0.0),
         };
         if let Some(surface) = surface {
-            if player.pos.y <= surface {
+            // `autoGroundHit`, `d_a_player_main.cpp:8887-8899`: a fall that ends within
+            // 30.1 above the ground it missed snaps onto it and stops, so a downhill walk
+            // sheds its gravity every frame instead of accumulating it into the slope.
+            let within_snap = player.pos.y <= surface
+                || (player.speed_y <= 0.0 && player.pos.y - surface <= 30.1);
+            if within_snap {
                 player.pos.y = surface;
                 player.speed_y = 0.0;
             }
