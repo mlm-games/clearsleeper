@@ -2601,12 +2601,16 @@ impl App {
         if st.confirm {
             if let Some(done_at) = st.complete_at {
                 let mut buttons = self.sim.world.resource_mut::<sim::intent::PadButtons>();
+                // A talk orders off the lock-on target, which the lock button holds:
+                // take the lock first, then pulse A into it.
+                buttons.hold.l = true;
                 if !st.pulsed && retrace >= done_at + 15 {
                     buttons.trig.a = true;
                     buttons.hold.a = true;
                     st.pulsed = true;
-                } else if st.pulsed && retrace >= done_at + 17 {
+                } else if st.pulsed && retrace >= done_at + 20 {
                     buttons.hold.a = false;
+                    buttons.hold.l = false;
                     st.done = true;
                 }
             }
