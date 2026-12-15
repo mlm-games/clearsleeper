@@ -2436,15 +2436,22 @@ impl App {
                 // Stand the follow eye behind the player at once: left to chase from the
                 // old stage position it crosses the whole island at walking pace and the
                 // first route steps run backwards.
-                if let (Some((pos, yaw)), Some(mut cam)) =
-                    (landed, self.sim.world.get_mut::<sim::camera::Camera>())
-                {
+                let cam_entity = self
+                    .sim
+                    .world
+                    .iter_entities()
+                    .find(|entity| entity.get::<sim::camera::Camera>().is_some())
+                    .map(|entity| entity.id());
+                if let (Some((pos, yaw)), Some(mut cam)) = (
+                    landed,
+                    cam_entity
+                        .and_then(|entity| self.sim.world.get_mut::<sim::camera::Camera>(entity)),
+                ) {
                     let center = pos + glam::Vec3::new(0.0, 150.0, 0.0);
                     let back = glam::Vec3::new(yaw.sin(), 0.0, yaw.cos());
                     let eye = center - back * 450.0 + glam::Vec3::new(0.0, 80.0, 0.0);
                     cam.view_cache.eye = eye;
                     cam.view_cache.center = center;
-                    cam.follow.start_eye = eye;
                     if let Some(view) = cam.view_mut() {
                         view.lookat.eye = eye;
                         view.lookat.center = center;
@@ -2508,15 +2515,22 @@ impl App {
                         eprintln!("[steer] teleported2 to {:?}", player.pos);
                     }
                 }
-                if let (Some((pos, yaw)), Some(mut cam)) =
-                    (landed, self.sim.world.get_mut::<sim::camera::Camera>())
-                {
+                let cam_entity = self
+                    .sim
+                    .world
+                    .iter_entities()
+                    .find(|entity| entity.get::<sim::camera::Camera>().is_some())
+                    .map(|entity| entity.id());
+                if let (Some((pos, yaw)), Some(mut cam)) = (
+                    landed,
+                    cam_entity
+                        .and_then(|entity| self.sim.world.get_mut::<sim::camera::Camera>(entity)),
+                ) {
                     let center = pos + glam::Vec3::new(0.0, 150.0, 0.0);
                     let back = glam::Vec3::new(yaw.sin(), 0.0, yaw.cos());
                     let eye = center - back * 450.0 + glam::Vec3::new(0.0, 80.0, 0.0);
                     cam.view_cache.eye = eye;
                     cam.view_cache.center = center;
-                    cam.follow.start_eye = eye;
                     if let Some(view) = cam.view_mut() {
                         view.lookat.eye = eye;
                         view.lookat.center = center;
