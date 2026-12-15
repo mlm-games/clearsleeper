@@ -15,7 +15,26 @@ fn floor_below(collision: &Collision, pos: Vec3) -> Option<f32> {
         .map(|hit| hit.height)
 }
 
-pub fn ground_check(collision: Option<Res<Collision>>, mut players: Query<&mut Player>) {
+pub fn ground_check(
+    collision: Option<Res<Collision>>,
+    proc: Option<Res<super::link_proc::LinkProc>>,
+    mut players: Query<&mut Player>,
+) {
+    // The ladder states own the position outright (`ladder.inc`: every initialiser zeroes
+    // gravity and writes `current.pos` rung by rung), so the ground under the deck hole must
+    // not pull the player back up to deck level while he climbs.
+    if proc.as_deref().is_some_and(|proc| {
+        matches!(
+            proc.current,
+            super::link_proc::Proc::LadderUpStart
+                | super::link_proc::Proc::LadderUpEnd
+                | super::link_proc::Proc::LadderDownStart
+                | super::link_proc::Proc::LadderDownEnd
+                | super::link_proc::Proc::LadderMove
+        )
+    }) {
+        return;
+    }
     for mut player in &mut players {
         let surface = match &collision {
             Some(collision) => floor_below(collision, player.pos),
