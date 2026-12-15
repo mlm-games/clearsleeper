@@ -1932,6 +1932,9 @@ impl Ba1 {
             if (player.y - actor.pos.y).abs() < AREA_HEIGHT && dist < HIO_IDLE_AREA {
                 ctx.tmp.set(TMP_BIT_0310);
                 self.order = ORDER_APPROACH;
+                if std::env::var_os("CS_CAMDBG").is_some() {
+                    eprintln!("[ba1] approach latched dist={:.1} kind={}", dist, self.kind);
+                }
             }
         }
         true
@@ -2350,7 +2353,15 @@ impl Ba1 {
         } else if condition >= ORDER_OFFSET {
             self.event_index = i16::from(condition).wrapping_sub(i16::from(ORDER_OFFSET));
             if let Some(index) = self.event_slot_of(self.event_index) {
+                if std::env::var_os("CS_CAMDBG").is_some() {
+                    eprintln!("[ba1] ordering event {} kind={}", index, self.kind);
+                }
                 ctx.active.order(ctx.list, index, ctx.entity);
+            } else if std::env::var_os("CS_CAMDBG").is_some() {
+                eprintln!(
+                    "[ba1] order slot {} resolves nothing kind={}",
+                    self.event_index, self.kind
+                );
             }
         }
     }
