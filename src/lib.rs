@@ -2387,10 +2387,20 @@ impl App {
             .world
             .get_resource::<sim::link_proc::LinkProc>()
             .map_or(0, |p| p.current as u32);
+        // The stick that `target_yaw` (`walk.rs:194-199`) turns into `world_angle` under
+        // the camera yaw staged this frame: forward/right of that yaw carry the stick
+        // components, so the walk direction is the intended one whatever the follow eye
+        // is doing this frame.
+        let cam_yaw = self
+            .sim
+            .world
+            .get_resource::<sim::intent::CameraYaw>()
+            .map_or(0.0, |yaw| yaw.0);
         let steer_axis = |world_angle: f32| {
-            let cam_angle = (center.x - eye.x).atan2(center.z - eye.z);
-            let raw = world_angle - cam_angle - std::f32::consts::PI;
-            glam::Vec2::new(100.0 * raw.sin() / 127.0, -100.0 * raw.cos() / 127.0)
+            let forward = glam::Vec2::new(cam_yaw.sin(), cam_yaw.cos());
+            let right = glam::Vec2::new(-cam_yaw.cos(), cam_yaw.sin());
+            let dir = glam::Vec2::new(world_angle.sin(), world_angle.cos());
+            glam::Vec2::new(dir.dot(right), dir.dot(forward)) * (100.0 / 127.0)
         };
         let mut axis = None;
         // Harness teleport for beats whose walk-up is already proven: place the player on
