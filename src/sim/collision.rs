@@ -1042,9 +1042,6 @@ impl Collision {
             if dir.dot(surface.normal) <= 0.0 {
                 continue;
             }
-            if signed_len(surface, from) < 0.0 || signed_len(surface, to) > 0.0 {
-                continue;
-            }
             let [a, b, c] = self.corners(tri);
             let Some(t) = segment_triangle(from, dir, a, b, c) else {
                 continue;
