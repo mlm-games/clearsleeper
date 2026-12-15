@@ -2306,6 +2306,8 @@ impl App {
             done: bool,
             teleported: bool,
             teleport_at: Option<u64>,
+            teleported2: bool,
+            teleport2_at: Option<u64>,
         }
         static STATE: std::sync::OnceLock<Mutex<Steer>> = std::sync::OnceLock::new();
         let state = STATE.get_or_init(|| {
@@ -2347,6 +2349,8 @@ impl App {
                 done: false,
                 teleported: false,
                 teleport_at: None,
+                teleported2: false,
+                teleport2_at: None,
             })
         });
         let mut st = state.lock().unwrap();
@@ -2430,9 +2434,54 @@ impl App {
             }
             st.teleport_at = Some(retrace);
         }
+        // A second teleport for the far side of a stage change the first route ends in.
+        if !st.teleported2
+            && retrace
+                >= std::env::var("CS_TELEPORT2_AFTER")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(u64::MAX)
+            && let (Some(tx), Some(tz)) = (
+                std::env::var("CS_TELEPORT2_X")
+                    .ok()
+                    .and_then(|v| v.parse().ok()),
+                std::env::var("CS_TELEPORT2_Z")
+                    .ok()
+                    .and_then(|v| v.parse().ok()),
+            )
+        {
+            st.teleported2 = true;
+            if let Some(collision) = self.sim.world.get_resource::<sim::collision::Collision>() {
+                let py = std::env::var("CS_TELEPORT2_Y")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(400.0);
+                let probe = glam::Vec3::new(tx, py, tz);
+                let surface = sim::ground::surface(Some(collision), probe).unwrap_or(150.0);
+                let entity = self
+                    .sim
+                    .world
+                    .iter_entities()
+                    .find(|entity| entity.get::<sim::player::Player>().is_some())
+                    .map(|entity| entity.id());
+                if let Some(entity) = entity
+                    && let Some(mut player) = self.sim.world.get_mut::<sim::player::Player>(entity)
+                {
+                    player.pos = glam::Vec3::new(tx, surface, tz);
+                    player.speed = 0.0;
+                    player.speed_y = 0.0;
+                    if std::env::var_os("CS_CAMDBG").is_some() {
+                        eprintln!("[steer] teleported2 to {:?}", player.pos);
+                    }
+                }
+            }
+            st.teleport2_at = Some(retrace);
+        }
         // The camera still stands where the teleport left it; hold the stick neutral while
         // the follow settles behind the player so the first route steps run the intended way.
-        if st.teleport_at.is_some_and(|at| retrace < at + 120) {
+        if st.teleport_at.is_some_and(|at| retrace < at + 120)
+            || st.teleport2_at.is_some_and(|at| retrace < at + 120)
+        {
             self.stage_axis(glam::Vec2::ZERO);
             return;
         }
