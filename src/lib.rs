@@ -2305,6 +2305,7 @@ impl App {
             pulsed: bool,
             done: bool,
             teleported: bool,
+            teleport_at: Option<u64>,
         }
         static STATE: std::sync::OnceLock<Mutex<Steer>> = std::sync::OnceLock::new();
         let state = STATE.get_or_init(|| {
@@ -2345,6 +2346,7 @@ impl App {
                 pulsed: false,
                 done: false,
                 teleported: false,
+                teleport_at: None,
             })
         });
         let mut st = state.lock().unwrap();
@@ -2411,8 +2413,18 @@ impl App {
                     player.pos = glam::Vec3::new(tx, surface, tz);
                     player.speed = 0.0;
                     player.speed_y = 0.0;
+                    if std::env::var_os("CS_CAMDBG").is_some() {
+                        eprintln!("[steer] teleported to {:?}", player.pos);
+                    }
                 }
             }
+            st.teleport_at = Some(retrace);
+        }
+        // The camera still stands where the teleport left it; hold the stick neutral while
+        // the follow settles behind the player so the first route steps run the intended way.
+        if st.teleport_at.is_some_and(|at| retrace < at + 120) {
+            self.stage_axis(glam::Vec2::ZERO);
+            return;
         }
         if st.ladder_down && (0x38..=0x3C).contains(&proc) {
             if proc == 0x3C {
