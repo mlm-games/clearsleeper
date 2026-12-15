@@ -1032,14 +1032,17 @@ impl Collision {
     }
 
     /// `cBgW::RwgLineCheck` with the player link check's front-face flag (`c_bg_w.cpp:368-390`):
-    /// only faces the ray travels along the port plane normal of count, so a back face in front
-    /// of the wall being probed does not shadow it.
+    /// the link check defaults to front on and back off (`c_bg_s_lin_chk.cpp:16-17`), and
+    /// `cM3d_Cross_LinPla` counts a crossing only from the plane function's positive side to
+    /// its negative one (`c_m3d.cpp:256-259`) - against the winding normal `plane` computes,
+    /// so a face the ray runs along its normal does not count and a back face in front of the
+    /// wall being probed does not shadow it.
     pub fn line_cross_front(&self, from: Vec3, to: Vec3) -> Option<LineHit> {
         let dir = to - from;
         let mut nearest: Option<(f32, usize)> = None;
         for (index, tri) in self.tris.iter().enumerate() {
             let surface = self.planes[index];
-            if dir.dot(surface.normal) <= 0.0 {
+            if dir.dot(surface.normal) >= 0.0 {
                 continue;
             }
             let [a, b, c] = self.corners(tri);
