@@ -2357,15 +2357,15 @@ fn arm_climb_down(player: &mut Player, state: &MoveState) {
 fn arm_ladder_up(player: &mut Player, state: &mut MoveState, clock: &mut FrameCtrl) {
     if let Some(ledge) = state.ledge {
         let wall = facing(from_s16(state.wall_yaw));
-        player.face = from_s16(state.wall_yaw);
+        player.face = from_s16(state.wall_yaw.wrapping_add(-0x8000));
         player.yaw = player.face;
-        player.pos.x = ledge.x - 25.0 * wall.x;
+        player.pos.x = ledge.x + 25.0 * wall.x;
         player.pos.y = ledge.y;
-        player.pos.z = ledge.z - 25.0 * wall.z;
+        player.pos.z = ledge.z + 25.0 * wall.z;
         state.ladder_pos = Vec3::new(
-            ledge.x - 20.5 * wall.x + wall.z,
+            ledge.x + 20.5 * wall.x - wall.z,
             ledge.y + 37.5,
-            ledge.z - 20.5 * wall.z - wall.x,
+            ledge.z + 20.5 * wall.z + wall.x,
         );
     }
     player.speed = 0.0;
@@ -2384,15 +2384,15 @@ fn arm_ladder_up(player: &mut Player, state: &mut MoveState, clock: &mut FrameCt
 fn arm_ladder_down(player: &mut Player, state: &mut MoveState, clock: &mut FrameCtrl) {
     if let Some(ledge) = state.ledge {
         let wall = facing(from_s16(state.wall_yaw));
-        player.face = from_s16(state.wall_yaw.wrapping_add(-0x8000));
+        player.face = from_s16(state.wall_yaw);
         player.yaw = player.face;
-        player.pos.x = ledge.x - 25.0 * wall.x;
+        player.pos.x = ledge.x + 25.0 * wall.x;
         player.pos.y = ledge.y;
-        player.pos.z = ledge.z - 25.0 * wall.z;
+        player.pos.z = ledge.z + 25.0 * wall.z;
         state.ladder_pos = Vec3::new(
-            ledge.x + 30.5 * wall.x - wall.z,
+            ledge.x - 30.5 * wall.x + wall.z,
             ledge.y - 112.5,
-            ledge.z + 30.5 * wall.z + wall.x,
+            ledge.z - 30.5 * wall.z - wall.x,
         );
     }
     player.speed = 0.0;
@@ -2605,12 +2605,9 @@ fn ladder_root_move(
             player.pos.z
         );
     }
-    // Retail turns the step by `shape_angle.y` (`main.cpp:2614-2617`); the port's ladder face
-    // stands half a turn off the shape yaw (the arms turn the body onto the correct-probe’s
-    // convention), so the turn is by the face plus that half turn. Measured against the
-    // reference descent: the DownStart root step lands (+22, +51) there, and only the turned
-    // reading lands it here.
-    let (sin, cos) = (player.face + std::f32::consts::PI).sin_cos();
+    // Retail turns the step by `shape_angle.y` (`main.cpp:2614-2617`), which the ladder arms
+    // leave standing on the player's face.
+    let (sin, cos) = player.face.sin_cos();
     player.pos.x += delta.z * sin + delta.x * cos;
     player.pos.z += delta.z * cos - delta.x * sin;
     player.pos.y += delta.y;
