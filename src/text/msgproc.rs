@@ -23,6 +23,10 @@ pub const FPC_NM_PB: u16 = 0x01F4;
 
 pub const DA_PY_STTS0_TELESCOPE_LOOK: u32 = 0x0020_0000;
 pub const DA_EVT_MODE_NONE: u8 = 0;
+/// `dEvtMode_TALK_e` (`d_event.h:26`): a talk event is running.
+pub const DA_EVT_MODE_TALK: u8 = 1;
+/// `dEvtMode_DEMO_e` (`d_event.h:27`): a demo event is running.
+pub const DA_EVT_MODE_DEMO: u8 = 2;
 
 const GROUP_SCP: u32 = 0x63;
 const GROUP_PB: u32 = 0x59;

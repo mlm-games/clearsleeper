@@ -1104,6 +1104,7 @@ pub fn control(
     mut rupees: ResMut<super::pickup::Rupees>,
     mut next: ResMut<NextStage>,
     mut msg: ResMut<MsgBox>,
+    mut info: ResMut<crate::text::msgproc::MsgGameInfo>,
     mut partner: ResMut<ItemPartner>,
     anms: Res<LinkAnms>,
     sea: Option<Res<Sea>>,
@@ -1146,6 +1147,16 @@ pub fn control(
     }
     if started {
         *flags = EventFlags::default();
+        // `dEvt_control_c::demoStart` (`d_event.cpp:317`): a started demo puts the
+        // game info in demo mode for every actor's `event_run_check` this tick on.
+        info.event_mode = crate::text::msgproc::DA_EVT_MODE_DEMO;
+    }
+    if !active
+        .running
+        .iter()
+        .any(|running| running.stage == Stage::Play)
+    {
+        info.event_mode = crate::text::msgproc::DA_EVT_MODE_NONE;
     }
     for running in active.running.iter_mut() {
         if running.stage != Stage::Play {
