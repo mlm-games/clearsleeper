@@ -1292,8 +1292,12 @@ impl Aryll {
         usize::try_from(id).ok()
     }
 
-    pub fn is_event_entry(&self) -> i32 {
-        i32::try_from(self.staff_idx).unwrap_or(-1)
+    /// `daNpc_Ls1_c::isEventEntry`: the slot this actor's own staff holds in the event
+    /// it ordered, asked of the manager each time (see `ba1.rs`'s twin).
+    pub fn is_event_entry(&self, ctx: &Ctx) -> i32 {
+        ctx.active
+            .staff_slot_of(ctx.entity, ARYLL_ACTOR, ctx.list)
+            .map_or(-1, |slot| slot as i32)
     }
 
     pub fn end_event(&mut self) {
@@ -2567,7 +2571,7 @@ impl Aryll {
         if !self.demo(ctx.demo_actor, ctx.demo_shape) {
             let mut staff = -1;
             if ctx.text.info.event_run_check() && !ctx.talk_command {
-                staff = self.is_event_entry();
+                staff = self.is_event_entry(ctx);
             }
             if staff >= 0 || self.scope_active {
                 self.event_proc(staff, ctx);

@@ -1627,8 +1627,14 @@ impl Ba1 {
         usize::try_from(id).ok()
     }
 
-    pub fn is_event_entry(&self) -> i32 {
-        i32::try_from(self.staff_idx).unwrap_or(-1)
+    /// `daNpc_Ba1_c::isEventEntry` (`:1301-1304`): the slot this actor's own staff holds
+    /// in the event it ordered, asked of the manager each time rather than cached -
+    /// four Ba1 placements share the one staff name, and only the ordering one's cuts
+    /// are its to run.
+    pub fn is_event_entry(&self, ctx: &Ctx) -> i32 {
+        ctx.active
+            .staff_slot_of(ctx.entity, BA1_ACTOR, ctx.list)
+            .map_or(-1, |slot| slot as i32)
     }
 
     /// `daNpc_Ba1_c::endEvent` (`:1294-1298`): `dComIfGp_event_reset()` then `m80E = 0xFF`.
@@ -2823,7 +2829,7 @@ impl Ba1 {
         if !self.demo(actor) {
             let mut cond: i32 = -1;
             if ctx.text.info.event_run_check() && !self.check_command_talk(ctx) {
-                cond = self.is_event_entry();
+                cond = self.is_event_entry(ctx);
             }
             if cond >= 0 {
                 self.set_eye_pos = true;

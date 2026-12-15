@@ -661,11 +661,15 @@ impl ActiveEvent {
         let Some(slot) = list.staff_of(name) else {
             return;
         };
+        // `StaffRun::staff` carries the staff's id in the stage list; its place in the
+        // run's own staffs is the slot the actor's cut reads come through, and the two
+        // are only the same number by accident.
         let cut = self
             .running
             .iter()
-            .filter_map(|running| running.staffs.get(slot))
-            .find_map(|run| usize::try_from(run.cut).ok())
+            .flat_map(|running| running.staffs.iter())
+            .find(|run| run.staff == slot)
+            .and_then(|run| usize::try_from(run.cut).ok())
             .and_then(|cut| list.cuts.get(cut));
         if let Some(cut) = cut {
             flags.set(cut.flag_id as u32);
@@ -675,7 +679,7 @@ impl ActiveEvent {
     pub fn staff_cut(&self, list: &EventList, name: &str) -> Option<(usize, bool)> {
         let slot = list.staff_of(name)?;
         for running in &self.running {
-            let Some(run) = running.staffs.get(slot) else {
+            let Some(run) = running.staffs.iter().find(|run| run.staff == slot) else {
                 continue;
             };
             if let Ok(index) = usize::try_from(run.cut) {
@@ -683,6 +687,21 @@ impl ActiveEvent {
             }
         }
         None
+    }
+
+    /// `dComIfGp_evmng_getMyStaffId` (`d_event_manager.cpp:412`): the slot of `name`'s
+    /// staff in the playing event this actor itself ordered - the position `cut_of`
+    /// reads, not the staff's id in the stage list.
+    pub fn staff_slot_of(&self, entity: Entity, name: &str, list: &EventList) -> Option<usize> {
+        let running = self
+            .running
+            .iter()
+            .find(|running| running.stage == Stage::Play && running.actor == entity)?;
+        running.staffs.iter().position(|run| {
+            list.staffs
+                .get(run.staff)
+                .is_some_and(|staff| staff.name == name)
+        })
     }
 }
 
@@ -1118,6 +1137,9 @@ pub fn control(
             continue;
         }
         if let Some(event) = list.event(running.index) {
+            if std::env::var_os("CS_CAMDBG").is_some() {
+                eprintln!("[event] start {} {}", running.index, event.name);
+            }
             start_proc(running, event, &list);
             started = true;
         }
