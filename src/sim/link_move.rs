@@ -544,6 +544,36 @@ pub const SITES: &[MoveSite] = &[
         exit: "climb.inc:447",
         gap: MoveGap::Ready,
     },
+    MoveSite {
+        proc: Proc::LadderUpStart,
+        entry: "main.cpp:4855",
+        exit: "ladder.inc:167",
+        gap: MoveGap::Ready,
+    },
+    MoveSite {
+        proc: Proc::LadderUpEnd,
+        entry: "ladder.inc:65",
+        exit: "ladder.inc:205",
+        gap: MoveGap::Ready,
+    },
+    MoveSite {
+        proc: Proc::LadderDownStart,
+        entry: "main.cpp:4861",
+        exit: "ladder.inc:278",
+        gap: MoveGap::Ready,
+    },
+    MoveSite {
+        proc: Proc::LadderDownEnd,
+        entry: "ladder.inc:67",
+        exit: "ladder.inc:306",
+        gap: MoveGap::Ready,
+    },
+    MoveSite {
+        proc: Proc::LadderMove,
+        entry: "ladder.inc:70",
+        exit: "ladder.inc:348",
+        gap: MoveGap::Ready,
+    },
 ];
 
 /// The corner `procCrawlAutoMove` walks: which faces it found round it, the point it is walking to,
