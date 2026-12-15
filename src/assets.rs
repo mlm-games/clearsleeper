@@ -1195,6 +1195,12 @@ pub const PLAYER_GAMEPLAY_STEMS: &[&str] = &[
     "hangup",
     "ladderupst",
     "ladderdwst",
+    "ladderltor",
+    "ladderrtol",
+    "ladderupedl",
+    "ladderupedr",
+    "ladderdwedl",
+    "ladderdwedr",
     "usefana",
     "usefanb",
     "taktdge",
@@ -1512,6 +1518,21 @@ fn link_anms_from_assets() -> Result<crate::sim::event::LinkAnms, AssetError> {
         match anms_archive.anm_fields(AnmRef::Entry(&entry), AnmKind::Bck) {
             Some((attribute, frames)) => anms.insert(stem, attribute, frames),
             None => log::warn!("clearsleeper: missing or unreadable link animation {stem}"),
+        }
+    }
+    // The ladder states walk by their bcks' root tracks (`posMove`), so the sim keeps the
+    // joint-0 translate of each ladder stem baked at whole frames.
+    for stem in crate::sim::link_move::LADDER_ROOT_STEMS {
+        let entry = format!("bcks/{stem}.bck");
+        match anms_archive.morph(AnmRef::Entry(&entry), &[]) {
+            Some(morph) => {
+                let end = morph.frame_max() as usize;
+                let track = (0..=end)
+                    .map(|frame| morph.root_translate(frame as f32))
+                    .collect();
+                anms.insert_root(stem, track);
+            }
+            None => log::warn!("clearsleeper: missing or unreadable link ladder animation {stem}"),
         }
     }
     Ok(anms)

@@ -614,6 +614,19 @@ impl CrawlCorner {
 /// What the owned processes are doing and what is stopping them: which process asked this tick, the
 /// one thing the port could not answer for it, and the words the states latch on entry that the
 /// reference keeps in its own per-process scratch.
+/// The bcks whose root tracks carry the player (`posMove`, `d_a_player_main.cpp:2498-2618`): the
+/// two starts, the two rung steps and the four dismounts of `ladder.inc`.
+pub const LADDER_ROOT_STEMS: &[&str] = &[
+    "ladderupst",
+    "ladderdwst",
+    "ladderltor",
+    "ladderrtol",
+    "ladderupedl",
+    "ladderupedr",
+    "ladderdwedl",
+    "ladderdwedr",
+];
+
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub struct MoveState {
     /// The process whose guard or tick asked this tick, if any did.
@@ -640,6 +653,26 @@ pub struct MoveState {
     /// `m370C`, `ladder.inc:307`: the point on the ladder the moving states walk the player onto,
     /// one rung (37.5) above or below where they stood.
     pub ladder_pos: Vec3,
+    /// `mProcVar6.m3570` for the ladder states, `ladder.inc:318`: which foot leads, written by
+    /// `procLadderMove_init` from the parameter it was called with and handed back as that
+    /// parameter by the next `changeLadderMoveProc`.
+    pub ladder_hand: bool,
+    /// `mProcVar0.m34D0`, `ladder.inc:318`: the rung waits this word out once before
+    /// `changeLadderMoveProc` is asked again, so one animation end only plays the footstep.
+    pub ladder_wait: u8,
+    /// `mDirection`, `ladder.inc:319`: the way `changeLadderMoveProc` chose at the last rung.
+    pub ladder_forward: bool,
+    /// The `param_0` `changeLadderMoveProc` hands `procLadderMove_init`, `ladder.inc:70`: one
+    /// from a start state, the standing `m3570` from the moving state.
+    pub ladder_param0: bool,
+    /// The bck stem the root track is being read from, `mRootMoveMode`'s current animation.
+    pub root_stem: Option<&'static str>,
+    /// `m3700`, `main.cpp:2322`: last frame's root translate, whose step onto this frame's is
+    /// what `posMove` adds to the position.
+    pub root_prev: Vec3,
+    /// Whether the next root read only re-bases: the reference's modes 4 and 7, which copy the
+    /// new animation's own translate into the reference so the switch itself moves nothing.
+    pub root_rebase: bool,
     /// The corner `procCrawlAutoMove` is walking, while it is walking one.
     pub corner: Option<CrawlCorner>,
 }
@@ -655,6 +688,13 @@ impl Default for MoveState {
             keep_yaw: 0,
             armed: false,
             ladder_pos: Vec3::ZERO,
+            ladder_hand: false,
+            ladder_wait: 0,
+            ladder_forward: true,
+            ladder_param0: true,
+            root_stem: None,
+            root_prev: Vec3::ZERO,
+            root_rebase: false,
             corner: None,
         }
     }
@@ -2331,6 +2371,11 @@ fn arm_ladder_up(player: &mut Player, state: &mut MoveState, clock: &mut FrameCt
     player.speed = 0.0;
     player.speed_y = 0.0;
     state.armed = true;
+    // `procLadderUpStart_init_sub`, `ladder.inc:94-99`: the hand word rises and the root mode
+    // goes to 4, which re-bases the root reference on the first `posMove`.
+    state.ladder_hand = true;
+    state.root_stem = Some("ladderupst");
+    state.root_rebase = true;
     clock.set_frame_ctrl(Mode::None, 0, 19, 1.0, 0.0);
 }
 
@@ -2353,6 +2398,11 @@ fn arm_ladder_down(player: &mut Player, state: &mut MoveState, clock: &mut Frame
     player.speed = 0.0;
     player.speed_y = 0.0;
     state.armed = true;
+    // `procLadderDownStart_init_sub`, `ladder.inc:280-290`: the hand word rises and the root
+    // mode goes to 4, which re-bases the root reference on the first `posMove`.
+    state.ladder_hand = true;
+    state.root_stem = Some("ladderdwst");
+    state.root_rebase = true;
     clock.set_frame_ctrl(Mode::None, 0, 43, 1.3, 0.0);
 }
 
@@ -2386,6 +2436,7 @@ fn change_ladder_move(
     player: &mut Player,
     probe: &Probe,
     state: &mut MoveState,
+    param0: bool,
 ) -> Option<(Proc, MoveGap)> {
     add_calc(&mut player.pos.x, state.ladder_pos.x, 0.5, 0.5, 0.05);
     add_calc(&mut player.pos.y, state.ladder_pos.y, 0.5, 0.5, 0.05);
@@ -2432,8 +2483,10 @@ fn change_ladder_move(
             MoveGap::Ready,
         ));
     }
-    state.ladder_pos.y += if forward { 37.5 } else { -37.5 };
-    state.armed = false;
+    // `procLadderMove_init(param_0, direction, &m370C)`, `ladder.inc:70`: the rung step and
+    // the hand word are the initialiser's to write, so the choice travels on the state.
+    state.ladder_forward = forward;
+    state.ladder_param0 = param0;
     Some((Proc::LadderMove, MoveGap::Ready))
 }
 
@@ -2452,7 +2505,8 @@ fn ladder_start_tick(
         if probe.jump_trigger() {
             return Some((Proc::Fall, MoveGap::Ready));
         }
-        return change_ladder_move(player, probe, state);
+        // `changeLadderMoveProc(1)`, `ladder.inc:190` and `:293`.
+        return change_ladder_move(player, probe, state, true);
     }
     None
 }
@@ -2472,14 +2526,19 @@ fn ladder_move_tick(
         return Some((Proc::Fall, MoveGap::Ready));
     }
     if clock.rate().abs() < 0.01 {
-        return change_ladder_move(player, probe, state);
+        // `mProcVar0.m34D0`, `ladder.inc:340-346`: the first end of the rung animation only
+        // plays the footstep; the next one asks `changeLadderMoveProc` again.
+        if state.ladder_wait > 0 {
+            state.ladder_wait -= 1;
+            return None;
+        }
+        return change_ladder_move(player, probe, state, state.ladder_hand);
     }
-    let rate = 0.5 + 0.7 * probe.stick();
-    clock.set_rate(if state.ladder_pos.y >= player.pos.y {
-        rate
-    } else {
-        -rate
-    });
+    // `getLadderMoveAnmSpeed`, `ladder.inc:19` with the HIO pair folded to `0.5 + stick`
+    // (`wwhd/src/d/actor/d_a_player_main_04b.cpp:383-385`), signed the way the running rate
+    // already runs (`ladder.inc:348-352`).
+    let rate = 0.5 + probe.stick();
+    clock.set_rate(if clock.rate() < 0.0 { -rate } else { rate });
     None
 }
 
@@ -2498,6 +2557,35 @@ fn ladder_end_tick(
         return next_mode(player, probe);
     }
     None
+}
+
+/// The ladder slice of `posMove`, `main.cpp:2498-2618`: the step of the standing bck's root
+/// translate onto this frame's is added to the position, turned by the shape yaw, unless the
+/// root mode re-bases this frame (4 after a start, 7 after a move or an end), when the new
+/// animation's own translate becomes the reference and the step is nothing.
+fn ladder_root_move(
+    player: &mut Player,
+    state: &mut MoveState,
+    roots: &crate::sim::event::LinkAnms,
+    clock: &FrameCtrl,
+) {
+    let Some(stem) = state.root_stem else {
+        return;
+    };
+    let Some(cur) = roots.root_translate(stem, clock.frame()) else {
+        return;
+    };
+    if state.root_rebase {
+        state.root_prev = cur;
+        state.root_rebase = false;
+        return;
+    }
+    let delta = cur - state.root_prev;
+    state.root_prev = cur;
+    let (sin, cos) = player.face.sin_cos();
+    player.pos.x += delta.z * sin + delta.x * cos;
+    player.pos.z += delta.z * cos - delta.x * sin;
+    player.pos.y += delta.y;
 }
 
 /// The words each state latches on entry, which the reference writes in its own initialiser. The
@@ -2574,9 +2662,68 @@ fn arm(
         Proc::ClimbDownStart => arm_climb_down(player, state),
         Proc::LadderUpStart => arm_ladder_up(player, state, clock),
         Proc::LadderDownStart => arm_ladder_down(player, state, clock),
-        Proc::LadderUpEnd => clock.set_frame_ctrl(Mode::None, 0, 32, 0.9, 0.0),
-        Proc::LadderDownEnd => clock.set_frame_ctrl(Mode::None, 0, 19, 1.0, 0.0),
-        Proc::LadderMove => clock.set_frame_ctrl(Mode::None, 0, 9, 1.0, 0.0),
+        // `procLadderUpEnd_init(param_0)`, `ladder.inc:166-175`: the foot the hand word names
+        // leads, and the root mode goes to 7 (the re-base in `posMove`).
+        Proc::LadderUpEnd => {
+            state.root_stem = Some(if state.ladder_hand {
+                "ladderupedl"
+            } else {
+                "ladderupedr"
+            });
+            state.root_rebase = true;
+            clock.set_frame_ctrl(Mode::None, 0, 32, 0.9, 0.0);
+        }
+        // `procLadderDownEnd_init(param_0)`, `ladder.inc:277-288`: the same foot choice.
+        Proc::LadderDownEnd => {
+            state.root_stem = Some(if state.ladder_hand {
+                "ladderdwedl"
+            } else {
+                "ladderdwedr"
+            });
+            state.root_rebase = true;
+            clock.set_frame_ctrl(Mode::None, 0, 19, 1.0, 0.0);
+        }
+        // `procLadderMove_init`, `ladder.inc:307-366`: one rung further along the chosen way,
+        // the hand word turned over, the point swayed two units across the facing, and the
+        // rung animation stood up at the stick's rate, backwards when the way is back.
+        Proc::LadderMove => {
+            let forward = state.ladder_forward;
+            let param0 = state.ladder_param0;
+            let mut speed = 0.5 + probe.stick();
+            if !forward {
+                speed = -speed;
+            }
+            state.ladder_pos.y += if forward { 37.5 } else { -37.5 };
+            let stem = if param0 {
+                state.ladder_hand = false;
+                state.ladder_pos.x -= 2.0 * player.face.cos();
+                state.ladder_pos.z += 2.0 * player.face.sin();
+                if speed >= 0.0 {
+                    "ladderltor"
+                } else {
+                    "ladderrtol"
+                }
+            } else {
+                state.ladder_hand = true;
+                state.ladder_pos.x += 2.0 * player.face.cos();
+                state.ladder_pos.z -= 2.0 * player.face.sin();
+                if speed >= 0.0 {
+                    "ladderrtol"
+                } else {
+                    "ladderltor"
+                }
+            };
+            state.ladder_wait = 1;
+            state.root_stem = Some(stem);
+            state.root_rebase = true;
+            clock.set_frame_ctrl(
+                Mode::None,
+                0,
+                9,
+                speed,
+                if speed >= 0.0 { 0.0 } else { 9.0 - 0.001 },
+            );
+        }
         Proc::PushPullWait => arm_push_pull_wait(probe, state, player, dispatched),
         Proc::PushMove | Proc::PullMove => state.armed = true,
         Proc::CrawlEnd => {
@@ -2666,8 +2813,12 @@ fn enter(
     dispatched: bool,
 ) {
     let previous = proc.current;
-    if proc.enter(want) {
-        if std::env::var_os("CS_CAMDBG").is_some() {
+    let entered = proc.enter(want);
+    // `changeLadderMoveProc` calls `procLadderMove_init` whether or not the process word
+    // changes (`ladder.inc:70`), so a rung step onto the standing process stands the rung
+    // animation up again instead of leaving the finished cursor where it stopped.
+    if entered || (want == Proc::LadderMove && previous == want) {
+        if entered && std::env::var_os("CS_CAMDBG").is_some() {
             eprintln!("[proc] {:?} -> {:?} pos={:?}", previous, want, player.pos);
         }
         arm(state, proc, probe, player, clock, want, dispatched);
@@ -2713,6 +2864,7 @@ pub fn control(
     mut proc: ResMut<LinkProc>,
     mut state: ResMut<MoveState>,
     mut clocks: ResMut<FrameClocks>,
+    roots: Option<Res<crate::sim::event::LinkAnms>>,
     mut players: Query<&mut Player>,
     mut events: ResMut<SimEvents>,
     mut vibration: ResMut<Vibration>,
@@ -2877,6 +3029,19 @@ pub fn control(
     let standing = proc.current;
     let ask = tick(player, &probe, &mut state, &mut proc, &mut reach, clock);
     let moved = settle(player, &probe, &mut state, &mut proc, clock, ask);
+    // `posMove` runs after the process tick (`main.cpp:2611`), so the ladder's root step
+    // lands on the same frame the tick stood in.
+    if matches!(
+        proc.current,
+        Proc::LadderUpStart
+            | Proc::LadderDownStart
+            | Proc::LadderMove
+            | Proc::LadderUpEnd
+            | Proc::LadderDownEnd
+    ) && let Some(roots) = &roots
+    {
+        ladder_root_move(player, &mut state, roots, clock);
+    }
     if moved || proc.current != standing || !asks_dispatcher(standing) {
         return;
     }

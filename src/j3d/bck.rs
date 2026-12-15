@@ -14,7 +14,7 @@
 
 use std::collections::HashMap;
 
-use glam::{Mat4, Quat};
+use glam::{Mat4, Quat, Vec3};
 use repame_view3d::{Animation, Interp, JointPose, NodePose, Skeleton};
 
 const HEADER_LEN: usize = 0x20;
@@ -384,6 +384,16 @@ impl Morph {
     /// `mDoExt_McaMorf::getEndFrame` (`m_Do/m_Do_ext.h:349`) over the `ANK1` frame count.
     pub fn frame_max(&self) -> f32 {
         self.frame_max
+    }
+
+    /// Joint 0's own translate at `frame`, the `getAnmTransform(0)` `posMove` reads
+    /// (`d_a_player_main.cpp:2498-2500`): the ladder states walk the player by this track's
+    /// per-frame delta, so the sim asks for it directly. An untracked root reads zero, the
+    /// identity `calcTransform` leaves an unkeyed joint at.
+    pub fn root_translate(&self, frame: f32) -> Vec3 {
+        self.animation.tracks.get(&0).map_or(Vec3::ZERO, |track| {
+            Vec3::from_array(track.sample(frame / FRAME_RATE).translation)
+        })
     }
 
     pub fn attribute(&self) -> u8 {

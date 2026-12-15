@@ -539,11 +539,30 @@ pub fn grant_items(mut gets: ResMut<ItemGets>, mut award: super::pickup::Award) 
 #[derive(Resource, Debug, Clone, PartialEq, Default)]
 pub struct LinkAnms {
     ends: HashMap<String, (u8, u16)>,
+    roots: HashMap<String, Vec<Vec3>>,
 }
 
 impl LinkAnms {
     pub fn insert(&mut self, stem: &str, attribute: u8, frames: u16) {
         self.ends.insert(stem.to_owned(), (attribute, frames));
+    }
+
+    /// A ladder bck's root track baked at whole frames, the `getAnmTransform(0)` samples
+    /// `posMove` walks by (`d_a_player_main.cpp:2498-2500`).
+    pub fn insert_root(&mut self, stem: &str, track: Vec<Vec3>) {
+        self.roots.insert(stem.to_owned(), track);
+    }
+
+    /// Joint 0's translate at `frame`, lerped between the baked whole frames the way the
+    /// baked tracks sample (`bck.rs:301-322`).
+    pub fn root_translate(&self, stem: &str, frame: f32) -> Option<Vec3> {
+        let track = self.roots.get(stem)?;
+        let last = track.len().checked_sub(1)? as f32;
+        let frame = frame.clamp(0.0, last);
+        let lo = frame.floor() as usize;
+        let hi = (lo + 1).min(track.len() - 1);
+        let frac = frame - lo as f32;
+        Some(track[lo].lerp(track[hi], frac))
     }
 
     fn end_frame(&self, stem: &str) -> Option<f32> {

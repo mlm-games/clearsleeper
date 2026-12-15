@@ -1,5 +1,6 @@
 use bevy_ecs::prelude::*;
 
+use super::anim_clock::{FrameClocks, Under};
 use super::boomerang::BoomCatch;
 use super::combat::{Combat, CutKind};
 use super::death::GameOver;
@@ -8,6 +9,7 @@ use super::hammer::{Hammer, Swing};
 use super::hookshot::Hookshot;
 use super::item_use::ItemUse;
 use super::jump::Jump;
+use super::link_move::MoveState;
 use super::link_proc::{LinkProc, Proc};
 use super::player::Player;
 use super::roll::Roll;
@@ -30,6 +32,19 @@ fn advance(pose: &mut PlayerPose, stem: &'static str) {
     }
 }
 
+/// The ladder pose reads the sim's own rung cursor (`FrameClocks` Move0, the clock
+/// `procLadderMove_init` rewrites at `ladder.inc:352`): stem and frame from the same source
+/// the position walked by, so a backward rung shows backwards.
+fn ladder_pose(
+    pose: &mut PlayerPose,
+    state: Option<&MoveState>,
+    clocks: Option<&FrameClocks>,
+    fallback: &'static str,
+) {
+    pose.stem = Some(state.and_then(|state| state.root_stem).unwrap_or(fallback));
+    pose.frame = clocks.map_or(0.0, |clocks| clocks.under(Under::Move0).frame());
+}
+
 const HURT_FRAMES: u32 = 12;
 
 /// Flinch frames set from the frame's `Hurt` event and read by the body pose on the next tick.
@@ -47,6 +62,8 @@ pub fn hurt_reaction(events: Res<SimEvents>, mut reaction: ResMut<HurtReaction>)
 pub fn control(
     combat: Res<Combat>,
     proc: Option<Res<LinkProc>>,
+    state: Option<Res<MoveState>>,
+    clocks: Option<Res<FrameClocks>>,
     item_use: Res<ItemUse>,
     swim: Res<Swim>,
     roll: Res<Roll>,
@@ -264,18 +281,19 @@ pub fn control(
             advance(&mut pose, "hanging");
             return;
         }
-        Some(
-            Proc::LadderUpStart
-            | Proc::LadderUpEnd
-            | Proc::LadderMove
-            | Proc::ClimbUpStart
-            | Proc::ClimbMoveUpDown
-            | Proc::ClimbMoveSide,
-        ) => {
+        Some(Proc::LadderUpStart | Proc::LadderUpEnd | Proc::LadderMove) => {
+            ladder_pose(&mut pose, state.as_deref(), clocks.as_deref(), "ladderupst");
+            return;
+        }
+        Some(Proc::LadderDownStart | Proc::LadderDownEnd) => {
+            ladder_pose(&mut pose, state.as_deref(), clocks.as_deref(), "ladderdwst");
+            return;
+        }
+        Some(Proc::ClimbUpStart | Proc::ClimbMoveUpDown | Proc::ClimbMoveSide) => {
             advance(&mut pose, "ladderupst");
             return;
         }
-        Some(Proc::LadderDownStart | Proc::LadderDownEnd | Proc::ClimbDownStart) => {
+        Some(Proc::ClimbDownStart) => {
             advance(&mut pose, "ladderdwst");
             return;
         }
