@@ -2403,6 +2403,12 @@ fn arm_ladder_down(player: &mut Player, state: &mut MoveState, clock: &mut Frame
     state.ladder_hand = true;
     state.root_stem = Some("ladderdwst");
     state.root_rebase = true;
+    if std::env::var_os("CS_CAMDBG").is_some() {
+        eprintln!(
+            "[ladder] armed_down pos={:?} face={} wall_yaw={} lpos={:?}",
+            player.pos, player.face, state.wall_yaw, state.ladder_pos
+        );
+    }
     clock.set_frame_ctrl(Mode::None, 0, 43, 1.3, 0.0);
 }
 
@@ -2582,7 +2588,12 @@ fn ladder_root_move(
     }
     let delta = cur - state.root_prev;
     state.root_prev = cur;
-    let (sin, cos) = player.face.sin_cos();
+    // Retail turns the step by `shape_angle.y` (`main.cpp:2614-2617`); the port's ladder face
+    // stands half a turn off the shape yaw (the arms turn the body onto the correct-probe’s
+    // convention), so the turn is by the face plus that half turn. Measured against the
+    // reference descent: the DownStart root step lands (+22, +51) there, and only the turned
+    // reading lands it here.
+    let (sin, cos) = (player.face + std::f32::consts::PI).sin_cos();
     player.pos.x += delta.z * sin + delta.x * cos;
     player.pos.z += delta.z * cos - delta.x * sin;
     player.pos.y += delta.y;
