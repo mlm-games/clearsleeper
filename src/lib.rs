@@ -2421,14 +2421,34 @@ impl App {
                     .iter_entities()
                     .find(|entity| entity.get::<sim::player::Player>().is_some())
                     .map(|entity| entity.id());
+                let mut landed = None;
                 if let Some(entity) = entity
                     && let Some(mut player) = self.sim.world.get_mut::<sim::player::Player>(entity)
                 {
                     player.pos = glam::Vec3::new(tx, surface, tz);
                     player.speed = 0.0;
                     player.speed_y = 0.0;
+                    landed = Some((player.pos, player.yaw));
                     if std::env::var_os("CS_CAMDBG").is_some() {
                         eprintln!("[steer] teleported to {:?}", player.pos);
+                    }
+                }
+                // Stand the follow eye behind the player at once: left to chase from the
+                // old stage position it crosses the whole island at walking pace and the
+                // first route steps run backwards.
+                if let (Some((pos, yaw)), Some(mut cam)) =
+                    (landed, self.sim.world.get_mut::<sim::camera::Camera>())
+                {
+                    let center = pos + glam::Vec3::new(0.0, 150.0, 0.0);
+                    let back = glam::Vec3::new(yaw.sin(), 0.0, yaw.cos());
+                    let eye = center - back * 450.0 + glam::Vec3::new(0.0, 80.0, 0.0);
+                    cam.view_cache.eye = eye;
+                    cam.view_cache.center = center;
+                    cam.follow.start_eye = eye;
+                    if let Some(view) = cam.view_mut() {
+                        view.lookat.eye = eye;
+                        view.lookat.center = center;
+                        view.lookat.up = glam::Vec3::Y;
                     }
                 }
             }
@@ -2476,14 +2496,31 @@ impl App {
                     .iter_entities()
                     .find(|entity| entity.get::<sim::player::Player>().is_some())
                     .map(|entity| entity.id());
+                let mut landed = None;
                 if let Some(entity) = entity
                     && let Some(mut player) = self.sim.world.get_mut::<sim::player::Player>(entity)
                 {
                     player.pos = glam::Vec3::new(tx, surface, tz);
                     player.speed = 0.0;
                     player.speed_y = 0.0;
+                    landed = Some((player.pos, player.yaw));
                     if std::env::var_os("CS_CAMDBG").is_some() {
                         eprintln!("[steer] teleported2 to {:?}", player.pos);
+                    }
+                }
+                if let (Some((pos, yaw)), Some(mut cam)) =
+                    (landed, self.sim.world.get_mut::<sim::camera::Camera>())
+                {
+                    let center = pos + glam::Vec3::new(0.0, 150.0, 0.0);
+                    let back = glam::Vec3::new(yaw.sin(), 0.0, yaw.cos());
+                    let eye = center - back * 450.0 + glam::Vec3::new(0.0, 80.0, 0.0);
+                    cam.view_cache.eye = eye;
+                    cam.view_cache.center = center;
+                    cam.follow.start_eye = eye;
+                    if let Some(view) = cam.view_mut() {
+                        view.lookat.eye = eye;
+                        view.lookat.center = center;
+                        view.lookat.up = glam::Vec3::Y;
                     }
                 }
             }
