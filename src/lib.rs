@@ -2500,6 +2500,11 @@ impl App {
             )
         {
             st.teleported2 = true;
+            // The far-side route leg is the last waypoint; the near-side legs are behind
+            // the warp that brought the player here.
+            if !st.route.is_empty() {
+                st.route_idx = st.route.len() - 1;
+            }
             if let Some(collision) = self.sim.world.get_resource::<sim::collision::Collision>() {
                 let py = std::env::var("CS_TELEPORT2_Y")
                     .ok()
