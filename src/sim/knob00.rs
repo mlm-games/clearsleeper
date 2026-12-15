@@ -1172,7 +1172,24 @@ impl Knob00 {
                 self.shape_angle = self.home_yaw;
             }
         } else {
-            self.demo_proc(env);
+            // The walk-through latch (`action_wait`) opened the door with no event to
+            // staff it: the same open the `OPEN_PULL` cut runs, driven here until the
+            // slab's animation ends, when `open_end` stands the collision back up.
+            if self.check_flag(FLAG_OPEN) {
+                let demo_action = if self.open_arg() == 0 {
+                    DEMO_OPEN_PUSH
+                } else {
+                    DEMO_OPEN_PULL
+                };
+                if self.open_proc(demo_action, env) {
+                    self.open_end(env);
+                    self.set_action(A_WAIT);
+                    self.event_reset = true;
+                    self.shape_angle = self.home_yaw;
+                }
+            } else {
+                self.demo_proc(env);
+            }
         }
         true
     }
