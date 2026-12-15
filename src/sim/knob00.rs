@@ -755,7 +755,9 @@ impl Knob00 {
         if self.front_check == 1 {
             check_angle = check_angle.wrapping_add(HALF_TURN);
         }
-        check_angle.wrapping_sub(player_yaw).unsigned_abs() < CHECK_ANGLE_GATE as u16
+        // `d_door.cpp:266-270`: a player already turned along the door's own yaw has not
+        // reached the frame; the area counts only once he stands against it.
+        check_angle.wrapping_sub(player_yaw).unsigned_abs() >= CHECK_ANGLE_GATE as u16
     }
 
     fn msg_door(&self, night: bool) -> bool {
