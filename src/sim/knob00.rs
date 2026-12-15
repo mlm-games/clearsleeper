@@ -1123,6 +1123,18 @@ impl Knob00 {
     }
 
     fn action_wait(&mut self, env: &mut Env<'_>) -> bool {
+        if std::env::var_os("CS_CAMDBG").is_some() && (env.ppos - env.here).length() < 300.0 {
+            eprintln!(
+                "[knob] wait area={} front={} cmd={} stay={} room2={} ppos={:?} pyaw={}",
+                self.area_hit,
+                self.front_check,
+                self.command,
+                env.stay,
+                self.room_no2,
+                env.ppos,
+                env.pyaw
+            );
+        }
         if self.command_door() {
             self.init_open_demo();
             self.set_action(A_DEMO);
