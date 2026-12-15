@@ -21,7 +21,6 @@ const GROUND_NY: f32 = 0.5;
 /// past 60 degrees still carries the player.
 const GROUND_WALL_NY: f32 = 0.014;
 const ROOF_NY: f32 = -0.8;
-const ACTOR_HEIGHT: f32 = 60.0;
 const PLANE_MIN_MAGNITUDE: f32 = 0.02;
 const EXIT_MASK: u32 = 0x0007E000;
 const EXIT_SHIFT: u32 = 13;
@@ -399,25 +398,6 @@ fn inside_xz(a: Vec3, b: Vec3, c: Vec3, x: f32, z: f32) -> bool {
     let has_negative = d1 < 0.0 || d2 < 0.0 || d3 < 0.0;
     let has_positive = d1 > 0.0 || d2 > 0.0 || d3 > 0.0;
     !(has_negative && has_positive)
-}
-
-fn crosses(from: Vec3, to: Vec3, p: Vec3, q: Vec3) -> bool {
-    let rx = to.x - from.x;
-    let rz = to.z - from.z;
-    let sx = q.x - p.x;
-    let sz = q.z - p.z;
-    let denominator = rx * sz - rz * sx;
-    if denominator == 0.0 {
-        return false;
-    }
-    let ox = p.x - from.x;
-    let oz = p.z - from.z;
-    let t = (ox * sz - oz * sx) / denominator;
-    if !(t > 0.0 && t <= 1.0) {
-        return false;
-    }
-    let u = (ox * rz - oz * rx) / denominator;
-    u >= 0.0 && u <= 1.0
 }
 
 /// `cM3d_Cross_LinTri`, called from `cBgW::RwgLineCheck` at `c_bg_w.cpp:385`: the segment meets
@@ -1695,39 +1675,49 @@ impl Collision {
         surface.normal != Vec3::ZERO && surface.normal.y < GROUND_NY && surface.normal.y >= ROOF_NY
     }
 
-    fn blocked(&self, from: Vec3, to: Vec3) -> bool {
+    /// The first wall polygon the movement line crosses, the accessor circles' line check
+    /// (`dBgS_AcchCir::LineCheck` through `cBgW::RwgLineCheck`, `c_bg_w.cpp:368-390`): a
+    /// horizontal segment at each circle height against the wall list, front faces only
+    /// (the link check's `mFrontFlag` default, `c_bg_s_lin_chk.cpp:16-17`, so a back face
+    /// the move crosses does not stop it).
+    fn blocking_tri(&self, from: Vec3, to: Vec3) -> Option<usize> {
         if from.x == to.x && from.z == to.z {
-            return false;
+            return None;
         }
-        let feet = to.y;
-        let head = feet + ACTOR_HEIGHT;
+        let dir = to - from;
         for (index, tri) in self.tris.iter().enumerate() {
-            if !Self::wall(self.planes[index]) {
+            let surface = self.planes[index];
+            if !Self::wall(surface) || dir.dot(surface.normal) >= 0.0 {
                 continue;
             }
-            let a = self.verts[usize::from(tri[0])];
-            let b = self.verts[usize::from(tri[1])];
-            let c = self.verts[usize::from(tri[2])];
-            let lowest = a.y.min(b.y).min(c.y);
-            let highest = a.y.max(b.y).max(c.y);
-            if highest < feet || lowest > head {
-                continue;
-            }
-            if inside_xz(a, b, c, from.x, from.z) {
-                continue;
-            }
-            if inside_xz(a, b, c, to.x, to.z) {
-                return true;
-            }
-            if crosses(from, to, a, b) || crosses(from, to, b, c) || crosses(from, to, c, a) {
-                return true;
+            let [a, b, c] = self.corners(tri);
+            for height in WALL_HEIGHTS {
+                let start = from + Vec3::Y * height;
+                if segment_triangle(start, dir, a, b, c).is_some() {
+                    return Some(index);
+                }
             }
         }
-        false
+        None
+    }
+
+    fn blocked(&self, from: Vec3, to: Vec3) -> bool {
+        self.blocking_tri(from, to).is_some()
     }
 
     pub fn slide(&self, from: Vec3, to: Vec3) -> Vec3 {
-        if !self.blocked(from, to) {
+        if let Some(tri) = self.blocking_tri(from, to) {
+            // Along the wall: what is left of the move once the normal part is taken out,
+            // the slide `CrrPos`'s correction leaves the player with (`d_bg_w.cpp:32-40`).
+            let normal = self.planes[tri].normal;
+            let nxz = Vec2::new(normal.x, normal.z);
+            let delta = Vec2::new(to.x - from.x, to.z - from.z);
+            let along = delta - nxz * delta.dot(nxz);
+            let cand = Vec3::new(from.x + along.x, to.y, from.z + along.y);
+            if !self.blocked(from, cand) {
+                return cand;
+            }
+        } else {
             return to;
         }
         if !self.blocked(from, Vec3::new(to.x, to.y, from.z)) {
