@@ -2687,6 +2687,9 @@ impl Ba1 {
 
     pub fn cut_init_start_tale1(&mut self, cut: Option<usize>, ctx: &Ctx) {
         let timer = cut.and_then(|at| ctx.list.cut_number(at, CUT_KEY_TIMER));
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            eprintln!("[ba1] start_tale1 init cut={:?} timer={:?}", cut, timer);
+        }
         self.ev_set_timer(timer);
     }
 
@@ -2698,6 +2701,9 @@ impl Ba1 {
     /// the port's own [`NextStage`] seam, layer included.
     pub fn cut_move_start_tale1(&mut self, ctx: &mut Ctx) -> bool {
         if calc_timer(&mut self.ev_timer) == 0 {
+            if std::env::var_os("CS_CAMDBG").is_some() {
+                eprintln!("[ba1] start_tale1 fires");
+            }
             let start = if ctx.clear_count != 0 {
                 NEXT_STAGE_TALE_CLEARED
             } else {
