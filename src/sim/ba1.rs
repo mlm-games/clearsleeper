@@ -2832,6 +2832,21 @@ impl Ba1 {
         self.init_grandma0 = false;
         self.partner_search();
         self.check_order(ctx);
+        if std::env::var_os("CS_CAMDBG").is_some()
+            && ctx
+                .player
+                .as_deref()
+                .is_some_and(|player| (player.pos - actor.pos).length() < 400.0)
+        {
+            eprintln!(
+                "[ba1] exec kind={} demo_id={} in_demo={} run={} slot={}",
+                self.kind,
+                actor.demo_actor_id,
+                self.in_demo,
+                ctx.text.info.event_run_check(),
+                self.is_event_entry(ctx)
+            );
+        }
         if !self.demo(actor) {
             let mut cond: i32 = -1;
             if ctx.text.info.event_run_check() && !self.check_command_talk(ctx) {
