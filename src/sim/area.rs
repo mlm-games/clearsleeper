@@ -61,7 +61,18 @@ pub fn clamp_to_area(
                 // leaves the player at the wall it ran into, and the wall correction then pushes
                 // him out of the wall's own radius.
                 if slide {
+                    let before = player.pos;
                     player.pos = collision.slide(from.0, player.pos);
+                    if std::env::var_os("CS_CAMDBG").is_some()
+                        && player.pos.x == from.0.x
+                        && player.pos.z == from.0.z
+                        && (before.x != from.0.x || before.z != from.0.z)
+                    {
+                        eprintln!(
+                            "[slide] fully blocked from={:?} wanted={:?} at={:?}",
+                            from.0, before, player.pos
+                        );
+                    }
                 }
                 // `GetWallAddY`, `d_bg_s_acch.cpp:467-480`, reads the plane the ground check
                 // found, and the reference only has one while the player stands on the ground

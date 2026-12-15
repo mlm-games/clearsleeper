@@ -2430,6 +2430,19 @@ impl App {
         if let Some(axis) = axis {
             self.stage_axis(axis);
         }
+        if std::env::var_os("CS_CAMDBG").is_some() && retrace % 240 == 0 {
+            eprintln!(
+                "[steer] retrace={} proc={:#x} route_idx={} post={}/{} axis={:?} pos=({:.1},{:.1})",
+                retrace,
+                proc,
+                st.route_idx,
+                st.post_started,
+                st.post_active,
+                axis,
+                player.pos.x,
+                player.pos.z
+            );
+        }
     }
 
     /// Stage the orbit view yaw into the sim's camera-relative walk frame.
