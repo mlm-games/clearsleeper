@@ -2635,7 +2635,11 @@ fn enter(
     want: Proc,
     dispatched: bool,
 ) {
+    let previous = proc.current;
     if proc.enter(want) {
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            eprintln!("[proc] {:?} -> {:?} pos={:?}", previous, want, player.pos);
+        }
         arm(state, proc, probe, player, clock, want, dispatched);
     }
 }
