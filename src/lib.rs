@@ -2404,6 +2404,7 @@ impl App {
                     .world
                     .iter_entities()
                     .find(|entity| entity.get::<sim::player::Player>().is_some())
+                    .map(|entity| entity.id())
                     && let Some(mut player) = self.sim.world.get_mut::<sim::player::Player>(entity)
                 {
                     player.pos = glam::Vec3::new(tx, surface, tz);
