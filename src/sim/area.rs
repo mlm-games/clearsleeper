@@ -3,7 +3,7 @@ use glam::{Vec2, Vec3};
 
 use super::collision::{Collision, MoveFrom, WALL_HEIGHTS, WALL_RADIUS};
 use super::ground::GROUND_PROBE;
-use super::link_proc::{LinkProc, MODE_CLIMB, MODE_LADDER};
+use super::link_proc::{LinkProc, MODE_CLIMB, MODE_HANG, MODE_LADDER};
 use super::player::Player;
 
 /// `setBgCheckParam`'s wall radius for the climb and ladder modes (`d_a_player_main.cpp:10682-10684`):
@@ -47,13 +47,22 @@ pub fn clamp_to_area(
     } else {
         WALL_RADIUS
     };
+    // The line check half of `CrrPos` is the accessor's front-face check
+    // (`commonProcInit` leaves it on through the ladder, `d_a_player_main.cpp:5805-5809`, and
+    // off for the hang): the back face of the shaft wall the descent crosses must not stop
+    // the root track, so the slide is skipped while the mode owns the position.
+    let slide = !proc
+        .as_deref()
+        .is_some_and(|proc| proc.flags & (MODE_LADDER | MODE_CLIMB | MODE_HANG) != 0);
     for mut player in &mut players {
         match &collision {
             Some(collision) => {
                 // `dBgS_Acch::CrrPos`, `d_bg_s_acch.cpp:238-277`: the line check runs first and
                 // leaves the player at the wall it ran into, and the wall correction then pushes
                 // him out of the wall's own radius.
-                player.pos = collision.slide(from.0, player.pos);
+                if slide {
+                    player.pos = collision.slide(from.0, player.pos);
+                }
                 // `GetWallAddY`, `d_bg_s_acch.cpp:467-480`, reads the plane the ground check
                 // found, and the reference only has one while the player stands on the ground
                 // (`ChkGroundFind`, `d_bg_s_acch.cpp:171`).
