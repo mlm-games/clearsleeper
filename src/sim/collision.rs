@@ -1345,12 +1345,12 @@ impl Collision {
             return wall;
         }
         let auto_jump =
-            probe.swim_flag && code == Some(WallCode::AutoJump) && !probe.swim && !probe.midair;
+            !probe.swim_flag && code == Some(WallCode::AutoJump) && !probe.swim && !probe.midair;
         wall.auto_jump = auto_jump;
         if auto_jump && probe.pushpull {
             return wall;
         }
-        if probe.swim_flag && !auto_jump {
+        if !probe.swim_flag && !auto_jump {
             if code == Some(WallCode::Climb) {
                 if probe.midair {
                     let probe_point = Vec3::new(
