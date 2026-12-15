@@ -3,7 +3,12 @@ use glam::{Vec2, Vec3};
 
 use super::collision::{Collision, MoveFrom, WALL_HEIGHTS, WALL_RADIUS};
 use super::ground::GROUND_PROBE;
+use super::link_proc::{LinkProc, MODE_CLIMB, MODE_LADDER};
 use super::player::Player;
+
+/// `setBgCheckParam`'s wall radius for the climb and ladder modes (`d_a_player_main.cpp:10682-10684`):
+/// the circles all but vanish while the player hangs on a wall the root track is walking him along.
+const WALL_RADIUS_LADDER: f32 = 5.0;
 
 #[derive(Resource, Debug, Clone, PartialEq, Eq, Default)]
 pub struct StageName(pub String);
@@ -31,8 +36,17 @@ pub fn clamp_to_area(
     collision: Option<Res<Collision>>,
     from: Res<MoveFrom>,
     area: Res<Area>,
+    proc: Option<Res<LinkProc>>,
     mut players: Query<&mut Player>,
 ) {
+    let radius = if proc
+        .as_deref()
+        .is_some_and(|proc| proc.flags & (MODE_LADDER | MODE_CLIMB) != 0)
+    {
+        WALL_RADIUS_LADDER
+    } else {
+        WALL_RADIUS
+    };
     for mut player in &mut players {
         match &collision {
             Some(collision) => {
@@ -52,7 +66,7 @@ pub fn clamp_to_area(
                 };
                 let correction = collision.wall_correct(
                     player.pos,
-                    WALL_RADIUS,
+                    radius,
                     &WALL_HEIGHTS,
                     player.speed_y,
                     slope,
