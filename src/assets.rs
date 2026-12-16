@@ -1029,8 +1029,21 @@ pub fn load_casual_face() -> Option<crate::j3d::bdl::RoomTexture> {
 }
 
 pub fn load_ba_model() -> Option<ActorModel> {
-    let mesh = load_actor_model_entry(BA_ARCHIVE, BA_MODEL_ENTRY)?;
-    let anms = AnmArchive::open(BA_OBJECT_ARCHIVE).ok()?;
+    if std::env::var_os("CS_CAMDBG").is_some() {
+        eprintln!("[ba1model] load_ba_model entry");
+    }
+    let Some(mesh) = load_actor_model_entry(BA_ARCHIVE, BA_MODEL_ENTRY) else {
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            eprintln!("[ba1model] mesh load failed for {BA_ARCHIVE}/{BA_MODEL_ENTRY}");
+        }
+        return None;
+    };
+    let Ok(anms) = AnmArchive::open(BA_OBJECT_ARCHIVE) else {
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            eprintln!("[ba1model] archive open failed for {BA_OBJECT_ARCHIVE}");
+        }
+        return None;
+    };
     let mut morphs = Vec::new();
     for id in 0..=0x08u16 {
         if let Some(morph) = anms.morph(AnmRef::Id(id), &mesh.joint_parents) {
