@@ -1050,6 +1050,12 @@ impl RoomDemoArchive {
         };
         self.name = name.to_owned();
         self.mounted = crate::assets::load_object_archive(name);
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            eprintln!(
+                "[demo] archive named {name} mounted={}",
+                self.mounted.is_some()
+            );
+        }
     }
 
     /// `dComIfG_getObjectRes(dStage_roomControl_c::getDemoArcName(), resName)`

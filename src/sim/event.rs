@@ -4069,6 +4069,16 @@ fn package(
                             .room_demo
                             .data(&name)
                             .or_else(|| crate::assets::load_demo_data(props.stage, &name));
+                        if std::env::var_os("CS_CAMDBG").is_some() {
+                            eprintln!(
+                                "[demo] package file={name} stage={} data={}",
+                                props.stage,
+                                data.as_ref().map_or_else(
+                                    || "None".into(),
+                                    |b| format!("Some({})", b.len())
+                                )
+                            );
+                        }
                         match data {
                             Some(bytes) => {
                                 let file = DemoFile { name, bytes };
@@ -4095,10 +4105,16 @@ fn package(
                                             jpa,
                                             player,
                                         ) {
+                                            if std::env::var_os("CS_CAMDBG").is_some() {
+                                                eprintln!("[demo] start failed ({gap})");
+                                            }
                                             log::warn!("clearsleeper: demo mount failed ({gap})");
                                         }
                                     }
                                     Err(gap) => {
+                                        if std::env::var_os("CS_CAMDBG").is_some() {
+                                            eprintln!("[demo] create failed ({gap})");
+                                        }
                                         log::warn!("clearsleeper: demo mount failed ({gap})");
                                     }
                                 }
