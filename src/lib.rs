@@ -19,15 +19,12 @@ mod web;
 #[cfg(target_os = "android")]
 mod android;
 
-pub mod archive;
+pub use console_formats::gc::{archive, bti, dff, disc, dzs, j2d};
+
 pub mod assets;
 pub mod audio;
-pub mod bti;
 pub mod cloth;
 pub mod config;
-pub mod dff;
-pub mod disc;
-pub mod dzs;
 mod end_scene;
 pub mod game_over_screen;
 pub mod gx_decode;
@@ -35,7 +32,6 @@ pub mod hud_widgets;
 pub mod input;
 pub mod input_tape;
 pub mod intro;
-pub mod j2d;
 pub mod j3d;
 pub mod menus;
 pub mod meter_hud;
