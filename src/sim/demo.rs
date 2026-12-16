@@ -635,9 +635,9 @@ impl DemoNodeTable {
         }
     }
 
-    /// `mModel->getModelData()`'s material table with the passes' last writes in it. The cut
-    /// model itself is not drawn by this port - the demo actor draws as its cull box - so this is
-    /// where a caller reads what a `btp`, `btk` or `brk` key left on a material.
+    /// `mModel->getModelData()`'s material table with the passes' last writes in it: where a
+    /// caller reads what a btp, btk or brk key left on a material. The draw itself reads the
+    /// shape's mesh and this table's morph through the view's demo-shell path.
     pub fn materials(&self) -> &[crate::j3d::bdl::MaterialSlot] {
         &self.materials
     }
@@ -654,6 +654,11 @@ impl DemoNodeTable {
     pub fn set_morph(&mut self, morph: Morph) {
         self.morph = Some(morph);
         self.frame = None;
+    }
+
+    /// `mModel.mpMorf` itself, for the view's posed draw of a cut model.
+    pub fn morph(&self) -> Option<&Morph> {
+        self.morph.as_ref()
     }
 
     /// `mModel.mpMorf->getEndFrame()` (`d_a_demo00.cpp:304-305`), the frame count `actStandby`
@@ -1039,6 +1044,18 @@ impl RoomDemoArchive {
         self.name.clear();
         self.mounted = None;
         self.models.clear();
+    }
+
+    /// The mounted archive's name (`Demo%02d`), empty while no room set named one.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The parsed shape `dComIfG_getObjectIDRes(demoArcName, id)` hands `createHeap`
+    /// (`d_a_demo00.cpp:169`), for the view's draw of a cut model. `None` is the
+    /// reference's NULL - nothing mounted, no such object, or a body that will not parse.
+    pub fn shape_mesh(&self, id: u16) -> Option<crate::j3d::bdl::RoomMesh> {
+        crate::assets::object_model(self.mounted.as_ref()?, id)
     }
 
     pub fn name_from_room(&mut self, name: Option<&str>) {

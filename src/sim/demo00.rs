@@ -37,8 +37,9 @@
 //! the `field_0x29c == 3` arm makes a `mDoExt_invisibleModel` (`:254-265`) and `draw` runs that
 //! instead of the model's own display list (`:546-556`), which is a packet list over the model's
 //! shapes (`m_Do_ext.h:537-553`). The port's draw path has whole mesh groups rather than per-shape
-//! packets, and a demo actor draws as its cull box, so `mDoExt_invisibleModel` and `draw`'s
-//! draw-list switches (`dComIfGd_setListMaskOff` / `setListP1`, `:560-562`) have no side here.
+//! packets, so `mDoExt_invisibleModel` and `draw`'s draw-list switches
+//! (`dComIfGd_setListMaskOff` / `setListP1`, `:560-562`) have no side here; the shell otherwise
+//! draws its built shape through the view's demo-shell path.
 //! Neither is staged as an animation key: the actor never builds a `mDoExt_bvaAnm`, so the cut's
 //! joint, material and visibility keys are the morph, the btp/btk/brk passes and nothing else.
 //!

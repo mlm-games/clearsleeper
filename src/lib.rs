@@ -19,15 +19,11 @@ mod web;
 #[cfg(target_os = "android")]
 mod android;
 
-pub mod archive;
 pub mod assets;
 pub mod audio;
-pub mod bti;
 pub mod cloth;
 pub mod config;
-pub mod dff;
-pub mod disc;
-pub mod dzs;
+pub use console_formats::gc::{archive, bti, dff, disc, dzs, j2d};
 mod end_scene;
 pub mod game_over_screen;
 pub mod gx_decode;
@@ -35,7 +31,6 @@ pub mod hud_widgets;
 pub mod input;
 pub mod input_tape;
 pub mod intro;
-pub mod j2d;
 pub mod j3d;
 pub mod menus;
 pub mod meter_hud;
@@ -198,6 +193,9 @@ pub struct App {
     /// second `linktexS3TC` header (`d_a_player_main.cpp:12349-12385`).
     pub casual_face: Option<j3d::bdl::RoomTexture>,
     pub actor_models: std::collections::HashMap<&'static str, assets::ActorModel>,
+    /// Demo-archive shapes built by `daDemo00` shells (`d_a_demo00.cpp:169`), parsed
+    /// once per (archive name, shape id) for the view's demo-shell draw.
+    pub demo_shell_meshes: std::collections::HashMap<(String, u16), j3d::bdl::RoomMesh>,
     /// The 16x4 `blur.bti` swirl used for the sword trail (Link.arc id 0x70).
     pub blur_texture: Option<(Vec<u8>, u32, u32)>,
     pub weather_textures: Vec<Option<(Vec<u8>, u32, u32)>>,
@@ -1014,6 +1012,7 @@ impl App {
             katsura_model: None,
             casual_face: None,
             actor_models: std::collections::HashMap::new(),
+            demo_shell_meshes: std::collections::HashMap::new(),
             blur_texture: None,
             weather_textures: Vec::new(),
             vrbox_models: None,
@@ -4994,10 +4993,10 @@ impl App {
                 let (min, max) = x.cull();
                 lift = min[1];
                 (view::ActorKind::Scenery, 0, max[1] - min[1], max[0])
-            } else if let Some(x) = entity.get::<sim::demo00::Demo00>() {
-                let (min, max) = x.cull();
-                lift = min[1];
-                (view::ActorKind::Scenery, 0, max[1] - min[1], max[0])
+            } else if entity.contains::<sim::demo00::Demo00>() {
+                // A built shell draws its demo-archive shape through the view's
+                // demo-shell path; an unbuilt one draws nothing.
+                continue;
             } else if let Some(x) = entity.get::<sim::hsh::Hsh>() {
                 let (min, max) = x.cull();
                 lift = min[1];
@@ -5520,7 +5519,49 @@ impl App {
         self.sync_rooms();
         self.pump_dialogue();
         self.step_meter();
+        self.fill_demo_shell_meshes();
         steps
+    }
+
+    /// Parse demo-archive shapes `daDemo00` shells built this tick, for the view's
+    /// demo-shell draw (`d_a_demo00.cpp:169`). Keyed by the demo archive name the
+    /// stage mounted and the shape id, so a later stage's same id never collides.
+    fn fill_demo_shell_meshes(&mut self) {
+        let archive_name = self
+            .sim
+            .world
+            .resource::<sim::demo::RoomDemoArchive>()
+            .name()
+            .to_owned();
+        if archive_name.is_empty() {
+            return;
+        }
+        let mut wanted: Vec<u16> = Vec::new();
+        for entity in self.sim.world.iter_entities() {
+            if let Some(shell) = entity.get::<sim::demo00::Demo00>() {
+                let shape = shell.model.shape_id;
+                if shape >= 0 {
+                    let shape = shape as u16;
+                    if !self
+                        .demo_shell_meshes
+                        .contains_key(&(archive_name.clone(), shape))
+                        && !wanted.contains(&shape)
+                    {
+                        wanted.push(shape);
+                    }
+                }
+            }
+        }
+        if wanted.is_empty() {
+            return;
+        }
+        let archive = self.sim.world.resource::<sim::demo::RoomDemoArchive>();
+        for shape in wanted {
+            if let Some(mesh) = archive.shape_mesh(shape) {
+                self.demo_shell_meshes
+                    .insert((archive_name.clone(), shape), mesh);
+            }
+        }
     }
 
     /// Step the ported retail item menu for one frame and feed its button assignments into
@@ -6800,7 +6841,7 @@ pub fn root_view(
     // Grandma is the one actor whose animation is already published to the view. Place her model
     // with the ECS actor's own transform and pose it with the BCK its cursor named
     // (tww/src/d/actor/d_a_npc_ba1.cpp:273-299, HD `d_a_npc_ba1.cpp:393-423`).
-    let npcs: Vec<view::NpcDraw<'_>> = app
+    let mut npcs: Vec<view::NpcDraw<'_>> = app
         .sim
         .world
         .get_resource::<sim::actor_anm::ActorAnms>()
@@ -6905,6 +6946,54 @@ pub fn root_view(
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
+    // `daDemo00_c` shells draw the shape their model build staged
+    // (`d_a_demo00.cpp:169`, `:315-511`): the demo archive's mesh at the shell's
+    // transform, posed by the morph on its demo slot's node table.
+    if let Some(demo) = app.sim.world.get_resource::<sim::demo::DemoManager>() {
+        let archive_name = app
+            .sim
+            .world
+            .get_resource::<sim::demo::RoomDemoArchive>()
+            .map(|archive| archive.name());
+        if let Some(archive_name) = archive_name {
+            for entity in app.sim.world.iter_entities() {
+                let Some(shell) = entity.get::<sim::demo00::Demo00>() else {
+                    continue;
+                };
+                let shape = shell.model.shape_id;
+                if shape < 0 {
+                    continue;
+                }
+                let Some(mesh) = app
+                    .demo_shell_meshes
+                    .get(&(archive_name.to_owned(), shape as u16))
+                else {
+                    continue;
+                };
+                let Some(actor) = entity.get::<sim::actor::Actor>() else {
+                    continue;
+                };
+                let anim = demo
+                    .actor(actor.demo_actor_id)
+                    .and_then(|slot| slot.model())
+                    .and_then(|table| {
+                        table
+                            .morph()
+                            .map(|morph| (morph, table.frame().unwrap_or(0.0)))
+                    });
+                npcs.push(view::NpcDraw {
+                    mesh,
+                    anim,
+                    pos: actor.pos,
+                    yaw: sim::walk::from_s16(actor.shape_angle[1]),
+                    joint_control: None,
+                    cloth: None,
+                    cloth_local: None,
+                    btp: None,
+                });
+            }
+        }
+    }
     // The slash trail is the blade tip sampled at past cut frames, ribboned by the view with
     // `blur.bti` (`tww/src/d/actor/d_a_player_particle.inc:193-309`).
     let blur = app.blur_texture.as_ref().and_then(|(rgba, width, height)| {
