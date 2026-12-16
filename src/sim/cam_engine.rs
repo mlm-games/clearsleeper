@@ -660,7 +660,7 @@ fn crawl(
         if let Some(arrow) = room.and_then(CamRoom::arrow_entry) {
             turn = cache.direction.longitude() - SAngle::from(arrow.angle[1]);
             if turn > SAngle::THREE_QUARTER && turn < SAngle::QUARTER {
-                work.arrow = arrow.position;
+                work.arrow = Vec3::from_array(arrow.position.to_array());
                 work.aiming = true;
                 camera.settled = true;
             }
@@ -757,7 +757,7 @@ fn fixed_frame(
     let mut work = camera.work.fixed_frame;
 
     if camera.setup_age == 0 {
-        work.center = arrow.position;
+        work.center = Vec3::from_array(arrow.position.to_array());
         work.start_eye = work.center
             + SGlobe::new(
                 3000.0,
@@ -845,7 +845,7 @@ fn fixed_position(camera: &mut Camera, player: &Player, room: Option<&CamRoom>) 
 
     let (position, fovy_target, named_frames) = match arrow {
         Some(arrow) => {
-            work.arrow = arrow.position;
+            work.arrow = Vec3::from_array(arrow.position.to_array());
             let fovy_target = match row {
                 Some(row) if row.field_0x12 != CAM_FIELD_UNSET => f32::from(row.field_0x12),
                 _ => style_fovy,
@@ -854,7 +854,7 @@ fn fixed_position(camera: &mut Camera, player: &Player, room: Option<&CamRoom>) 
                 row.and_then(|row| (row.field_0x13 != CAM_FIELD_UNSET).then_some(row.field_0x13));
             work.timed = named.is_some();
             (
-                arrow.position,
+                Vec3::from_array(arrow.position.to_array()),
                 fovy_target,
                 named.map(i32::from).unwrap_or(-1),
             )
