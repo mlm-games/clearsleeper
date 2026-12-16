@@ -48,8 +48,11 @@ impl ItemMenuStage {
         let Ok(bytes) = archive.read(ui::SCREEN_LABEL) else {
             return;
         };
+        let Some(bytes) = crate::panes::blo_bytes(bytes, ui::SCREEN_LABEL) else {
+            return;
+        };
         let mut screens = j2d::Screens::default();
-        if screens.load(ui::SCREEN_LABEL, bytes).is_none() {
+        if screens.load(ui::SCREEN_LABEL, &bytes).is_none() {
             return;
         }
         world.insert_resource(screens);

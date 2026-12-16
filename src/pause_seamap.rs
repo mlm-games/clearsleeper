@@ -101,7 +101,7 @@ impl SeaMapStage {
         else {
             return;
         };
-        let Some(blo) = crate::j2d::parse(&screen_bytes) else {
+        let Some(blo) = crate::panes::blo_screen(&screen_bytes, ui::SCREEN_LABEL) else {
             return;
         };
         let arrivals = world.resource::<flags::Arrivals>();

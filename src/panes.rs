@@ -76,6 +76,20 @@ impl NameAssets {
     }
 }
 
+/// The bytes of a BLO resource: an archive entry may hold the `SCRN` blocks directly or a
+/// Yaz0 stream around them (`menu_item_02.blo` and `f_map.blo` are packed, `opening.blo` is not).
+pub fn blo_bytes(raw: &[u8], label: &str) -> Option<Vec<u8>> {
+    if raw.starts_with(&crate::archive::YAZ0_MAGIC) {
+        crate::archive::yaz0_decode(raw, label).ok()
+    } else {
+        Some(raw.to_vec())
+    }
+}
+
+pub fn blo_screen(raw: &[u8], label: &str) -> Option<crate::j2d::Screen> {
+    crate::j2d::parse(&blo_bytes(raw, label)?)
+}
+
 pub fn name_assets() -> Option<&'static NameAssets> {
     static CACHE: OnceLock<Option<NameAssets>> = OnceLock::new();
     CACHE
@@ -226,7 +240,7 @@ impl Assets {
         let parts = inner
             .read(crate::ui_file_select_parts::PARTS_LABEL)
             .ok()
-            .and_then(crate::j2d::parse)
+            .and_then(|bytes| blo_screen(bytes, crate::ui_file_select_parts::PARTS_LABEL))
             .map(crate::ui_file_select_parts::Parts::bind);
         let mut textures = HashMap::new();
         for name in inner.entries() {

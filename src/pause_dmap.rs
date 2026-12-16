@@ -74,8 +74,8 @@ impl DMapStage {
             return false;
         };
         let (Some(main), Some(explain)) = (
-            crate::j2d::parse(main_bytes),
-            crate::j2d::parse(explain_bytes),
+            crate::panes::blo_screen(main_bytes, ui::SCREEN_LABEL),
+            crate::panes::blo_screen(explain_bytes, ui::EXPLAIN_LABEL),
         ) else {
             return false;
         };

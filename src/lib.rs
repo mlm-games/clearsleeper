@@ -362,14 +362,16 @@ impl App {
         ) else {
             return;
         };
-        let (Some(main), Some(shutter)) = (j2d::parse(main_bytes), j2d::parse(shutter_bytes))
-        else {
+        let (Some(main), Some(shutter)) = (
+            panes::blo_screen(main_bytes, "wipe_01_01.blo"),
+            panes::blo_screen(shutter_bytes, "wipe_01_02.blo"),
+        ) else {
             return;
         };
         let message = msgres
             .read("hukidashi_08.blo")
             .ok()
-            .and_then(j2d::parse)
+            .and_then(|bytes| panes::blo_screen(bytes, "hukidashi_08.blo"))
             .unwrap_or_default();
         let mut album = crate::ui_menu_collect::AlbumBox::new(&main, &shutter, &message);
         let mut out = crate::ui_menu_collect::AlbumOutput::default();

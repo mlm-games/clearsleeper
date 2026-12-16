@@ -896,10 +896,10 @@ fn read_envelopes(
                 .get(at(mixes_at, envelope)?)
                 .ok_or(BdlError::Truncated)?,
         );
-        if entries == 0 || entries > SKIN_INFLUENCES {
+        if entries == 0 {
             return Err(BdlError::Envelope);
         }
-        let mut binding = SkinBinding::default();
+        let mut pairs = Vec::with_capacity(entries);
         for slot in 0..entries {
             let joint = at(index_at, (mix + slot) * 2)?;
             let weight = at(weight_at, (mix + slot) * 4)?;
@@ -910,10 +910,24 @@ fn read_envelopes(
             if usize::from(index) >= joint_count {
                 return Err(BdlError::Range);
             }
-            binding.indices[slot] = index;
-            binding.weights[slot] = read_f32(data, weight)?;
+            pairs.push((index, read_f32(data, weight)?));
         }
         mix += entries;
+        // `calcWeightEnvelopeMtx` (`tww/src/JSystem/J3DGraphAnimator/J3DModel.cpp:522`) accepts
+        // any mix count; the renderer's skin carries four slots, so keep the four strongest and
+        // renormalize.
+        pairs.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        pairs.truncate(SKIN_INFLUENCES);
+        let total: f32 = pairs.iter().map(|pair| pair.1).sum();
+        let mut binding = SkinBinding::default();
+        for (slot, (index, weight)) in pairs.iter().enumerate() {
+            binding.indices[slot] = *index;
+            binding.weights[slot] = if total > 0.0 {
+                weight / total
+            } else {
+                f32::from(slot == 0)
+            };
+        }
         bindings.push(binding);
     }
     Ok(bindings)
