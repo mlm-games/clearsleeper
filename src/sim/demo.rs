@@ -1029,6 +1029,18 @@ impl RoomDemoArchive {
     /// The `if (dStage_roomControl_c::mDemoArcName[0] == '\0')` guard the naming sits behind
     /// (`d_s_room.cpp:220`) and the mount that follows it (`:230`): the first room set that names
     /// a bank names the archive, and later sets leave it where it is.
+    /// `dStage_Create`'s `*dStage_roomControl_c::getDemoArcName() = NULL`
+    /// (`d_stage.cpp:2239`) with `dStage_Delete`'s `dComIfG_deleteObjectRes`
+    /// (`d_stage.cpp:2251-2254`): a stage create drops the previous stage's demo
+    /// archive and its name, so the new stage's first room set names its own bank.
+    /// Without this the sea's archive would answer every later stage's demo-file
+    /// lookups (`tale.stb` sits in Demo01, the sea's rooms name Demo02).
+    pub fn clear(&mut self) {
+        self.name.clear();
+        self.mounted = None;
+        self.models.clear();
+    }
+
     pub fn name_from_room(&mut self, name: Option<&str>) {
         if !self.name.is_empty() {
             return;

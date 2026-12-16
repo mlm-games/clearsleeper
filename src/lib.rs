@@ -5980,6 +5980,13 @@ impl App {
         sim::anim_clock::init(&mut self.sim.world);
         sim::spawn_actors(&mut self.sim.world, &tables);
         Self::install_tag_events(&mut self.sim.world, tables.actors());
+        // `dStage_Create` clears the demo archive name (`d_stage.cpp:2239`) and the
+        // previous stage's `dStage_Delete` unmounted it (`d_stage.cpp:2251-2254`), so
+        // this stage's first room set names its own bank in `install_room_set`.
+        self.sim
+            .world
+            .resource_mut::<sim::demo::RoomDemoArchive>()
+            .clear();
         if let Some(set) = set {
             self.install_room_set(set, frame);
         }
