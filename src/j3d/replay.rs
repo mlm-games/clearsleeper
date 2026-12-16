@@ -30,7 +30,7 @@
 use std::fmt;
 
 use super::fifo::{self, FifoEvent};
-use super::vtxfmt::{Element, VertexFormat};
+use super::vtxfmt::{Element, VertexFormat, component_size};
 use crate::dff::{Frame, MemoryUpdate};
 use crate::gx_decode::{BpState, GxDecodeError, TexDescriptor};
 use repame_view3d::{ShadingError, ShadingModel};
@@ -59,18 +59,6 @@ const GX_F32: u32 = 4;
 const GX_FLOAT5: u32 = 5;
 const GX_FLOAT6: u32 = 6;
 const GX_FLOAT7: u32 = 7;
-
-/// Bytes one component takes, by `GXCompType` code. `console-formats` keeps
-/// its copy crate-private; the codes are the ones above, so the replay reads
-/// them locally (`GetElementSize`, dolphin `CPMemory`).
-fn component_size(kind: u32) -> u16 {
-    match kind {
-        GX_U8 | GX_S8 => 1,
-        GX_U16 | GX_S16 => 2,
-        GX_F32 | GX_FLOAT5 | GX_FLOAT6 | GX_FLOAT7 => 4,
-        _ => 0,
-    }
-}
 
 /// The two `INDEX*` entry kinds: the value lives in an array the element's
 /// index names (`GX_INDEX8`/`GX_INDEX16`, `GXEnum.h:227`).

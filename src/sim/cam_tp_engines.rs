@@ -717,7 +717,7 @@ pub fn tower(
 
     if camera.setup_age == 0 {
         if let Some(arrow) = room.and_then(CamRoom::arrow_entry) {
-            w.arrow = Vec3::from_array(arrow.position.to_array());
+            w.arrow = arrow.position;
             w.arrow_angle = SAngle::from(arrow.angle[1]);
             w.flip = yaw_near <= SAngle::QUARTER;
         }
