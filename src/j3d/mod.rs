@@ -10,15 +10,15 @@
 //! [`bdl`] has its own reader rather than borrowing [`crate::archive`]'s: the block table is
 //! name-addressed and the payloads are typed records, which is a different shape from an archive's
 //! flat named ranges.
+//!
+//! The pure animation-chunk readers (`bpk`, `brk`, `btk`, `btp`, `ctrl`) and the raw vertex-format
+//! tables (`fifo`, `vtxfmt`) live in `console-formats` and are re-exported here. `bck`, `bdl`,
+//! `gx_decode`, `present` and `replay` lower onto published `repame-view3d` types, so they stay
+//! local only because the lowering itself is game-specific.
 
 pub mod bck;
 pub mod bdl;
-pub mod bpk;
-pub mod brk;
-pub mod btk;
-pub mod btp;
-pub mod ctrl;
-pub mod fifo;
 pub mod present;
 pub mod replay;
-pub mod vtxfmt;
+
+pub use console_formats::gc::j3d::{bpk, brk, btk, btp, ctrl, fifo, vtxfmt};
