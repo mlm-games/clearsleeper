@@ -84,7 +84,28 @@ pub fn ba1(
                 looping: true,
             });
             btps.0.push((entity, (slot.anm_id() & 0xFFFF) as i32, 0.0));
+            if std::env::var_os("CS_CAMDBG").is_some() {
+                use std::sync::atomic::{AtomicU32, Ordering};
+                static LAST: AtomicU32 = AtomicU32::new(0xFFFF_FFFF);
+                let id = slot.anm_id();
+                if LAST.swap(id, Ordering::Relaxed) != id {
+                    eprintln!("[ba1anm] demo publish anm={id:#x} frame={frame}");
+                }
+            }
             continue;
+        }
+        if std::env::var_os("CS_CAMDBG").is_some() && actor.demo_actor_id != 0 {
+            use std::sync::atomic::{AtomicU64, Ordering};
+            static COUNT: AtomicU64 = AtomicU64::new(0);
+            if COUNT.fetch_add(1, Ordering::Relaxed) % 600 == 0 {
+                eprintln!(
+                    "[ba1anm] demo branch skipped demo_id={} kind={} morf_live={} drawn={}",
+                    actor.demo_actor_id,
+                    grandma.kind,
+                    grandma.morf_live,
+                    grandma.drawn()
+                );
+            }
         }
         if !grandma.morf_live || !grandma.drawn() {
             continue;

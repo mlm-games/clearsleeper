@@ -1065,6 +1065,10 @@ pub fn load_ba_model() -> Option<ActorModel> {
         }
     }
     let cloth = load_actor_model_entry(BA_ARCHIVE, "ba_cloth.bdl");
+    if std::env::var_os("CS_CAMDBG").is_some() {
+        let ids: Vec<i32> = morphs.iter().map(|(id, _)| *id).collect();
+        eprintln!("[ba1model] morph ids {ids:?} cloth={}", cloth.is_some());
+    }
     Some(ActorModel {
         mesh,
         morphs,
