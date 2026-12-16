@@ -55,8 +55,37 @@ pub fn clear(mut anms: ResMut<ActorAnms>, mut btps: ResMut<ActorBtps>) {
 /// `morf_frame` is `mpMorf->getFrame()` and `morf` is the `FrameCtrl` `setAnm` initialised
 /// (`tww/src/d/actor/d_a_npc_ba1.cpp:280`, `m_Do_ext.cpp:1414-1437`;
 /// `wwhd/wwhd_src/d/actor/d_a_npc_ba1.cpp:402-419`).
-pub fn ba1(grandmas: Query<(Entity, &Ba1)>, mut anms: ResMut<ActorAnms>) {
-    for (entity, grandma) in &grandmas {
+pub fn ba1(
+    grandmas: Query<(Entity, &super::actor::Actor, &Ba1)>,
+    demo: Option<Res<super::demo::DemoManager>>,
+    mut anms: ResMut<ActorAnms>,
+    mut btps: ResMut<ActorBtps>,
+) {
+    for (entity, actor, grandma) in &grandmas {
+        // `daNpc_Ba1_c::demo` reads the demo slot's BCK and frame while a cut
+        // drives her (`d_a_npc_ba1.cpp:1783-1816`); `dDemo_setDemoData` resolves
+        // it in the room's demo archive when bit 16 is set (`d_demo.cpp:214-222`),
+        // and the demo-archive BCKs are loaded onto the Ba body by `load_ba_model`.
+        if let Some(demo) = demo.as_deref()
+            && actor.demo_actor_id != 0
+            && let Some(slot) = demo.actor(actor.demo_actor_id)
+            && slot.check(super::demo::ACTOR_ENABLE_ANM) != 0
+        {
+            let frame = if slot.check(super::demo::ACTOR_ENABLE_ANM_FRAME) != 0 {
+                slot.anm_frame()
+            } else {
+                0.0
+            };
+            anms.0.push(ActorAnm {
+                entity,
+                archive: BA_ARCHIVE,
+                bck: (slot.anm_id() & 0xFFFF) as i32,
+                frame,
+                looping: true,
+            });
+            btps.0.push((entity, (slot.anm_id() & 0xFFFF) as i32, 0.0));
+            continue;
+        }
         if !grandma.morf_live || !grandma.drawn() {
             continue;
         }

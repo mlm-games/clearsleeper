@@ -2912,7 +2912,18 @@ pub fn apply_transform(actor: &mut Actor, demo: &DemoActor, mask: u16) -> u8 {
 pub fn apply_player_transform(player: &mut Player, demo: &DemoActor) -> bool {
     let flags = demo.check(ACTOR_ENABLE_TRANS | ACTOR_ENABLE_ROTATE) as u8;
     if flags & ACTOR_ENABLE_TRANS as u8 != 0 {
-        player.pos = demo.trans();
+        let trans = demo.trans();
+        // `setDemoData`'s INIT modes place the player outright
+        // (`setPlayerPosAndAngle`, `d_a_player_main.cpp:10448-10454`); the moving
+        // modes take the demo position as their XZ target and leave Y to the
+        // ground check, which is why an authored Y of 1 in `tale.stb` (frames
+        // 245-385) never sinks him under the floor.
+        if matches!(demo.anm_id(), 4 | 44) {
+            player.pos = trans;
+        } else {
+            player.pos.x = trans.x;
+            player.pos.z = trans.z;
+        }
     }
     if flags & ACTOR_ENABLE_ROTATE as u8 != 0 {
         // The demo's rotation is a turn on an `s16` (`JSGSetRotation`, `d_demo.cpp:278-281`);

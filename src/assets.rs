@@ -1040,6 +1040,30 @@ pub fn load_ba_model() -> Option<ActorModel> {
     if let Some(morph) = anms.morph(AnmRef::Id(0x17), &mesh.joint_parents) {
         morphs.push((0x17, morph));
     }
+    // Demo-cut BCKs for Ba1 live in the room demo archives (`dDemo_setDemoData`'s
+    // `anmID & 0x10000` arm, `d_demo.cpp:214-222`); a BCK whose joint count does
+    // not fit this body simply fails to parse against its parents (the Ls body's
+    // cut BCKs load the same way in `load_actor_models`).
+    for demo in 1..=8u32 {
+        let demo_path = format!("files/res/Object/Demo{demo:02}.arc");
+        let Ok(anms) = AnmArchive::open(&demo_path) else {
+            continue;
+        };
+        for (id, name) in anms.archive.named_ids() {
+            if !name.ends_with(".bck") {
+                continue;
+            }
+            if morphs
+                .iter()
+                .any(|(existing, _)| *existing == i32::from(id))
+            {
+                continue;
+            }
+            if let Some(morph) = anms.morph(AnmRef::Id(id), &mesh.joint_parents) {
+                morphs.push((i32::from(id), morph));
+            }
+        }
+    }
     let cloth = load_actor_model_entry(BA_ARCHIVE, "ba_cloth.bdl");
     Some(ActorModel {
         mesh,
