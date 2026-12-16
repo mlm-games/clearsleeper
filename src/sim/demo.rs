@@ -2424,16 +2424,18 @@ impl DemoStage<'_> {
     /// into the actor group on its create pass (`registry::create_pass`), so there is no second
     /// call to make here.
     fn fast_create_demo_actor(&mut self, name: &str) -> Result<DemoObjectRef, DemoGap> {
-        let Some(row) = self.table.record_for_name(name) else {
-            return Err(DemoGap::NoNameInfo {
-                name: name.to_owned(),
-            });
-        };
-        if !demo00::is_demo00(row.name()) && !demo00::is_demo00(name) {
+        // `fopAcM_fastCreate(char*)` resolves its name through `dStage_searchName`
+        // (`f_op_actor_mng.cpp:181-187`), which reads the compiled-in `l_objectName`
+        // table (`d_stage.cpp:1268-1279`): the `d_actN` rows bind `fpcNm_DEMO00_e`
+        // with argument `N` (`d_stage.cpp:1198-1229`). That table is not the stage
+        // data file the port's `ActorTable` loads, so the row lookup answers nothing
+        // here; the `d_act` spelling itself carries the argument.
+        if !demo00::is_demo00(name) {
             return Err(DemoGap::NoNameInfo {
                 name: name.to_owned(),
             });
         }
+        let argument = name[DEMO_ACTOR_PREFIX.len()..].parse::<u8>().unwrap_or(0);
         let id = self.object.push_actor(None)?;
         self.creates.list.push(DemoCreate {
             name: name.to_owned(),
@@ -2443,7 +2445,7 @@ impl DemoStage<'_> {
             scale: Vec3::ONE,
             room: self.stay_room,
             set_id: u16::MAX,
-            argument: row.argument,
+            argument,
             demo_actor_id: Some(id),
         });
         Ok(DemoObjectRef::Actor(id))
