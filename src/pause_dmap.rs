@@ -1,4 +1,6 @@
 use std::cell::Cell;
+use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use repose_core::ImageHandle;
 
@@ -163,20 +165,121 @@ impl DMapStage {
         assets: &crate::panes::Assets,
         draw: &ui::MapDraw,
     ) {
-        for item in draw
-            .main
-            .iter()
-            .chain(draw.markers.iter())
-            .chain(draw.explain.iter())
-        {
-            if !item.visible || item.width <= 0.0 || item.height <= 0.0 {
-                continue;
-            }
-            canvas.fill_rect(
-                [item.x, item.y, item.x + item.width, item.y + item.height],
-                item.color,
-            );
-        }
+        let Some(screens) = dmap_assets() else {
+            render_boxes(canvas, draw);
+            return;
+        };
+        draw_part(
+            canvas,
+            &screens.main,
+            draw.main.iter().chain(draw.markers.iter()),
+        );
+        draw_part(canvas, &screens.explain, draw.explain.iter());
         let _ = assets;
+    }
+}
+
+struct DmapAssets {
+    main: crate::panes::Assets,
+    explain: crate::panes::Assets,
+}
+
+fn dmap_assets() -> Option<&'static DmapAssets> {
+    static CACHE: OnceLock<Option<DmapAssets>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            let root = crate::assets::AssetRoot::from_env().ok()?;
+            Some(DmapAssets {
+                main: crate::panes::Assets::load_from(
+                    &root,
+                    "files/res/Msg/dmapres.arc",
+                    None,
+                    ui::SCREEN_LABEL,
+                )?,
+                explain: crate::panes::Assets::load_from(
+                    &root,
+                    "files/res/Msg/dmapres.arc",
+                    None,
+                    ui::EXPLAIN_LABEL,
+                )?,
+            })
+        })
+        .as_ref()
+}
+
+/// Draw one of the dungeon map's BLO screens with the state machine's live panes: alpha,
+/// tint, rotation and texture replace what the BLO authored, the way the retail's
+/// `fopMsgM_setPaneData`/`setAlpha` writes them.
+fn draw_part<'a>(
+    canvas: &mut crate::text::raster::Canvas,
+    assets: &'a crate::panes::Assets,
+    items: impl Iterator<Item = &'a ui::DrawItem>,
+) {
+    let mut tags: Vec<&str> = Vec::new();
+    let mut entries: Vec<crate::ui_menu_save::Pane> = Vec::new();
+    for item in items {
+        if !item.visible || item.width <= 0.0 || item.height <= 0.0 {
+            continue;
+        }
+        let Some(node) = assets
+            .screen
+            .panes
+            .iter()
+            .find(|node| node.name == item.tag)
+        else {
+            continue;
+        };
+        let mut entry = crate::ui_menu_save::Pane::default();
+        entry.visible = true;
+        entry.now_alpha = item.alpha;
+        entry.pos_top_left_orig = crate::j2d::F2 {
+            x: node.bounds.x,
+            y: node.bounds.y,
+        };
+        entry.pos_center_orig = crate::j2d::F2 {
+            x: node.bounds.x + node.bounds.w / 2.0,
+            y: node.bounds.y + node.bounds.h / 2.0,
+        };
+        entry.size_orig = crate::j2d::F2 {
+            x: node.bounds.w,
+            y: node.bounds.h,
+        };
+        entry.rotation = item.rotation;
+        entry.texture = item.texture;
+        entry.black = crate::ui_menu_save::Color::new(
+            item.color_black[0],
+            item.color_black[1],
+            item.color_black[2],
+            item.color_black[3],
+        );
+        entry.white = crate::ui_menu_save::Color::new(
+            item.color[0],
+            item.color[1],
+            item.color[2],
+            item.color[3],
+        );
+        tags.push(item.tag);
+        entries.push(entry);
+    }
+    let live: HashMap<&str, &crate::ui_menu_save::Pane> =
+        tags.iter().copied().zip(entries.iter()).collect();
+    crate::panes::draw_screen_live(canvas, assets, &assets.screen, &live);
+}
+
+/// Fallback when the dungeon map's BLO cannot be loaded: the state machine's rectangles.
+fn render_boxes(canvas: &mut crate::text::raster::Canvas, draw: &ui::MapDraw) {
+    for item in draw
+        .main
+        .iter()
+        .chain(draw.markers.iter())
+        .chain(draw.explain.iter())
+    {
+        if !item.visible || item.width <= 0.0 || item.height <= 0.0 {
+            continue;
+        }
+        canvas.fill_rect(
+            [item.x, item.y, item.x + item.width, item.y + item.height],
+            item.color,
+        );
     }
 }
