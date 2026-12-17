@@ -16,12 +16,14 @@ fn chart_assets() -> Option<&'static crate::panes::Assets> {
     CACHE
         .get_or_init(|| {
             let root = crate::assets::AssetRoot::from_env().ok()?;
-            crate::panes::Assets::load_from(
+            let mut assets = crate::panes::Assets::load_from(
                 &root,
                 ui::CHART_TABLE_ARCHIVE,
                 None,
                 ui::MAIN_SCREEN_ENTRY,
-            )
+            )?;
+            assets.load_texture_archive(&root, ui::MAP_ARCHIVE);
+            Some(assets)
         })
         .as_ref()
 }

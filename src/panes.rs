@@ -328,6 +328,39 @@ impl Assets {
         })
     }
 
+    /// A texture by the name a pane names it with. RARC entries are spelled in the archive's
+    /// own case (`r01_col_0.bti`) while the BLO may name them differently (`R01_col_0.bti`),
+    /// so an exact miss falls back to a case-insensitive match, the way the port's map texture
+    /// lookup already compares names (`ui_menu_fmap2::lookup_texture`).
+    pub fn texture(&self, name: &str) -> Option<&Image> {
+        self.textures.get(name).or_else(|| {
+            self.textures
+                .iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(name))
+                .map(|(_, image)| image)
+        })
+    }
+
+    /// Add the `.bti` textures of another archive of the same resource set: a screen's BLO
+    /// only embeds some of the images it names, and the sea chart's map images live beside it
+    /// in `Fmap.arc` (`d_menu_fmap2.cpp`'s texture loader).
+    pub fn load_texture_archive(&mut self, root: &AssetRoot, archive: &str) {
+        let Ok(archive) = root.read_archive(archive) else {
+            return;
+        };
+        for name in archive.entries() {
+            if !name.ends_with(".bti") || self.textures.contains_key(name) {
+                continue;
+            }
+            let Ok(bytes) = archive.read(name) else {
+                continue;
+            };
+            if let Some(image) = decode_bti(bytes, name) {
+                self.textures.insert(name.to_string(), image);
+            }
+        }
+    }
+
     pub fn from_parts(screen: Screen, textures: HashMap<String, Image>) -> Assets {
         Assets {
             screen,
@@ -651,7 +684,7 @@ fn draw_picture(
     let Some(name) = pane.and_then(|p| p.texture).or(node.texture.as_deref()) else {
         return;
     };
-    let Some(image) = assets.textures.get(name) else {
+    let Some(image) = assets.texture(name) else {
         return;
     };
     let rotation = pane.map_or(node.rotation, |p| p.rotation);
