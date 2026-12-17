@@ -1039,9 +1039,7 @@ impl Pane {
     }
 
     pub fn remove(&mut self) {
-        self.texture = layout.texture.clone();
-        self.white = layout.color_white;
-        self.black = layout.color_black;
+        self.texture = None;
         self.appended.clear();
     }
 
