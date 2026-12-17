@@ -2360,6 +2360,42 @@ impl App {
             })
         });
         let mut st = state.lock().unwrap();
+        // Harness-only: order a named story event at a retrace, for beats no walk route can
+        // reach. CS_EVENT names an event of the current stage's event_list.dat and
+        // CS_EVENT_AT gives the retrace to order it (default 400).
+        if let Some(name) = std::env::var_os("CS_EVENT") {
+            let at = std::env::var("CS_EVENT_AT")
+                .ok()
+                .and_then(|value| value.parse::<u64>().ok())
+                .unwrap_or(400);
+            static ORDERED: std::sync::atomic::AtomicBool =
+                std::sync::atomic::AtomicBool::new(false);
+            if retrace >= at && !ORDERED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                let name = name.to_string_lossy().into_owned();
+                let actor =
+                    self.sim.world.iter_entities().find_map(|entity| {
+                        entity.get::<sim::player::Player>().map(|_| entity.id())
+                    });
+                let list = self
+                    .sim
+                    .world
+                    .get_resource::<sim::event::EventList>()
+                    .cloned();
+                match (actor, list) {
+                    (Some(actor), Some(list)) => match list.event_index(&name) {
+                        Some(index) => {
+                            self.sim
+                                .world
+                                .resource_mut::<sim::event::ActiveEvent>()
+                                .order(&list, index, actor);
+                            eprintln!("[harness] ordered event {name} ({index})");
+                        }
+                        None => eprintln!("[harness] event {name} is not in this stage's list"),
+                    },
+                    _ => eprintln!("[harness] no actor or event list for {name}"),
+                }
+            }
+        }
         if st.done {
             // The tape keeps staging its own axis after the steer finishes; hold it neutral
             // so a finished route stands still (its buttons still reach the game).
