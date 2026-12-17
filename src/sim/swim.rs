@@ -61,23 +61,6 @@ pub fn control(
         if swim.active {
             keep(player, &mut swim, &water, collision.as_deref());
         }
-        if std::env::var_os("CS_CAMDBG").is_some() {
-            use std::sync::atomic::{AtomicU32, Ordering};
-            static SHOWN: AtomicU32 = AtomicU32::new(0);
-            if SHOWN.fetch_add(1, Ordering::Relaxed) % 240 == 0 {
-                eprintln!(
-                    "[swim] active={} surfaced={} air={} in={} surf={:.1} y={:.1} vy={:.1} allowed={}",
-                    swim.active,
-                    swim.surfaced,
-                    swim.air,
-                    water.in_area,
-                    water.surface,
-                    player.pos.y,
-                    player.speed_y,
-                    allows(proc.as_deref(), SWIM_ALLOWED)
-                );
-            }
-        }
     }
 }
 
