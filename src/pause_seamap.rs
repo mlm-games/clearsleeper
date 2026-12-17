@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::sync::OnceLock;
 
 use repose_core::ImageHandle;
 
@@ -143,15 +144,65 @@ impl SeaMapStage {
         assets: &crate::panes::Assets,
         draw: &ui::MapDraw,
     ) {
-        for pane in &draw.panes {
-            if !pane.visible {
-                continue;
-            }
-            let [x, y] = [pane.pos_top_left.x, pane.pos_top_left.y];
-            let (w, h) = (pane.size.x, pane.size.y);
-            if w <= 0.0 || h <= 0.0 {
-                continue;
-            }
+        let map_assets = map_assets().unwrap_or(assets);
+        if draw.visible {
+            draw_panes(canvas, map_assets, &draw.panes);
+        }
+        if draw.compare_visible {
+            draw_panes(canvas, map_assets, &draw.compare_panes);
+        }
+    }
+}
+
+/// The sea chart's own BLO and textures: `SeaMapScreen::create` reads `f_map.blo` from
+/// `fmapres.arc`, and the 49 sector images live beside it in `Fmap.arc`.
+fn map_assets() -> Option<&'static crate::panes::Assets> {
+    static CACHE: OnceLock<Option<crate::panes::Assets>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            let root = crate::assets::AssetRoot::from_env().ok()?;
+            let mut assets =
+                crate::panes::Assets::load_from(&root, ui::SCREEN_ARCHIVE, None, ui::SCREEN_LABEL)?;
+            assets.load_texture_archive(&root, "files/res/Fmap/Fmap.arc");
+            Some(assets)
+        })
+        .as_ref()
+}
+
+fn draw_panes(
+    canvas: &mut crate::text::raster::Canvas,
+    assets: &crate::panes::Assets,
+    panes: &[ui::MapPane],
+) {
+    for pane in panes {
+        if !pane.visible {
+            continue;
+        }
+        let [x, y] = [pane.pos_top_left.x, pane.pos_top_left.y];
+        let (w, h) = (pane.size.x, pane.size.y);
+        if w <= 0.0 || h <= 0.0 || pane.alpha == 0 {
+            continue;
+        }
+        let opacity = f32::from(pane.alpha) / 255.0;
+        let texture = pane
+            .texture
+            .as_deref()
+            .and_then(|name| assets.texture(name));
+        if let Some(image) = texture {
+            crate::panes::blit_texture(
+                canvas,
+                image,
+                [x, y, w, h],
+                [
+                    (pane.white >> 24) as u8,
+                    (pane.white >> 16) as u8,
+                    (pane.white >> 8) as u8,
+                    pane.white as u8,
+                ],
+                opacity,
+            );
+        } else if pane.text.is_empty() {
+            // A pane with neither an image nor a string is a solid window: paint its colour.
             canvas.fill_rect(
                 [x, y, x + w, y + h],
                 [
@@ -161,17 +212,18 @@ impl SeaMapStage {
                     pane.alpha,
                 ],
             );
-            if !pane.text.is_empty() {
-                crate::panes::draw_label(
-                    canvas,
-                    assets,
-                    &pane.text,
-                    x,
-                    y,
-                    pane.font_size_y.max(12.0),
-                    pane.alpha as u32 * 0x0101_0101,
-                );
-            }
+        }
+        if !pane.text.is_empty() {
+            let alpha = (pane.char_color & 0xFF) * u32::from(pane.alpha) / 255;
+            crate::panes::draw_label(
+                canvas,
+                assets,
+                &pane.text,
+                x,
+                y,
+                pane.font_size_y.max(12.0),
+                (pane.char_color & 0xFFFF_FF00) | alpha,
+            );
         }
     }
 }
