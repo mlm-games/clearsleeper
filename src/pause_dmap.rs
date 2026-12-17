@@ -165,39 +165,6 @@ impl DMapStage {
         assets: &crate::panes::Assets,
         draw: &ui::MapDraw,
     ) {
-        if std::env::var_os("CS_DMAPDBG").is_some() {
-            use std::sync::atomic::{AtomicBool, Ordering};
-            static PRINTED: AtomicBool = AtomicBool::new(false);
-            if !PRINTED.swap(true, Ordering::Relaxed) {
-                eprintln!(
-                    "[dmap] assets={} main={} markers={} explain={}",
-                    dmap_assets().is_some(),
-                    draw.main.len(),
-                    draw.markers.len(),
-                    draw.explain.len()
-                );
-                for item in draw
-                    .main
-                    .iter()
-                    .chain(draw.markers.iter())
-                    .chain(draw.explain.iter())
-                {
-                    if item.visible && item.width > 0.0 && item.height > 0.0 {
-                        eprintln!(
-                            "[dmap] item {:?} rect=({},{},{},{}) a={} tex={:?} white={:?}",
-                            item.tag,
-                            item.x,
-                            item.y,
-                            item.width,
-                            item.height,
-                            item.alpha,
-                            item.texture,
-                            item.color
-                        );
-                    }
-                }
-            }
-        }
         let Some(screens) = dmap_assets() else {
             render_boxes(canvas, draw);
             return;
