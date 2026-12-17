@@ -1551,6 +1551,7 @@ pub struct ChartLayer {
     /// the flag that the base panes finished fading in.
     pub open_tick: i16,
     pub opened: bool,
+    pub initialized: bool,
     pub salvage_point: u8,
     pub player_x: f32,
     pub player_z: f32,
@@ -1649,6 +1650,7 @@ impl Default for ChartLayer {
             anim_tick: 0,
             open_tick: 0,
             opened: false,
+            initialized: false,
             salvage_point: 0,
             player_x: 0.0,
             player_z: 0.0,
@@ -2151,9 +2153,10 @@ impl ChartLayer {
         origin: &WorldOrigin,
         start_stage: &str,
     ) {
-        if self.open_tick == 0 {
+        if !self.initialized {
             self.initialize(shared, start_stage, origin, charts);
             self.display_init(shared, world, pad, charts, texts);
+            self.initialized = true;
         }
         let frames = self.tune.open_frame;
         let faded = self.pane_trans_base(
@@ -2171,6 +2174,13 @@ impl ChartLayer {
             self.opened = true;
             self.open_tick = 0;
         }
+    }
+
+    /// `dMenu_Fmap2_c::_close` (`d_menu_fmap2.cpp:1958-1970`) ends by returning to the first
+    /// frame, so the next open fades the base panes in again.
+    pub fn close(&mut self) {
+        self.opened = false;
+        self.open_tick = 0;
     }
 
     pub fn move_pad(

@@ -77,6 +77,14 @@ impl ChartStage {
         world.run_system_cached(chart_draw_system).ok()
     }
 
+    /// The pause closed: `dMenu_Fmap2_c::_close` rewinds the open sequence
+    /// (`d_menu_fmap2.cpp:1958-1970`), so the next visit fades in again.
+    pub fn close(world: &mut World) {
+        if let Some(mut layer) = world.get_resource_mut::<ui::ChartLayer>() {
+            layer.close();
+        }
+    }
+
     pub fn render(
         canvas: &mut crate::text::raster::Canvas,
         assets: &crate::panes::Assets,

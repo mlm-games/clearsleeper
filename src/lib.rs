@@ -1807,6 +1807,9 @@ impl App {
             if self.menu.pause.assigning {
                 self.menu.pause.assigning = false;
             } else {
+                if self.chart_menu.is_some() {
+                    pause_chart::ChartStage::close(&mut self.sim.world);
+                }
                 self.menu.screen = menus::Screen::Playing;
             }
             return;
