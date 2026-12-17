@@ -125,6 +125,19 @@ pub fn draw_name_entry(canvas: &mut Canvas, assets: &NameAssets, name: &str, end
         if pane.name == "fin" && end {
             pane.alpha = 255;
         }
+        // `d_name.cpp:2099-2103`: the initial cursor setup hides `2cu1` and shows the four
+        // cursor pieces `field_0x8d4` was bound to (`:1497-1503`). The port has no grid
+        // cursor yet, so `4cu` gets the character retail starts on, a space.
+        if pane.name == "2cu1" {
+            pane.visible = false;
+        }
+        if pane.name == "1cu1" || pane.name == "1cu2" || pane.name == "4cu" {
+            pane.visible = true;
+        }
+        if pane.name == "4cu" {
+            pane.text = " ".to_string();
+            pane.char_space = 0;
+        }
         // `d_name.cpp:2082-2100` (USA): only the English letter set shows; the hiragana and
         // katakana text panes, authored as Shift-JIS, are hidden.
         if pane.kind == crate::j2d::Kind::TextBox {
