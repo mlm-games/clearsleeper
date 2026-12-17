@@ -152,7 +152,7 @@ impl Wipe {
     /// one-argument `wipeIn` (`d_drawlist.cpp:2065`) resolves to the two-argument form with
     /// `g_blackColor`.
     pub fn wipe_out_default(&mut self, rate: f32) {
-        self.wipe_in(rate, BLACK_COLOR);
+        self.wipe_in(-rate, BLACK_COLOR);
     }
 
     /// `dDlst_list_c::getWipeRate()` - `d_drawlist.h:643`.
