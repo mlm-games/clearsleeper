@@ -495,6 +495,18 @@ pub fn draw_screen_table(
     draw_screen_impl(canvas, assets, screen, live, false);
 }
 
+/// [`draw_screen_table`] with the live alpha taken as written, zero hiding the pane: the
+/// pause screens' `fopMsgM_setAlpha` leaves `mNowAlpha` authoritative, unlike the file
+/// select's `parts_set`.
+pub fn draw_screen_live(
+    canvas: &mut Canvas,
+    assets: &Assets,
+    screen: &Screen,
+    live: &HashMap<&str, &Pane>,
+) {
+    draw_screen_impl(canvas, assets, screen, live, true);
+}
+
 fn draw_screen_impl(
     canvas: &mut Canvas,
     assets: &Assets,
