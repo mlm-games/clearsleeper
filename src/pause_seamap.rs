@@ -448,10 +448,13 @@ impl ui::CompareScreen for ChartCompare {
 
     fn draw(&mut self) -> Vec<ui::MapPane> {
         let draw = self.layer.draw(&self.shared, &self.charts);
+        let screen = self.layer.screen.as_ref();
         draw.panes
             .iter()
             .filter(|pane| pane.visible && pane.w > 0.0 && pane.h > 0.0)
             .map(|pane| {
+                let node = screen
+                    .and_then(|screen| screen.panes.iter().find(|node| node.name == pane.tag));
                 let mut out = ui::MapPane::default();
                 out.visible = true;
                 out.pos_top_left = ui::F2 {
@@ -463,10 +466,15 @@ impl ui::CompareScreen for ChartCompare {
                     y: pane.h,
                 };
                 out.alpha = pane.alpha;
-                out.texture = pane.texture.clone();
+                // A pane that never swapped its texture draws the BLO's own picture.
+                out.texture = pane
+                    .texture
+                    .clone()
+                    .or_else(|| node.and_then(|node| node.texture.clone()));
                 out.text = pane.text.clone();
                 out.font_size_y = 24.0;
-                out.white = 0xFFFF_FFFF;
+                out.white = node.map_or(0xFFFF_FFFF, |node| node.color_white);
+                out.black = node.map_or(0xFF00_0000, |node| node.color_black);
                 out.char_color = 0xFFFF_FFFF;
                 out
             })
