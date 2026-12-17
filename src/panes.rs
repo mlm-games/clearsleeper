@@ -545,7 +545,7 @@ pub fn draw_screen_live(
     screen: &Screen,
     live: &HashMap<&str, &Pane>,
 ) {
-    draw_screen_impl(canvas, assets, screen, live, true);
+    draw_screen_impl(canvas, assets, screen, live, true, None);
 }
 
 /// [`draw_screen_live`] with runtime texture substitutions: a pane named in `overrides`
