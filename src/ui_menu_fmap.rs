@@ -4027,10 +4027,15 @@ impl SeaMapScreen {
     }
 
     pub fn compare_open(&mut self) {
-        let mut opened = false;
-        if let Some(compare) = self.compare.as_mut() {
-            opened = compare.open();
-        }
+        let Some(compare) = self.compare.as_mut() else {
+            // The comparison chart is not ported: retail always has `mFmap2` here
+            // (`d_menu_fmap.cpp:2222`), and without one the open proc would never end and
+            // the map would stay frozen. Return to the normal map instead.
+            self.save.set_disp_mode(DISP_NORMAL);
+            self.main_proc_idx = MAIN_PROC_FMAP;
+            return;
+        };
+        let opened = compare.open();
         if opened {
             if self.zoom_locked {
                 self.pane_trans_base(0, self.tuning.base_anim_frame, 0.0, 0.0, 0, 1);
