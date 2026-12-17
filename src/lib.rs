@@ -6086,6 +6086,15 @@ impl App {
         }
         *self.sim.world.resource_mut::<sim::collision::MoveFrom>() =
             sim::collision::MoveFrom(spawn);
+        // Harness-only: CS_LAYER pins the room layer for captures of scenes whose layer the
+        // story normally chooses, and CS_LAYER_STAGE limits the pin to one stage.
+        let layer = std::env::var("CS_LAYER")
+            .ok()
+            .and_then(|value| value.parse::<i8>().ok())
+            .filter(|_| {
+                std::env::var("CS_LAYER_STAGE").map_or(true, |stage| stage == tables.name())
+            })
+            .unwrap_or(layer);
         self.stage = Some(tables);
         self.rooms = rooms;
         self.start_layer = layer;
