@@ -400,6 +400,17 @@ impl ui::CompareScreen for ChartCompare {
         if faded {
             self.opened = true;
         }
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            use std::sync::atomic::{AtomicU32, Ordering};
+            static SHOWN: AtomicU32 = AtomicU32::new(0);
+            if SHOWN.fetch_add(1, Ordering::Relaxed) % 20 == 0 {
+                let panes = self.layer.draw(&self.shared, &self.charts).panes.len();
+                eprintln!(
+                    "[cmp] open tick={} faded={} opened={} panes={panes}",
+                    self.open_tick, faded, self.opened
+                );
+            }
+        }
         self.opened
     }
 
