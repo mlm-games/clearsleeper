@@ -11,8 +11,12 @@ pub struct Water {
 
 pub fn probe(sea: Option<&Sea>, x: f32, z: f32) -> (bool, f32) {
     match sea {
-        Some(sea) if sea.draw_contains(x, z) => (true, sea.height_at(x, z)),
-        _ => (false, 0.0),
+        // The sea is water everywhere. `daSea_ChkArea` only decides whether the height comes
+        // from the sea mesh or from the collision's water plane (`d_a_player_main.cpp:8852-8870`,
+        // `setWaterY`): outside it, retail reads `mAcch.m_wtr.GetHeight()`. The port has no
+        // collision water plane, so the sea surface is the only water level to float on.
+        Some(sea) => (true, sea.height_at(x, z)),
+        None => (false, 0.0),
     }
 }
 

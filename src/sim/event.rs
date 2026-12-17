@@ -4160,16 +4160,6 @@ fn package(
                 return;
             }
             if props.demo.mode() == demo::MODE_END {
-                if std::env::var_os("CS_CAMDBG").is_some() {
-                    use std::sync::atomic::{AtomicU32, Ordering};
-                    static END_PRINTS: AtomicU32 = AtomicU32::new(0);
-                    if END_PRINTS.fetch_add(1, Ordering::Relaxed) % 480 == 0 {
-                        eprintln!(
-                            "[demo] end cut={cut} action={action} wipe={} advance={} next={:?}",
-                            run.wipe, run.advance, next
-                        );
-                    }
-                }
                 // `dEvDt_Next_Stage(staffIdx, 5)` - `:821` - or `dComIfGp_demo_remove()` - `:824`.
                 if next_stage(run, list, next, day) {
                     run.wipe = 1;
