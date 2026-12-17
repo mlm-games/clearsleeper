@@ -72,6 +72,7 @@ pub struct SeaMapStage {
     pub screen: ui::SeaMapScreen,
     pub out: ui::MapOutput,
     pub created: bool,
+    pub opened: bool,
     pub draw: Option<ui::MapDraw>,
     pub image: Cell<Option<ImageHandle>>,
     pub uploaded: Cell<u64>,
@@ -84,6 +85,7 @@ impl Default for SeaMapStage {
             screen: ui::SeaMapScreen::new(),
             out: ui::MapOutput::default(),
             created: false,
+            opened: false,
             draw: None,
             image: Cell::new(None),
             uploaded: Cell::new(0),
@@ -135,6 +137,14 @@ impl SeaMapStage {
             self.screen.create(&blo, &mut ctx);
             self.created = true;
         }
+        // `dMenu_Fmap_c::_open` (`d_menu_fmap.cpp:1790-1812`) fades the base panes in and
+        // only then does `_move` start.
+        if !self.opened {
+            self.opened = self.screen.open();
+            self.out = out;
+            self.draw = Some(self.screen.draw());
+            return;
+        }
         self.screen.move_step(&mut ctx);
         self.out = out;
         self.draw = Some(self.screen.draw());
@@ -145,57 +155,6 @@ impl SeaMapStage {
         assets: &crate::panes::Assets,
         draw: &ui::MapDraw,
     ) {
-        if std::env::var_os("CS_SEADBG").is_some() {
-            use std::sync::atomic::{AtomicBool, Ordering};
-            static PRINTED: AtomicBool = AtomicBool::new(false);
-            if !PRINTED.swap(true, Ordering::Relaxed) {
-                let loaded = map_assets();
-                let nodes = loaded.map_or(0, |a| a.screen.panes.len());
-                let (mut sized, mut matched, mut alphas) = (0, 0, 0);
-                for pane in &draw.panes {
-                    if !pane.visible || pane.size.x <= 0.0 || pane.size.y <= 0.0 {
-                        continue;
-                    }
-                    sized += 1;
-                    if pane.alpha > 0 {
-                        alphas += 1;
-                    }
-                    if loaded.is_some_and(|a| a.screen.panes.iter().any(|n| n.name == pane.tag)) {
-                        matched += 1;
-                    }
-                }
-                eprintln!(
-                    "[sea] assets={} nodes={} visible={} compare={} panes={} sized={} matched={} alpha={}",
-                    loaded.is_some(),
-                    nodes,
-                    draw.visible,
-                    draw.compare_visible,
-                    draw.panes.len(),
-                    sized,
-                    matched,
-                    alphas
-                );
-                for pane in draw.panes.iter().filter(|p| p.visible).take(8) {
-                    eprintln!(
-                        "[sea] {:?} a={} rect=({},{},{},{}) tex={:?} text={:?}",
-                        pane.tag,
-                        pane.alpha,
-                        pane.pos_top_left.x,
-                        pane.pos_top_left.y,
-                        pane.size.x,
-                        pane.size.y,
-                        pane.texture,
-                        pane.text
-                    );
-                }
-                if let Some(root) = loaded.and_then(|a| a.screen.panes.first()) {
-                    eprintln!(
-                        "[sea] root {:?} visible={} kind={:?}",
-                        root.name, root.visible, root.kind
-                    );
-                }
-            }
-        }
         let map_assets = map_assets().unwrap_or(assets);
         if draw.visible {
             draw_panes(canvas, map_assets, &draw.panes);
