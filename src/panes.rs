@@ -610,7 +610,9 @@ fn draw_screen_impl(
                 parent_offset[1] + node.bounds.y + shift[index][1],
             ];
             alpha[index] = parent_alpha * own_alpha(node, pane, zero_alpha_clear);
-            shown[index] = parent_shown && node.visible && own_visible(node, pane);
+            // A live pane carries the retail's own `show()`/`hide()` state, which
+            // overrides the BLO's authored visibility (`J2DPane::show`/`hide`).
+            shown[index] = parent_shown && own_visible(node, pane);
             let trace = std::env::var_os("FS_TRACE").is_some();
             let trace_slots = std::env::var_os("FS_SLOTS").is_some();
             if trace && (own_shift[0].abs() > 0.5 || own_shift[1].abs() > 0.5) {
