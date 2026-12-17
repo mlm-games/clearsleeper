@@ -51,6 +51,25 @@ impl ChartStage {
     pub fn step(world: &mut World, pad: ui::ChartPadInput) {
         Self::install(world);
         *world.resource_mut::<ui::ChartPadInput>() = pad;
+        // `dMenu_Fmap2_c::initialize` reads the player's position and facing
+        // (`d_menu_fmap2.cpp:406-427`); stage the live player entity into the chart's origin.
+        let player = world
+            .iter_entities()
+            .find_map(|entity| entity.get::<sim::player::Player>().copied());
+        let mut origin = ui::WorldOrigin {
+            player_x: 0.0,
+            player_z: 0.0,
+            player_angle: 0,
+            ship_room_id: 0,
+            ocean: None,
+        };
+        if let Some(player) = player {
+            origin.player_x = player.pos.x;
+            origin.player_z = player.pos.z;
+            origin.player_angle = sim::walk::to_s16(player.yaw);
+        }
+        world.init_resource::<ui::ChartOrigin>();
+        world.resource_mut::<ui::ChartOrigin>().0 = origin;
         let _ = world.run_system_cached(chart_menu_system);
     }
 

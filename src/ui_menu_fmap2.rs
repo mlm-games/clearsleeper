@@ -1547,6 +1547,10 @@ pub struct ChartLayer {
     pub chart_prev: i8,
     pub scroll_dir: i8,
     pub anim_tick: i16,
+    /// `dMenu_Fmap2_c::field_0x27ac` while `_open` runs (`d_menu_fmap2.cpp:1946-1956`), then
+    /// the flag that the base panes finished fading in.
+    pub open_tick: i16,
+    pub opened: bool,
     pub salvage_point: u8,
     pub player_x: f32,
     pub player_z: f32,
@@ -1643,6 +1647,8 @@ impl Default for ChartLayer {
             chart_prev: 0,
             scroll_dir: 0,
             anim_tick: 0,
+            open_tick: 0,
+            opened: false,
             salvage_point: 0,
             player_x: 0.0,
             player_z: 0.0,
@@ -2119,10 +2125,52 @@ impl ChartLayer {
         world: &WorldFacts,
         texts: &dyn MsgSource,
         special_screen: Option<&Screen>,
+        origin: &WorldOrigin,
+        start_stage: &str,
     ) {
         self.salvage_point = world.salvage_point;
         self.sounds.clear();
+        if !self.opened {
+            self.open_step(shared, pad, charts, world, texts, origin, start_stage);
+            return;
+        }
         self.move_pad(shared, pad, charts, world, texts, special_screen);
+    }
+
+    /// The chart menu's own opening: `d_menu_fmap.cpp:780-781` runs `initialize` and
+    /// `displayInit` once when the chart is created, and `dMenu_Fmap2_c::_open`
+    /// (`d_menu_fmap2.cpp:1946-1956`) then drives the base pane fade for `field_0x38`
+    /// frames before `_move` takes over.
+    fn open_step(
+        &mut self,
+        shared: &mut SharedCursor,
+        pad: &ChartPad,
+        charts: &mut Charts,
+        world: &WorldFacts,
+        texts: &dyn MsgSource,
+        origin: &WorldOrigin,
+        start_stage: &str,
+    ) {
+        if self.open_tick == 0 {
+            self.initialize(shared, start_stage, origin, charts);
+            self.display_init(shared, world, pad, charts, texts);
+        }
+        let frames = self.tune.open_frame;
+        let faded = self.pane_trans_base(
+            shared,
+            self.open_tick,
+            frames,
+            0.0,
+            0.0,
+            0,
+            self.pane_zoom,
+            0,
+        );
+        self.open_tick += 1;
+        if faded {
+            self.opened = true;
+            self.open_tick = 0;
+        }
     }
 
     pub fn move_pad(
@@ -3625,7 +3673,13 @@ pub fn init(world: &mut World) {
     world.init_resource::<SharedCursor>();
     world.init_resource::<ChartPadInput>();
     world.init_resource::<ChartText>();
+    world.init_resource::<ChartOrigin>();
 }
+
+/// The player facts `dMenu_Fmap2_c::initialize` (`d_menu_fmap2.cpp:406-467`) reads, staged
+/// into the ECS by [`crate::pause_chart::ChartStage::step`] from the live player entity.
+#[derive(Resource, Default, Clone, Copy, Debug)]
+pub struct ChartOrigin(pub WorldOrigin);
 
 pub fn load_tables(layer: &mut ChartLayer, root: &AssetRoot) {
     let charts = load_chart_table(root).unwrap_or_default();
@@ -3646,14 +3700,24 @@ pub struct ChartEnv<'w> {
     pub salvage: Res<'w, salvage::Control>,
     pub pad: Res<'w, ChartPadInput>,
     pub text: Res<'w, ChartText>,
+    pub origin: Res<'w, ChartOrigin>,
+    pub stage: Res<'w, crate::sim::area::StageName>,
 }
 
 pub fn chart_menu(env: &mut ChartEnv) {
     let facts = world_facts(&env.day, &env.regs, &env.arrivals, &env.salvage);
     let pad = env.pad.pad();
     let text = env.text.clone();
-    env.layer
-        .tick(&mut env.shared, &pad, &mut env.charts, &facts, &text, None);
+    env.layer.tick(
+        &mut env.shared,
+        &pad,
+        &mut env.charts,
+        &facts,
+        &text,
+        None,
+        &env.origin.0,
+        &env.stage.0,
+    );
 }
 
 pub fn chart_draw(env: &ChartEnv) -> ChartDraw {
