@@ -149,7 +149,7 @@ pub fn draw_name_entry(canvas: &mut Canvas, assets: &NameAssets, name: &str, end
             }
         }
     }
-    draw_screen_impl(canvas, &assets.assets, &screen, &HashMap::new(), true);
+    draw_screen_impl(canvas, &assets.assets, &screen, &HashMap::new(), true, None);
 }
 
 fn build() -> Option<Assets> {
@@ -496,7 +496,14 @@ pub fn draw_file_select(canvas: &mut Canvas, panes: &FileSelectPanes, assets: &A
     // (`d_s_name.cpp:342-352`). Paint the same silhouette into the canvas so the
     // world behind the menu does not show through the semi-transparent BLO panes.
     crate::cloth::draw_backdrop(canvas, true, 0.0);
-    draw_screen_impl(canvas, assets, &assets.screen, &live_table(panes), false);
+    draw_screen_impl(
+        canvas,
+        assets,
+        &assets.screen,
+        &live_table(panes),
+        false,
+        None,
+    );
     crate::ui_file_select_parts::draw(canvas, assets);
 }
 
@@ -507,6 +514,7 @@ pub fn draw_save_menu(canvas: &mut Canvas, panes: &SavePanes, assets: &SaveAsset
         &assets.assets.screen,
         &save_live_table(panes),
         true,
+        None,
     );
 }
 
@@ -515,7 +523,7 @@ pub fn draw_save_menu(canvas: &mut Canvas, panes: &SavePanes, assets: &SaveAsset
 /// select's `parts_set` leaves zero meaning "not written yet" and falls back to
 /// the blo's alpha. `draw_screen` takes the live value unconditionally.
 pub fn draw_screen(canvas: &mut Canvas, assets: &Assets, live: &HashMap<&str, &Pane>) {
-    draw_screen_impl(canvas, assets, &assets.screen, live, true);
+    draw_screen_impl(canvas, assets, &assets.screen, live, true, None);
 }
 
 /// Draw one J2D screen with the live panes the retail bound to it.
@@ -525,7 +533,7 @@ pub fn draw_screen_table(
     screen: &Screen,
     live: &HashMap<&str, &Pane>,
 ) {
-    draw_screen_impl(canvas, assets, screen, live, false);
+    draw_screen_impl(canvas, assets, screen, live, false, None);
 }
 
 /// [`draw_screen_table`] with the live alpha taken as written, zero hiding the pane: the
@@ -540,12 +548,27 @@ pub fn draw_screen_live(
     draw_screen_impl(canvas, assets, screen, live, true);
 }
 
+/// [`draw_screen_live`] with runtime texture substitutions: a pane named in `overrides`
+/// draws that texture instead of the one the BLO or the live pane carries. The sea chart
+/// swaps its sector images in by name (`d_menu_fmap.cpp`'s texture loading), and the BLO's
+/// uv window, tint and draw order still belong to the original picture.
+pub fn draw_screen_textured(
+    canvas: &mut Canvas,
+    assets: &Assets,
+    screen: &Screen,
+    live: &HashMap<&str, &Pane>,
+    overrides: &HashMap<&str, &str>,
+) {
+    draw_screen_impl(canvas, assets, screen, live, true, Some(overrides));
+}
+
 fn draw_screen_impl(
     canvas: &mut Canvas,
     assets: &Assets,
     screen: &Screen,
     live: &HashMap<&str, &Pane>,
     zero_alpha_clear: bool,
+    overrides: Option<&HashMap<&str, &str>>,
 ) {
     let nodes = &screen.panes;
     let mut origin = vec![[0.0f32; 2]; nodes.len()];
@@ -625,14 +648,22 @@ fn draw_screen_impl(
                 });
                 let rect = [origin[index][0], origin[index][1], size[0], size[1]];
                 match node.kind {
-                    Kind::Picture => draw_picture(canvas, assets, node, pane, rect, alpha[index]),
+                    Kind::Picture => draw_picture(
+                        canvas,
+                        assets,
+                        node,
+                        pane,
+                        rect,
+                        alpha[index],
+                        overrides.and_then(|map| map.get(node.name.as_str()).copied()),
+                    ),
                     Kind::TextBox => {
                         draw_text(canvas, fonts, assets, node, pane, rect, alpha[index])
                     }
                     Kind::Window if node.contents_texture.is_some() => {
                         let mut contents = node.clone();
                         contents.texture = node.contents_texture.clone();
-                        draw_picture(canvas, assets, &contents, pane, rect, alpha[index]);
+                        draw_picture(canvas, assets, &contents, pane, rect, alpha[index], None);
                     }
                     Kind::Window => {
                         let color = pane.map_or(node.color_white, |p| {
@@ -680,8 +711,12 @@ fn draw_picture(
     pane: Option<&Pane>,
     rect: [f32; 4],
     alpha: f32,
+    override_texture: Option<&str>,
 ) {
-    let Some(name) = pane.and_then(|p| p.texture).or(node.texture.as_deref()) else {
+    let Some(name) = override_texture
+        .or_else(|| pane.and_then(|p| p.texture))
+        .or(node.texture.as_deref())
+    else {
         return;
     };
     let Some(image) = assets.texture(name) else {

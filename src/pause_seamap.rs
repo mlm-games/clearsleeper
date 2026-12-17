@@ -174,56 +174,62 @@ fn draw_panes(
     assets: &crate::panes::Assets,
     panes: &[ui::MapPane],
 ) {
+    let mut tags: Vec<&str> = Vec::new();
+    let mut entries: Vec<crate::ui_menu_save::Pane> = Vec::new();
+    let mut overrides: HashMap<&str, &str> = HashMap::new();
     for pane in panes {
-        if !pane.visible {
+        if !pane.visible || pane.size.x <= 0.0 || pane.size.y <= 0.0 {
             continue;
         }
-        let [x, y] = [pane.pos_top_left.x, pane.pos_top_left.y];
-        let (w, h) = (pane.size.x, pane.size.y);
-        if w <= 0.0 || h <= 0.0 || pane.alpha == 0 {
+        let Some(node) = assets
+            .screen
+            .panes
+            .iter()
+            .find(|node| node.name == pane.tag)
+        else {
             continue;
+        };
+        // The chart swaps sector images in by name at runtime; the BLO's own picture keeps
+        // its uv window and tint, only the texture changes.
+        if let Some(texture) = pane.texture.as_deref() {
+            let authored = node.texture.as_deref();
+            if authored.is_none_or(|authored| !authored.eq_ignore_ascii_case(texture)) {
+                overrides.insert(pane.tag, texture);
+            }
         }
-        let opacity = f32::from(pane.alpha) / 255.0;
-        let texture = pane
-            .texture
-            .as_deref()
-            .and_then(|name| assets.texture(name));
-        if let Some(image) = texture {
-            crate::panes::blit_texture(
-                canvas,
-                image,
-                [x, y, w, h],
-                [
-                    (pane.white >> 24) as u8,
-                    (pane.white >> 16) as u8,
-                    (pane.white >> 8) as u8,
-                    pane.white as u8,
-                ],
-                opacity,
-            );
-        } else if pane.text.is_empty() {
-            // A pane with neither an image nor a string is a solid window: paint its colour.
-            canvas.fill_rect(
-                [x, y, x + w, y + h],
-                [
-                    (pane.white >> 16) as u8,
-                    (pane.white >> 8) as u8,
-                    pane.white as u8,
-                    pane.alpha,
-                ],
-            );
-        }
-        if !pane.text.is_empty() {
-            let alpha = (pane.char_color & 0xFF) * u32::from(pane.alpha) / 255;
-            crate::panes::draw_label(
-                canvas,
-                assets,
-                &pane.text,
-                x,
-                y,
-                pane.font_size_y.max(12.0),
-                (pane.char_color & 0xFFFF_FF00) | alpha,
-            );
-        }
+        let mut entry = crate::ui_menu_save::Pane::default();
+        entry.visible = true;
+        entry.now_alpha = pane.alpha;
+        entry.pos_top_left_orig = crate::j2d::F2 {
+            x: node.bounds.x,
+            y: node.bounds.y,
+        };
+        entry.pos_center_orig = crate::j2d::F2 {
+            x: node.bounds.x + node.bounds.w / 2.0,
+            y: node.bounds.y + node.bounds.h / 2.0,
+        };
+        entry.size_orig = crate::j2d::F2 {
+            x: node.bounds.w,
+            y: node.bounds.h,
+        };
+        entry.rotation = (pane.rotation * (65536.0 / 360.0)) as u16;
+        entry.text = pane.text.clone();
+        entry.black = crate::ui_menu_save::Color::new(
+            (pane.black >> 24) as u8,
+            (pane.black >> 16) as u8,
+            (pane.black >> 8) as u8,
+            pane.black as u8,
+        );
+        entry.white = crate::ui_menu_save::Color::new(
+            (pane.white >> 24) as u8,
+            (pane.white >> 16) as u8,
+            (pane.white >> 8) as u8,
+            pane.white as u8,
+        );
+        tags.push(pane.tag);
+        entries.push(entry);
     }
+    let live: HashMap<&str, &crate::ui_menu_save::Pane> =
+        tags.iter().copied().zip(entries.iter()).collect();
+    crate::panes::draw_screen_textured(canvas, assets, &assets.screen, &live, &overrides);
 }
