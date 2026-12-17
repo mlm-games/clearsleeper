@@ -959,7 +959,7 @@ pub struct Pane {
     pub init_alpha: u8,
     pub now_alpha: u8,
     pub user_area: i16,
-    pub texture: Option<&'static str>,
+    pub texture: Option<String>,
     pub appended: Vec<&'static str>,
     pub blend: [f32; 4],
     pub white: u32,
@@ -1034,12 +1034,14 @@ impl Pane {
     }
 
     pub fn change_texture(&mut self, texture: &'static str) {
-        self.texture = Some(texture);
+        self.texture = Some(texture.to_string());
         self.appended.clear();
     }
 
     pub fn remove(&mut self) {
-        self.texture = None;
+        self.texture = layout.texture.clone();
+        self.white = layout.color_white;
+        self.black = layout.color_black;
         self.appended.clear();
     }
 
@@ -1153,7 +1155,9 @@ impl Pane {
         self.now_alpha = 0;
         self.user_area = 0;
         self.rotation = layout.rotation;
-        self.texture = None;
+        self.texture = layout.texture.clone();
+        self.white = layout.color_white;
+        self.black = layout.color_black;
         self.appended.clear();
         self.text = layout.text.clone();
         self.font_size_x = layout.font_size_x as f32;
@@ -4796,7 +4800,7 @@ pub struct ItemQuad {
     pub kind: Kind,
     pub bounds: [f32; 4],
     pub alpha: u8,
-    pub texture: Option<&'static str>,
+    pub texture: Option<String>,
     pub appended: Vec<&'static str>,
     pub blend: [f32; 4],
     pub white: u32,
@@ -5223,7 +5227,10 @@ impl ItemMenu {
                 continue;
             }
             let mut alpha = pane.now_alpha;
-            if self.fading != 0 && !(plain && FADE_EXEMPT.contains(&index)) {
+            // `d_menu_item.cpp:2373-2435`: with the fade running, the trigger-1/2 panes
+            // (`FADE_EXEMPT`) keep their own alpha and only the plain open scales them.
+            let exempt = FADE_EXEMPT.contains(&index);
+            if self.fading != 0 && (!exempt || plain) {
                 alpha = (f32::from(alpha) * fade) as u8;
             }
             quads.push(ItemQuad {

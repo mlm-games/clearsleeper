@@ -115,6 +115,12 @@ impl ItemMenuStage {
             window.flag_set(ui::WINDOW_DRAW_ON);
             window.menu_status = ui::MENU_STATUS_ITEM;
             window.open_timer = 0;
+            // `d_menu_window.cpp:1528` calls `dMi_c->setTriggerInfo(2)` before the open
+            // proc, which is what makes the window slide in from +100 instead of -100
+            // (`ui_menu_item.rs` `open_common`).
+            if let Some(item) = window.item.as_mut() {
+                item.set_trigger_info(2);
+            }
         }
         *world.resource_mut::<ui::MenuOutput>() = out;
     }
@@ -176,7 +182,11 @@ impl ItemMenuStage {
                 (quad.white >> 8) as u8,
                 quad.white as u8,
             ];
-            match quad.texture.and_then(|name| item_assets.texture(name)) {
+            match quad
+                .texture
+                .as_deref()
+                .and_then(|name| item_assets.texture(name))
+            {
                 Some(image) => {
                     crate::panes::blit_texture(canvas, image, [x, y, w, h], tint, opacity)
                 }
