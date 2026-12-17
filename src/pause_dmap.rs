@@ -244,6 +244,11 @@ fn draw_part<'a>(
             x: node.bounds.w,
             y: node.bounds.h,
         };
+        // No animation yet: the live and original positions coincide, so the pane is drawn
+        // where the BLO puts it (`draw_screen_impl` adds pos_center - pos_center_orig).
+        entry.pos_top_left = entry.pos_top_left_orig;
+        entry.pos_center = entry.pos_center_orig;
+        entry.size = entry.size_orig;
         entry.rotation = item.rotation;
         entry.texture = item.texture;
         entry.black = crate::ui_menu_save::Color::new(

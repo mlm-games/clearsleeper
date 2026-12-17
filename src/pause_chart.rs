@@ -145,6 +145,11 @@ impl ChartStage {
                 x: node.bounds.w,
                 y: node.bounds.h,
             };
+            // No animation yet: the live and original positions coincide, so the pane is drawn
+            // where the BLO puts it (`draw_screen_impl` adds pos_center - pos_center_orig).
+            entry.pos_top_left = entry.pos_top_left_orig;
+            entry.pos_center = entry.pos_center_orig;
+            entry.size = entry.size_orig;
             entry.rotation = (pane.rotate * (65536.0 / 360.0)) as u16;
             entry.text = pane.text.clone();
             entry.black = crate::ui_menu_save::Color::new(black[0], black[1], black[2], black[3]);
