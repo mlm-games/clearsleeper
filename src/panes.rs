@@ -105,19 +105,33 @@ pub fn name_assets() -> Option<&'static NameAssets> {
 /// (`d_name.cpp:1477`) and the END cell tinted when the pad has moved there.
 pub fn draw_name_entry(canvas: &mut Canvas, assets: &NameAssets, name: &str, end: bool) {
     crate::cloth::draw_backdrop(canvas, true, 0.0);
-    draw_screen(canvas, &assets.assets, &HashMap::new());
-    if let Some(pane) = assets.assets.screen.find("name") {
-        let bounds = pane.bounds;
-        draw_label_left(
-            canvas,
-            &assets.assets,
-            name,
-            bounds.x,
-            bounds.y,
-            24.0,
-            if end { 0xFF808080 } else { 0xFFFFFFFF },
-        );
+    // `d_name.cpp:1424-1445`: the title pane is rewritten at runtime; the new-file screen
+    // starts from stage "Name" and takes message 0x28 instead of the packed Japanese string.
+    let mut screen = assets.assets.screen.clone();
+    let messages = crate::assets::load_msg_archives();
+    let title = crate::ui_menu_save::message_get(&messages, 0, 0x28);
+    for pane in &mut screen.panes {
+        if pane.name == "dtle" {
+            pane.text = title.clone();
+        }
+        // `d_name.cpp:1489-1496`: the name pane's authored Shift-JIS string is replaced by the
+        // typed name, with the message font and no character spacing.
+        if pane.name == "name" {
+            pane.text = name.to_string();
+            pane.char_space = 0;
+            if end {
+                pane.char_color = 0x808080FF;
+            }
+        }
+        // `d_name.cpp:2082-2100` (USA): only the English letter set shows; the hiragana and
+        // katakana text panes, authored as Shift-JIS, are hidden.
+        if pane.kind == crate::j2d::Kind::TextBox
+            && (pane.name.starts_with("jh") || pane.name.starts_with("jk"))
+        {
+            pane.visible = false;
+        }
     }
+    draw_screen_impl(canvas, &assets.assets, &screen, &HashMap::new(), true);
 }
 
 fn build() -> Option<Assets> {
