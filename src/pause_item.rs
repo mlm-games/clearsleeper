@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::sync::OnceLock;
 
 use bevy_ecs::prelude::*;
 use repose_core::ImageHandle;
@@ -156,6 +157,10 @@ impl ItemMenuStage {
         let Some(item) = draw.item.as_ref() else {
             return;
         };
+        let Some(item_assets) = item_assets() else {
+            render_boxes(canvas, assets, item);
+            return;
+        };
         for quad in &item.quads {
             if !quad.visible {
                 continue;
@@ -164,16 +169,27 @@ impl ItemMenuStage {
             if w <= 0.0 || h <= 0.0 {
                 continue;
             }
-            let alpha = quad.alpha;
-            canvas.fill_rect(
-                [x, y, x + w, y + h],
-                [
-                    (quad.white >> 16) as u8,
-                    (quad.white >> 8) as u8,
-                    quad.white as u8,
-                    alpha,
-                ],
-            );
+            let opacity = f32::from(quad.alpha) / 255.0;
+            let tint = [
+                (quad.white >> 24) as u8,
+                (quad.white >> 16) as u8,
+                (quad.white >> 8) as u8,
+                quad.white as u8,
+            ];
+            match quad.texture.and_then(|name| item_assets.texture(name)) {
+                Some(image) => {
+                    crate::panes::blit_texture(canvas, image, [x, y, w, h], tint, opacity)
+                }
+                None => canvas.fill_rect(
+                    [x, y, x + w, y + h],
+                    [
+                        (quad.white >> 16) as u8,
+                        (quad.white >> 8) as u8,
+                        quad.white as u8,
+                        quad.alpha,
+                    ],
+                ),
+            }
         }
         for text in &item.texts {
             if text.text.is_empty() {
@@ -182,7 +198,7 @@ impl ItemMenuStage {
             let [x, y, _, h] = text.bounds;
             crate::panes::draw_label(
                 canvas,
-                assets,
+                item_assets,
                 &text.text,
                 x,
                 y,
@@ -190,5 +206,63 @@ impl ItemMenuStage {
                 text.alpha as u32 * 0x0101_0101,
             );
         }
+    }
+}
+
+/// The item window's own BLO, textures and fonts: `ItemMenuStage::install` reads
+/// `menu_item_02.blo` from `itemres.arc` (`d_menu_item.cpp`'s screen set).
+fn item_assets() -> Option<&'static crate::panes::Assets> {
+    static CACHE: OnceLock<Option<crate::panes::Assets>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            let root = crate::assets::AssetRoot::from_env().ok()?;
+            crate::panes::Assets::load_from(
+                &root,
+                "files/res/Msg/itemres.arc",
+                None,
+                crate::ui_menu_item::SCREEN_LABEL,
+            )
+        })
+        .as_ref()
+}
+
+/// Fallback when the item window's BLO is unavailable: flat quads and the shell font.
+fn render_boxes(
+    canvas: &mut crate::text::raster::Canvas,
+    assets: &crate::panes::Assets,
+    item: &crate::ui_menu_item::ItemDraw,
+) {
+    for quad in &item.quads {
+        if !quad.visible {
+            continue;
+        }
+        let [x, y, w, h] = quad.bounds;
+        if w <= 0.0 || h <= 0.0 {
+            continue;
+        }
+        canvas.fill_rect(
+            [x, y, x + w, y + h],
+            [
+                (quad.white >> 16) as u8,
+                (quad.white >> 8) as u8,
+                quad.white as u8,
+                quad.alpha,
+            ],
+        );
+    }
+    for text in &item.texts {
+        if text.text.is_empty() {
+            continue;
+        }
+        let [x, y, _, h] = text.bounds;
+        crate::panes::draw_label(
+            canvas,
+            assets,
+            &text.text,
+            x,
+            y,
+            text.font_size.1.max(12.0).min(h.max(12.0)),
+            text.alpha as u32 * 0x0101_0101,
+        );
     }
 }
