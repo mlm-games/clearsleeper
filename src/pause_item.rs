@@ -207,6 +207,21 @@ impl ItemMenuStage {
                     ],
                 ),
             }
+            // `J2DPicture`'s appended textures (`append`/`blend_init`) layer over the base
+            // picture: the cursor and the note shadows. The TEV constant ratios the retail
+            // blends them with are not part of this 2D raster, so each layer draws with the
+            // pane's own alpha.
+            for name in &quad.appended {
+                if let Some(image) = item_assets.texture(name) {
+                    crate::panes::blit_texture(
+                        canvas,
+                        image,
+                        [x, y, w, h],
+                        [255, 255, 255, 255],
+                        opacity,
+                    );
+                }
+            }
         }
         for text in &item.texts {
             if text.text.is_empty() {
