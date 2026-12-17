@@ -151,6 +151,19 @@ impl SeaMapStage {
             self.draw = Some(self.screen.draw());
             return;
         }
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            use std::sync::atomic::{AtomicU32, Ordering};
+            static SHOWN: AtomicU32 = AtomicU32::new(0);
+            if SHOWN.fetch_add(1, Ordering::Relaxed) % 20 == 0 {
+                eprintln!(
+                    "[sea] main={} cmp_proc={} cmp={} pad_y={}",
+                    self.screen.main_proc_idx,
+                    self.screen.compare_proc_idx,
+                    self.screen.compare.is_some(),
+                    ctx.pad.trig_y
+                );
+            }
+        }
         self.screen.move_step(&mut ctx);
         self.out = out;
         self.draw = Some(self.screen.draw());
