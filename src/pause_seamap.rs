@@ -6,6 +6,7 @@ use repose_core::ImageHandle;
 
 use crate::sim::flags;
 use crate::ui_menu_fmap as ui;
+use crate::ui_menu_fmap2 as chart;
 
 /// Chart points come from the chart bits the player owns (tww d_menu_fmap.cpp:894-989).
 struct SimChart<'a> {
@@ -134,6 +135,11 @@ impl SeaMapStage {
             out: &mut out,
         };
         if !self.created {
+            // `d_menu_fmap.cpp:780-781`: the sea map's comparison screen is its own
+            // `dMenu_Fmap2_c` instance (`mFmap2`).
+            if self.screen.compare.is_none() {
+                self.screen.set_compare(Box::new(ChartCompare::new()));
+            }
             self.screen.create(&blo, &mut ctx);
             self.created = true;
         }
@@ -198,6 +204,7 @@ fn draw_panes(
             .iter()
             .find(|node| node.name == pane.tag)
         else {
+            draw_loose(canvas, assets, pane);
             continue;
         };
         // The chart swaps sector images in by name at runtime; the BLO's own picture keeps
@@ -248,4 +255,207 @@ fn draw_panes(
     let live: HashMap<&str, &crate::ui_menu_save::Pane> =
         tags.iter().copied().zip(entries.iter()).collect();
     crate::panes::draw_screen_textured(canvas, assets, &assets.screen, &live, &overrides);
+}
+
+/// A pane the BLO has no node for: draw what the state machine carries, so runtime-only
+/// panes (the comparison chart's) still appear.
+fn draw_loose(
+    canvas: &mut crate::text::raster::Canvas,
+    assets: &crate::panes::Assets,
+    pane: &ui::MapPane,
+) {
+    let [x, y] = [pane.pos_top_left.x, pane.pos_top_left.y];
+    let (w, h) = (pane.size.x, pane.size.y);
+    if w <= 0.0 || h <= 0.0 || pane.alpha == 0 {
+        return;
+    }
+    let opacity = f32::from(pane.alpha) / 255.0;
+    if let Some(image) = pane
+        .texture
+        .as_deref()
+        .and_then(|name| assets.texture(name))
+    {
+        crate::panes::blit_texture(
+            canvas,
+            image,
+            [x, y, w, h],
+            [
+                (pane.white >> 24) as u8,
+                (pane.white >> 16) as u8,
+                (pane.white >> 8) as u8,
+                pane.white as u8,
+            ],
+            opacity,
+        );
+    }
+    if !pane.text.is_empty() {
+        let alpha = (pane.char_color & 0xFF) * u32::from(pane.alpha) / 255;
+        crate::panes::draw_label(
+            canvas,
+            assets,
+            &pane.text,
+            x,
+            y,
+            pane.font_size_y.max(12.0),
+            (pane.char_color & 0xFFFF_FF00) | alpha,
+        );
+    }
+}
+
+/// The sea map's comparison chart: `dMenu_Fmap2_c` as `dMenu_Fmap_c::mFmap2`
+/// (`d_menu_fmap.cpp:780-781`). It owns its own chart state machine, separate from the
+/// pause menu's CHART tab, and the sea map draws its panes through [`ui::CompareScreen`].
+struct ChartCompare {
+    layer: chart::ChartLayer,
+    shared: chart::SharedCursor,
+    charts: crate::sim::flags::Charts,
+    open_tick: i16,
+    opened: bool,
+}
+
+impl ChartCompare {
+    fn new() -> Self {
+        Self {
+            layer: chart::ChartLayer::default(),
+            shared: chart::SharedCursor::default(),
+            charts: crate::sim::flags::Charts::default(),
+            open_tick: 0,
+            opened: false,
+        }
+    }
+
+    fn pad() -> chart::ChartPad {
+        chart::ChartPad {
+            trig_a: false,
+            trig_b: false,
+            lock_l: false,
+            lock_r: false,
+            stick_value: 0.0,
+            stick_angle: 0,
+            opt_ruby: false,
+        }
+    }
+}
+
+struct NoChartText;
+
+impl chart::MsgSource for NoChartText {
+    fn message(&self, _msg_no: u32) -> String {
+        String::new()
+    }
+}
+
+impl ui::CompareScreen for ChartCompare {
+    fn set_save(&mut self, _save: &ui::SaveState) {
+        // The chart reads its saved charts from `Charts`; the sea map's save view is not the
+        // same type, so the adapter keeps its own table (empty on a fresh file).
+    }
+
+    fn create(&mut self, _chart: &dyn ui::ChartTable) {
+        let Ok(root) = crate::assets::AssetRoot::from_env() else {
+            return;
+        };
+        self.layer.create(&root);
+    }
+
+    fn initialize(&mut self, _marks: &dyn ui::IslandMarkTable) {
+        let origin = chart::WorldOrigin {
+            player_x: 0.0,
+            player_z: 0.0,
+            player_angle: 0,
+            ship_room_id: 0,
+            ocean: None,
+        };
+        self.layer
+            .initialize(&mut self.shared, "sea", &origin, &mut self.charts);
+    }
+
+    fn display_init(&mut self) {
+        let pad = Self::pad();
+        self.layer.display_init(
+            &mut self.shared,
+            &chart::WorldFacts::default(),
+            &pad,
+            &self.charts,
+            &NoChartText,
+        );
+    }
+
+    fn open(&mut self) -> bool {
+        if self.opened {
+            return true;
+        }
+        let frames = self.layer.tune.open_frame;
+        let faded = self.layer.pane_trans_base(
+            &self.shared,
+            self.open_tick,
+            frames,
+            0.0,
+            0.0,
+            0,
+            self.layer.pane_zoom,
+            0,
+        );
+        self.open_tick += 1;
+        if faded {
+            self.opened = true;
+        }
+        self.opened
+    }
+
+    fn move_step(&mut self) {
+        let pad = Self::pad();
+        self.layer.move_pad(
+            &mut self.shared,
+            &pad,
+            &mut self.charts,
+            &chart::WorldFacts::default(),
+            &NoChartText,
+            None,
+        );
+    }
+
+    fn close(&mut self) -> bool {
+        self.layer.close();
+        self.opened = false;
+        self.open_tick = 0;
+        true
+    }
+
+    fn draw(&mut self) -> Vec<ui::MapPane> {
+        let draw = self.layer.draw(&self.shared, &self.charts);
+        draw.panes
+            .iter()
+            .filter(|pane| pane.visible && pane.w > 0.0 && pane.h > 0.0)
+            .map(|pane| {
+                let mut out = ui::MapPane::default();
+                out.visible = true;
+                out.pos_top_left = ui::F2 {
+                    x: pane.x,
+                    y: pane.y,
+                };
+                out.size = ui::F2 {
+                    x: pane.w,
+                    y: pane.h,
+                };
+                out.alpha = pane.alpha;
+                out.texture = pane.texture.clone();
+                out.text = pane.text.clone();
+                out.font_size_y = 24.0;
+                out.white = 0xFFFF_FFFF;
+                out.char_color = 0xFFFF_FFFF;
+                out
+            })
+            .collect()
+    }
+
+    fn delete(&mut self) {}
+
+    fn lock_b_button(&self) -> bool {
+        false
+    }
+
+    fn button_icon_mode(&self) -> i32 {
+        0
+    }
 }
