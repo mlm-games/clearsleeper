@@ -102,7 +102,7 @@ pub fn name_assets() -> Option<&'static NameAssets> {
 }
 
 /// Draws the retail name-entry screen with the typed name in its `name` pane
-/// (`d_name.cpp:1477`) and the END cell tinted when the pad has moved there.
+/// (`d_name.cpp:1477`) and the END cell lifted when the pad has moved there.
 pub fn draw_name_entry(canvas: &mut Canvas, assets: &NameAssets, name: &str, end: bool) {
     crate::cloth::draw_backdrop(canvas, true, 0.0);
     // `d_name.cpp:1424-1445`: the title pane is rewritten at runtime; the new-file screen
@@ -119,16 +119,21 @@ pub fn draw_name_entry(canvas: &mut Canvas, assets: &NameAssets, name: &str, end
         if pane.name == "name" {
             pane.text = name.to_string();
             pane.char_space = 0;
-            if end {
-                pane.char_color = 0x808080FF;
-            }
+        }
+        // `d_name.cpp:1976-1981`: moving to END ramps the `fin` button's alpha up; the name
+        // string itself is never recoloured.
+        if pane.name == "fin" && end {
+            pane.alpha = 255;
         }
         // `d_name.cpp:2082-2100` (USA): only the English letter set shows; the hiragana and
         // katakana text panes, authored as Shift-JIS, are hidden.
-        if pane.kind == crate::j2d::Kind::TextBox
-            && (pane.name.starts_with("jh") || pane.name.starts_with("jk"))
-        {
-            pane.visible = false;
+        if pane.kind == crate::j2d::Kind::TextBox {
+            if pane.name.starts_with("jh") || pane.name.starts_with("jk") {
+                pane.visible = false;
+            }
+            if pane.name.starts_with("en") {
+                pane.visible = true;
+            }
         }
     }
     draw_screen_impl(canvas, &assets.assets, &screen, &HashMap::new(), true);

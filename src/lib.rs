@@ -1967,8 +1967,9 @@ impl App {
             return;
         }
         // A new file goes through the naming step before the opening scene
-        // (tww d_s_name.cpp:1165-1171, HD d_file_select.cpp:669-678).
-        self.menu.name_entry = save::DEFAULT_NAME.to_owned();
+        // (tww d_s_name.cpp:1165-1171, HD d_file_select.cpp:669-678). A new file starts with
+        // an empty name string (`d_s_name.cpp:1294-1296` passes ""), not the default name.
+        self.menu.name_entry = String::new();
         self.menu.name_slot = slot;
         self.menu.name_end = false;
         self.menu.screen = menus::Screen::NameEntry;
