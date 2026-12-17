@@ -102,7 +102,14 @@ impl ItemMenuStage {
                     .map(|(_, screen)| screen.clone())
             });
         let equipped = *world.resource::<crate::sim::inventory::Equipped>();
-        let record = *world.resource::<ui::ItemRecord>();
+        let mut record = *world.resource::<ui::ItemRecord>();
+        // `d_menu_item.cpp:510-576`: the X/Y/Z icon slots are the save's own select-item
+        // assignment (`dComIfGs_getSelectItem`), which the port keeps in `ItemSelect`.
+        if let Some(select) = world.get_resource::<crate::sim::inventory::ItemSelect>() {
+            for (slot, item) in record.select_item.iter_mut().zip(select.slots.iter()) {
+                *slot = *item;
+            }
+        }
         let env = world
             .get_resource::<ui::MenuEnv>()
             .cloned()
