@@ -1128,6 +1128,19 @@ pub fn control(
             running.stage = Stage::Close;
         }
     }
+    // A mounted demo never outlives its event: retail's package staff removes it when the
+    // timeline ends (`d_event_data.cpp:819-826`), and an event that closes with the timeline
+    // already finished would otherwise leave the demo mounted forever, its camera still
+    // overriding the game.
+    if io.demo.mode() == demo::MODE_END
+        && active
+            .running
+            .iter()
+            .all(|running| running.stage != Stage::Play)
+    {
+        io.demo.remove(&mut q.actors);
+        msg.cancel_demo();
+    }
     let mut started = false;
     for running in active.running.iter_mut() {
         if running.stage != Stage::Order {
