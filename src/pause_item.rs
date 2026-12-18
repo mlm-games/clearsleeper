@@ -109,10 +109,10 @@ impl ItemMenuStage {
             for (slot, item) in record.select_item.iter_mut().zip(select.slots.iter()) {
                 *slot = *item;
             }
-            if std::env::var_os("CS_CAMDBG").is_some() {
-                eprintln!("[itemopen] select={:?}", select.slots);
-            }
         }
+        // `menu_window_step` recreates the window from this resource, so the save's
+        // select assignment has to live there too, not just in the local copy.
+        world.insert_resource(record);
         let env = world
             .get_resource::<ui::MenuEnv>()
             .cloned()
