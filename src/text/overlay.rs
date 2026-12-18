@@ -272,8 +272,11 @@ fn draw_item_box(
         &one.m050c,
         Some([one.color_bc_now, one.color_white_now]),
     );
-    if let Some(node) = assets.screen.find("item")
-        && (101..=356).contains(&one.msg_no)
+    // `d_mesg.cpp:1900-1904`: the item number is the message number past 101, and the
+    // pane's size is the message's own (`item_icon_size`). The state carries both the
+    // BLO placement and that override, so draw where the item box put it.
+    let icon = &one.m0624[8];
+    if (101..=356).contains(&one.msg_no)
         && let Some(image) = assets.texture(crate::ui_menu_item::item_icon_texture(
             (one.msg_no - 101) as u8,
         ))
@@ -281,9 +284,14 @@ fn draw_item_box(
         crate::panes::blit_texture(
             canvas,
             image,
-            [node.bounds.x, node.bounds.y, node.bounds.w, node.bounds.h],
+            [
+                icon.pos_top_left[0],
+                icon.pos_top_left[1],
+                icon.size[0],
+                icon.size[1],
+            ],
             [255, 255, 255, 255],
-            1.0,
+            f32::from(icon.now_alpha) / 255.0,
         );
     }
     for pane in one.m0544.iter().rev().filter(|pane| pane.is_visible()) {
