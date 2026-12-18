@@ -301,11 +301,15 @@ pub fn control(
                 .procs()
                 .last()
                 .map(|proc| (proc.pid, proc.name, proc.msg_no));
+            let box_alive = world_box_alive;
             eprintln!(
-                "[driver] procs={} last={last:?} live={} live_pid={}",
+                "[driver] procs={} last={last:?} live={} live_pid={} phase1={} msg_no={} i_msg_id={:#x} box_alive={box_alive}",
                 procs.procs().len(),
                 driver.live,
-                driver.live_pid
+                driver.live_pid,
+                driver.phase1,
+                driver.msg_no,
+                procs.i_msg_id
             );
         }
     }
