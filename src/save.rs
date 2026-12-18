@@ -472,6 +472,9 @@ impl App {
         // tww/src/d/d_s_name.cpp:1165-1175: loading a slot starts a fresh play scene.
         self.sim = repame_sim::Sim::new(self.sim.step);
         crate::sim::build(&mut self.sim, None, None);
+        // The fresh world drops the message screens bound at startup, so the
+        // talk, item and demo windows would have no BLO after a load.
+        crate::text::overlay::bind_message_screens(&mut self.sim.world);
         self.room = None;
         self.room_actors.clear();
         self.room_exits.clear();
