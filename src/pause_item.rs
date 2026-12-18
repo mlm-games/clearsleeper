@@ -170,6 +170,18 @@ impl ItemMenuStage {
         let Some(item) = draw.item.as_ref() else {
             return;
         };
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            use std::sync::atomic::{AtomicU32, Ordering};
+            static SHOWN: AtomicU32 = AtomicU32::new(0);
+            if SHOWN.fetch_add(1, Ordering::Relaxed) % 400 == 0 {
+                for quad in item.quads.iter().filter(|quad| quad.visible).take(12) {
+                    eprintln!(
+                        "[itemdraw] {:?} alpha={} tex={:?} rect={:?}",
+                        quad.tag, quad.alpha, quad.texture, quad.bounds
+                    );
+                }
+            }
+        }
         let Some(item_assets) = item_assets() else {
             render_boxes(canvas, assets, item);
             return;
