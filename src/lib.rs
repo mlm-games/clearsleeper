@@ -2418,7 +2418,12 @@ impl App {
                 .unwrap_or(400);
             static OPENED: std::sync::atomic::AtomicBool =
                 std::sync::atomic::AtomicBool::new(false);
-            if retrace >= at && !OPENED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            let busy = self
+                .sim
+                .world
+                .get_resource::<crate::text::msgbox1::Msg1Box>()
+                .is_some_and(|one| one.alive);
+            if retrace >= at && !busy && !OPENED.swap(true, std::sync::atomic::Ordering::Relaxed) {
                 let mut procs = self
                     .sim
                     .world
