@@ -290,6 +290,16 @@ impl MsgBox {
     }
 
     pub fn take_demo_close(&mut self) -> bool {
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            use std::sync::atomic::{AtomicU32, Ordering};
+            static SHOWN: AtomicU32 = AtomicU32::new(0);
+            if SHOWN.fetch_add(1, Ordering::Relaxed) % 240 == 0 {
+                eprintln!(
+                    "[msgclose] demo={} active={} status={}",
+                    self.demo, self.active, self.status
+                );
+            }
+        }
         // The box can already be destroyed (`MSG_DESTROYED` clears `active`, `:709`) before
         // the demo's next update asks: the close still belongs to the demo, and dropping it
         // would leave the timeline suspended forever.

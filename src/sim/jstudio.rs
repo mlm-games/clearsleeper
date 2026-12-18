@@ -2995,7 +2995,11 @@ impl DemoTimeline for Timeline {
 
     fn resume_message(&mut self) {
         // tww d_mesg.cpp:2585-2586 and stb.h:144-146; wwhd JStudio/JST_timeline.cpp:189,242.
+        let before = self.control.suspend;
         self.control.suspend = self.control.suspend.wrapping_sub(1);
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            eprintln!("[msgresume] suspend {before} -> {}", self.control.suspend);
+        }
     }
 
     fn take_gaps(&mut self) -> Vec<DemoCommandGap> {
