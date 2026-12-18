@@ -2391,6 +2391,15 @@ impl DemoStage<'_> {
                 if kind == ObjectKind::Actor && name.starts_with(DEMO_ACTOR_PREFIX) {
                     return self.fast_create_demo_actor(name);
                 }
+                if std::env::var_os("CS_CAMDBG").is_some() {
+                    eprintln!(
+                        "[demo] no object {name:?} ({kind:?}); stage actors: {:?}",
+                        self.actors
+                            .iter()
+                            .map(|row| row.name.as_str())
+                            .collect::<Vec<_>>()
+                    );
+                }
                 Err(DemoGap::NoNameInfo {
                     name: name.to_owned(),
                 })

@@ -5854,6 +5854,16 @@ impl App {
     fn drain_demo_creates(&mut self) {
         let creates: Vec<sim::demo::DemoCreate> =
             std::mem::take(&mut self.sim.world.resource_mut::<sim::demo::DemoCreates>().list);
+        if std::env::var_os("CS_CAMDBG").is_some() && !creates.is_empty() {
+            eprintln!(
+                "[harness] draining {} creates: {:?}",
+                creates.len(),
+                creates
+                    .iter()
+                    .map(|create| create.name.as_str())
+                    .collect::<Vec<_>>()
+            );
+        }
         for create in creates {
             let source = dzs::StageActor {
                 name: create.name.clone(),
