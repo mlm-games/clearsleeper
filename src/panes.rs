@@ -1244,14 +1244,16 @@ fn draw_text(
     box_.set_line_space(line);
     let bounds = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
     let level = (alpha.clamp(0.0, 1.0) * 255.0).round() as u8;
-    let mut layout = box_.draw_self(fonts, bounds, rect[0], rect[1], level);
-    if layout.size[0] > rect[2] && layout.size[0] > 0.0 {
-        // `d_menu_dmap.cpp:1374-1379` fits an overlong string by shrinking the
-        // horizontal size only, keeping the line height.
-        size_x *= rect[2] / layout.size[0];
+    // `d_menu_dmap.cpp:1374-1379` fits an overlong string by shrinking the horizontal
+    // size only, keeping the line height. The string is measured without the box's
+    // wrap width, or a string that wraps would never read as too wide.
+    let wide = [rect[0], rect[1], rect[0] + 1.0e6, rect[1] + rect[3]];
+    let measured = box_.draw_self(fonts, wide, rect[0], rect[1], level);
+    if measured.size[0] > rect[2] && measured.size[0] > 0.0 {
+        size_x *= rect[2] / measured.size[0];
         box_.set_font_size(size_x, size_y);
-        layout = box_.draw_self(fonts, bounds, rect[0], rect[1], level);
     }
+    let layout = box_.draw_self(fonts, bounds, rect[0], rect[1], level);
     if let Some(font) = fonts.get(slot) {
         // The draw alpha already rides in the layout's vertex colours
         // (`J2DPrint.cpp:171-172`), so the raster needs no second copy of it.
