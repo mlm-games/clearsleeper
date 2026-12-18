@@ -867,15 +867,29 @@ pub fn item_texture(item: u8) -> &'static str {
     ITEM_TEXTURE.get(usize::from(item)).copied().unwrap_or("")
 }
 
-/// The main-grid icon texture: `dItem_data::getTexture(itemNo)` is the HUD's item texture
-/// table ordered by icon number (`ui_meter_vitals::item_texture`), not [`item_texture`],
-/// whose table is the sub-item one. The item's icon number is its position in the HUD's
-/// icon order.
+/// `dItem_data::item_resource[no].mTexture` (`d_item_data.cpp:589-...`): each item's entry
+/// names one row of [`ITEM_TEXTURE`] through a `TEXTURE_IDX_*` value (`d_item_data.h:326`
+/// `getTexture`).
+pub const ITEM_TEXTURE_INDEX: [u8; 0x100] = [
+    20, 0, 0, 0, 0, 0, 0, 3, 2, 20, 20, 18, 18, 18, 18, 0, 17, 17, 17, 0, 0, 1, 0, 3, 3, 3, 0, 0,
+    0, 0, 20, 35, 4, 5, 6, 7, 8, 10, 111, 17, 0, 14, 26, 15, 16, 9, 0, 25, 24, 18, 99, 13, 12, 109,
+    110, 99, 48, 49, 97, 50, 51, 48, 98, 3, 0, 0, 54, 55, 20, 28, 29, 30, 31, 32, 33, 34, 74, 75,
+    76, 20, 20, 21, 22, 23, 113, 77, 78, 79, 80, 81, 0, 0, 0, 0, 0, 0, 0, 83, 84, 85, 86, 87, 88,
+    89, 90, 47, 45, 46, 54, 6, 6, 6, 6, 6, 6, 0, 0, 0, 0, 0, 11, 104, 104, 104, 104, 104, 104, 104,
+    104, 0, 36, 37, 0, 0, 0, 0, 0, 0, 0, 0, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69,
+    70, 71, 72, 73, 115, 7, 54, 54, 54, 112, 112, 112, 112, 112, 0, 0, 0, 95, 96, 100, 101, 102,
+    103, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 114, 114, 114, 114, 114, 114, 114, 114,
+    114, 108, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 107, 108, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 104, 104, 104, 104, 104, 104, 104, 104, 0,
+];
+
+/// The main-grid icon texture: `dItem_data::getTexture(itemNo)`, the texture table indexed
+/// by the item's own row.
 fn item_icon_texture(item: u8) -> &'static str {
-    let index = (0..60u8)
-        .find(|index| crate::ui_meter_vitals::item_num_idx(*index) == item)
-        .unwrap_or(0);
-    crate::ui_meter_vitals::item_texture(index)
+    ITEM_TEXTURE
+        .get(usize::from(ITEM_TEXTURE_INDEX[usize::from(item)]))
+        .copied()
+        .unwrap_or("")
 }
 
 pub fn item_message(item: u8) -> i16 {
