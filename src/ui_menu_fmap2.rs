@@ -2000,6 +2000,21 @@ impl ChartLayer {
         );
     }
 
+    /// Switch the layer to the collection chart: the mode half of `displayInit`
+    /// (`d_menu_fmap2.cpp:518-529`) that runs when the chart is entered with R. The sea
+    /// map's comparison screen is another `dMenu_Fmap2_c` and uses it on open.
+    pub fn enter_chart(&mut self, shared: &mut SharedCursor) {
+        if shared.active == 1 {
+            return;
+        }
+        shared.active = 1;
+        self.chart_pane_init();
+        self.stick
+            .set_wait_parm(0, 0, 0, 0, STICK_VALUE_ON, STICK_VALUE_OFF, 0, 2048);
+        self.proc_index = PROC_CMAP;
+        self.anim_tick = 0;
+    }
+
     fn shift_ruby(&mut self, index: usize) {
         for page in 0..PAGE_COUNT as u8 {
             let pane = self.name_page_mut(page, index);

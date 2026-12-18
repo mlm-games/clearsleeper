@@ -7439,7 +7439,12 @@ fn seamap_menu_view(app: &App, ctx: &repose_core::RenderContext) -> repose_core:
     if stage.uploaded.get() != stage.revision {
         let mut canvas = text::raster::Canvas::new(640, 480);
         canvas.fill_rect([0.0, 0.0, 640.0, 480.0], [8, 12, 20, 255]);
-        if let Some(draw) = stage.draw.as_ref() {
+        // In comparison mode the sea map shows the chart instance it owns (`mFmap2`,
+        // `d_menu_fmap.cpp:780-781`), which the chart tab's renderer already draws.
+        let compare = stage.screen.main_proc_idx == crate::ui_menu_fmap::MAIN_PROC_HIKAKU;
+        if let (true, Some(chart)) = (compare, stage.compare_chart.as_ref()) {
+            pause_chart::ChartStage::render(&mut canvas, assets, chart);
+        } else if let Some(draw) = stage.draw.as_ref() {
             pause_seamap::SeaMapStage::render(&mut canvas, assets, draw);
         }
         ctx.set_image_rgba8(handle, 640, 480, canvas.pixels, true);

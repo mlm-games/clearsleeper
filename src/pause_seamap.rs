@@ -74,6 +74,7 @@ pub struct SeaMapStage {
     pub out: ui::MapOutput,
     pub created: bool,
     pub opened: bool,
+    pub compare_chart: Option<chart::ChartDraw>,
     pub draw: Option<ui::MapDraw>,
     pub image: Cell<Option<ImageHandle>>,
     pub uploaded: Cell<u64>,
@@ -87,6 +88,7 @@ impl Default for SeaMapStage {
             out: ui::MapOutput::default(),
             created: false,
             opened: false,
+            compare_chart: None,
             draw: None,
             image: Cell::new(None),
             uploaded: Cell::new(0),
@@ -147,6 +149,11 @@ impl SeaMapStage {
         // only then does `_move` start.
         if !self.opened {
             self.opened = self.screen.open();
+            self.compare_chart = self
+                .screen
+                .compare
+                .as_mut()
+                .and_then(|compare| compare.chart_draw());
             self.out = out;
             self.draw = Some(self.screen.draw());
             return;
@@ -165,6 +172,11 @@ impl SeaMapStage {
             }
         }
         self.screen.move_step(&mut ctx);
+        self.compare_chart = self
+            .screen
+            .compare
+            .as_mut()
+            .and_then(|compare| compare.chart_draw());
         self.out = out;
         self.draw = Some(self.screen.draw());
     }
@@ -432,6 +444,7 @@ impl ui::CompareScreen for ChartCompare {
     }
 
     fn move_step(&mut self) {
+        self.layer.enter_chart(&mut self.shared);
         let pad = Self::pad();
         self.layer.move_pad(
             &mut self.shared,
@@ -527,5 +540,9 @@ impl ui::CompareScreen for ChartCompare {
 
     fn button_icon_mode(&self) -> i32 {
         0
+    }
+
+    fn chart_draw(&mut self) -> Option<chart::ChartDraw> {
+        Some(self.layer.draw(&self.shared, &self.charts))
     }
 }

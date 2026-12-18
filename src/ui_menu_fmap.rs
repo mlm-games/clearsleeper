@@ -854,6 +854,11 @@ pub trait CompareScreen {
     fn delete(&mut self);
     fn lock_b_button(&self) -> bool;
     fn button_icon_mode(&self) -> i32;
+    /// The chart state the comparison screen is showing, when it is a ported chart:
+    /// the sea map draws it with the chart tab's renderer.
+    fn chart_draw(&mut self) -> Option<crate::ui_menu_fmap2::ChartDraw> {
+        None
+    }
 }
 
 pub fn chart_index_by_grid<T: ChartTable + ?Sized>(table: &T, grid_idx: i32) -> Option<usize> {
