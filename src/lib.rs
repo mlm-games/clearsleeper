@@ -2466,6 +2466,13 @@ impl App {
                             entity.get::<sim::player::Player>().map(|player| player.pos)
                         })
                         .unwrap_or_default();
+                    // `dMsg_initProc` only leaves the preparing state with camera
+                    // attention or the demo flag (`d_msg.cpp:3149-3151`); a forced
+                    // message has no talk camera, so stand in with the demo flag.
+                    self.sim
+                        .world
+                        .resource_mut::<crate::text::driver::TextFlags>()
+                        .demo_msg_flag_on();
                     let pid = crate::text::msgproc::fop_msgm_message_set(
                         procs, info, archive, 0, code, None, pos,
                     );
