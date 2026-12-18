@@ -252,6 +252,17 @@ fn draw_part<'a>(
             .iter()
             .find(|node| node.name == item.tag)
         else {
+            // The map markers are runtime pictures tagged by their texture name
+            // (`d_menu_dmap.cpp:696-750`), which no BLO pane carries; draw them loose.
+            if let Some(texture) = item.texture.and_then(|name| assets.texture(name)) {
+                crate::panes::blit_texture(
+                    canvas,
+                    texture,
+                    [item.x, item.y, item.width, item.height],
+                    item.color,
+                    f32::from(item.alpha) / 255.0,
+                );
+            }
             continue;
         };
         let mut entry = crate::ui_menu_save::Pane::default();
