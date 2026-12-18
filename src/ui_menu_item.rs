@@ -4528,6 +4528,13 @@ impl ItemMenu {
             self.item_icons[slot] = Some(texture);
             self.panes.item_icon_mut(slot).change_texture(texture);
             self.panes.item_shadow_mut(slot).change_texture(texture);
+            // Retail's icons are visible from the BLO on and it only toggles slot 8
+            // (`d_menu_item.cpp:1813-1838`); the port's first check can run before the
+            // equipment is synced and hide them, so a live item shows them again.
+            if !self.disabled(item) {
+                self.panes.item_icon_mut(slot).show();
+                self.panes.item_shadow_mut(slot).show();
+            }
             if std::env::var_os("CS_CAMDBG").is_some() {
                 use std::sync::atomic::{AtomicU32, Ordering};
                 static SHOWN: AtomicU32 = AtomicU32::new(0);
