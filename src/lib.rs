@@ -1736,6 +1736,12 @@ impl App {
                     if let Some(stage) = self.item_menu.as_mut() {
                         stage.opened = false;
                     }
+                    // `dMenu_Window_c` runs `_open` on every visit; the map's open
+                    // proc re-initializes its note timer at zero (`d_menu_dmap.cpp:1926`).
+                    if let Some(stage) = self.dmap.as_mut() {
+                        stage.map.opened = false;
+                        stage.map.note_timer = 0;
+                    }
                     self.menu.screen = menus::Screen::Pause;
                 }
                 menus::Screen::Playing if open_tab.is_some() => {
@@ -1746,6 +1752,12 @@ impl App {
                     self.pause_close_guard = 2;
                     if let Some(stage) = self.item_menu.as_mut() {
                         stage.opened = false;
+                    }
+                    // `dMenu_Window_c` runs `_open` on every visit; the map's open
+                    // proc re-initializes its note timer at zero (`d_menu_dmap.cpp:1926`).
+                    if let Some(stage) = self.dmap.as_mut() {
+                        stage.map.opened = false;
+                        stage.map.note_timer = 0;
                     }
                     self.menu.screen = menus::Screen::Pause;
                 }
