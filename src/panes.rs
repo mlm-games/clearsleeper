@@ -780,12 +780,7 @@ pub fn draw_window_parts(canvas: &mut Canvas, node: &WindowDraw<'_>, rect: [f32;
         return;
     }
     let window = node.window_box;
-    let contents = [
-        x + window[0],
-        y + window[1],
-        window[2].min(w - window[0]),
-        window[3].min(h - window[1]),
-    ];
+    let contents = [x + window[0], y + window[1], window[2], window[3]];
     if contents[2] > 0.0 && contents[3] > 0.0 {
         let colors = [
             unpack_color(node.corner_color[0]),
