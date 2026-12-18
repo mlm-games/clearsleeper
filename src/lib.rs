@@ -2411,12 +2411,11 @@ impl App {
                     entity.get::<sim::player::Player>().map(|player| player.pos)
                 });
                 if let Some(pos) = pos {
-                    self.sim
-                        .world
-                        .resource_mut::<sim::demo::DemoCreates>()
-                        .list
-                        .push(sim::demo::DemoCreate {
-                            name: name.to_string_lossy().into_owned(),
+                    let names = name.to_string_lossy().into_owned();
+                    let mut creates = self.sim.world.resource_mut::<sim::demo::DemoCreates>();
+                    for name in names.split(',').filter(|name| !name.is_empty()) {
+                        creates.list.push(sim::demo::DemoCreate {
+                            name: name.to_string(),
                             parameters: 0,
                             pos,
                             angle: [0; 3],
@@ -2426,7 +2425,8 @@ impl App {
                             argument: 0,
                             demo_actor_id: None,
                         });
-                    eprintln!("[harness] spawned {name:?} at {pos:?}");
+                    }
+                    eprintln!("[harness] spawned {names:?} at {pos:?}");
                 }
             }
         }
