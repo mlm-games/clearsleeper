@@ -2409,8 +2409,14 @@ impl SeaMapScreen {
 
         self.panes.ktx1.set_font(self.fonts[0]);
         self.panes.ktx2.set_font(self.fonts[1]);
-        self.panes.ktx1.set_string(&blank);
-        self.panes.ktx2.set_string(&blank);
+        // The sector name is drawn through `out_font2` below; filling the panes with
+        // `A`s only made that placeholder visible.
+        self.panes.ktx1.set_string("");
+        self.panes.ktx2.set_string("");
+        // The warp prompt panes (`wt0`/`wt1`) carry the BLO's authoring text until the
+        // dialog writes them; keep them empty while hidden.
+        self.panes.wt0.set_string("");
+        self.panes.wt1.set_string("");
 
         self.out_font2
             .set_pane_ex(self.fonts[0], "ktx1", None, None, None);
