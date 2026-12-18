@@ -222,6 +222,23 @@ fn draw_part<'a>(
     let mut tags: Vec<&str> = Vec::new();
     let mut entries: Vec<crate::ui_menu_save::Pane> = Vec::new();
     for item in items {
+        if std::env::var_os("CS_CAMDBG").is_some()
+            && (item.tag.starts_with("it")
+                || item.tag.starts_with("ik")
+                || item.tag.starts_with("ip"))
+        {
+            eprintln!(
+                "[dmap] {} vis={} alpha={} tex={:?} rect=({}, {}, {}, {})",
+                item.tag,
+                item.visible,
+                item.alpha,
+                item.texture,
+                item.x,
+                item.y,
+                item.width,
+                item.height
+            );
+        }
         if !item.visible || item.width <= 0.0 || item.height <= 0.0 {
             continue;
         }
