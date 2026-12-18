@@ -303,7 +303,7 @@ pub fn control(
                 .map(|proc| (proc.pid, proc.name, proc.msg_no));
             eprintln!(
                 "[driver] procs={} last={last:?} live={} live_pid={}",
-                procs.procs().count(),
+                procs.procs().len(),
                 driver.live,
                 driver.live_pid
             );
