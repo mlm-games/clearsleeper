@@ -3579,6 +3579,11 @@ impl SeaMapScreen {
     }
 
     pub fn move_step(&mut self, ctx: &mut MapContext<'_>) {
+        // The sector name panes draw a message, not the BLO's authoring text; the
+        // out font only carries the number (`d_menu_fmap.cpp:1746-1799`).
+        let sector = ctx.text.message(MSG_UNKNOWN_NAME);
+        self.panes.ktx1.set_message(MSG_UNKNOWN_NAME, Some(&sector));
+        self.panes.ktx2.set_message(MSG_UNKNOWN_NAME, Some(&sector));
         match self.fmap_mode {
             MODE_WARP => self.move_main_warp_mode(ctx),
             MODE_WALLPAPER => {
