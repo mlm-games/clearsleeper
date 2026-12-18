@@ -288,18 +288,22 @@ fn draw_item_box(
     one: &super::msgbox1::Msg1Box,
 ) {
     if std::env::var_os("CS_CAMDBG").is_some() {
-        use std::sync::atomic::{AtomicBool, Ordering};
-        static SHOWN: AtomicBool = AtomicBool::new(false);
-        if !SHOWN.swap(true, Ordering::Relaxed) {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static SHOWN: AtomicU32 = AtomicU32::new(0);
+        let n = SHOWN.fetch_add(1, Ordering::Relaxed);
+        if n % 60 == 0 {
             eprintln!(
-                "[itembox] frame_pos={:?} frame_size={:?} frame_alpha={} ms90={} icon_pos={:?} icon_size={:?} icon_alpha={}",
+                "[itembox] n={n} frame_pos={:?} frame_size={:?} frame_alpha={} ms90tex={:?} icon_alpha={} rin_alpha={} lig_alpha={}",
                 one.m049c.pos_top_left,
                 one.m049c.size,
                 one.m049c.now_alpha,
-                assets.screen.find("ms90").is_some(),
-                one.m0624[8].pos_top_left,
-                one.m0624[8].size,
-                one.m0624[8].now_alpha
+                assets
+                    .screen
+                    .find("ms90")
+                    .and_then(|node| node.texture.as_deref()),
+                one.m0624[8].now_alpha,
+                one.m0624[9].now_alpha,
+                one.m0624[0].now_alpha
             );
         }
     }
