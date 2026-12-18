@@ -578,7 +578,7 @@ pub use crate::j2d::F2;
 
 pub use crate::j2d::ContentsColor;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DrawItem {
     pub tag: &'static str,
     pub kind: Kind,
@@ -1054,6 +1054,7 @@ impl MapMark {
             color: unpack_color(self.white),
             color_black: unpack_color(self.black),
             blend: [0.0, 1.0, 1.0, 1.0],
+            ..Default::default()
         }
     }
 }
