@@ -173,11 +173,11 @@ impl ItemMenuStage {
         if std::env::var_os("CS_CAMDBG").is_some() {
             use std::sync::atomic::{AtomicU32, Ordering};
             static SHOWN: AtomicU32 = AtomicU32::new(0);
-            if SHOWN.fetch_add(1, Ordering::Relaxed) % 400 == 0 {
-                for quad in item.quads.iter().filter(|quad| quad.visible).take(12) {
+            if SHOWN.fetch_add(1, Ordering::Relaxed) % 200 == 0 {
+                for quad in item.quads.iter().filter(|quad| quad.tag.starts_with("it")) {
                     eprintln!(
-                        "[itemdraw] {:?} alpha={} tex={:?} rect={:?}",
-                        quad.tag, quad.alpha, quad.texture, quad.bounds
+                        "[itemdraw] {:?} vis={} alpha={} tex={:?}",
+                        quad.tag, quad.visible, quad.alpha, quad.texture
                     );
                 }
             }
