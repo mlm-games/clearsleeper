@@ -593,6 +593,10 @@ pub struct DrawItem {
     pub color: [u8; 4],
     pub color_black: [u8; 4],
     pub blend: [f32; 4],
+    pub text: String,
+    pub font_size: (f32, f32),
+    pub char_space: f32,
+    pub line_space: f32,
 }
 
 impl Default for DrawItem {
@@ -611,6 +615,10 @@ impl Default for DrawItem {
             color: [0, 0, 0, 0],
             color_black: [0, 0, 0, 0],
             blend: [0.0, 0.0, 0.0, 0.0],
+            text: String::new(),
+            font_size: (0.0, 0.0),
+            char_space: 0.0,
+            line_space: 0.0,
         }
     }
 }
@@ -895,6 +903,10 @@ impl Pane {
             color: unpack_color(self.white),
             color_black: unpack_color(self.black),
             blend: self.blend,
+            text: self.text.clone(),
+            font_size: (self.font_size_x, self.font_size_y),
+            char_space: self.char_space,
+            line_space: self.line_space,
         }
     }
 }

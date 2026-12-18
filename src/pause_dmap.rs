@@ -288,6 +288,11 @@ fn draw_part<'a>(
             item.color[2],
             item.color[3],
         );
+        entry.text = item.text.clone();
+        entry.font_size_x = item.font_size.0;
+        entry.font_size_y = item.font_size.1;
+        entry.char_space = item.char_space;
+        entry.line_space = item.line_space;
         tags.push(item.tag);
         entries.push(entry);
     }
