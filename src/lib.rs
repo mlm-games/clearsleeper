@@ -2471,7 +2471,7 @@ impl App {
                     // message has no talk camera, so stand in with the demo flag.
                     self.sim
                         .world
-                        .resource_mut::<crate::text::driver::TextFlags>()
+                        .resource_mut::<crate::text::msgproc::MsgFlags>()
                         .demo_msg_flag_on();
                     let pid = crate::text::msgproc::fop_msgm_message_set(
                         procs, info, archive, 0, code, None, pos,
