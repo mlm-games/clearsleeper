@@ -744,10 +744,10 @@ pub fn draw_window_parts(canvas: &mut Canvas, node: &WindowDraw<'_>, rect: [f32;
     }
     let window = node.window_box;
     let contents = [
-        x + window.x,
-        y + window.y,
-        window.w.min(w - window.x),
-        window.h.min(h - window.y),
+        x + window[0],
+        y + window[1],
+        window[2].min(w - window[0]),
+        window[3].min(h - window[1]),
     ];
     if contents[2] > 0.0 && contents[3] > 0.0 {
         let colors = [
@@ -791,9 +791,7 @@ pub fn draw_window_parts(canvas: &mut Canvas, node: &WindowDraw<'_>, rect: [f32;
             [255, 255, 255, 255],
         );
     }
-    let frame = node
-        .frame_textures
-        .map(|texture| texture.as_deref().and_then(|name| assets.texture(name)));
+    let frame = node.frame_textures;
     let [Some(tex1), Some(tex2), Some(tex3), Some(tex4)] = frame else {
         return;
     };
