@@ -2943,6 +2943,16 @@ impl Msg1Box {
         len: &MsgLenState<'_>,
         env: &mut Msg1Env,
     ) -> i32 {
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            use std::sync::atomic::{AtomicU32, Ordering};
+            static SHOWN: AtomicU32 = AtomicU32::new(0);
+            if SHOWN.fetch_add(1, Ordering::Relaxed) % 20 == 0 {
+                eprintln!(
+                    "[openitem] m1100={} status={} frame_alpha={} frame_init={}",
+                    self.m1100, self.status, self.m049c.now_alpha, self.m049c.init_alpha
+                );
+            }
+        }
         if self.m1100 == MSG1_FRAME_OPEN_ITEM {
             self.status = STATUS_TYPING;
             self.message_pane_show();
