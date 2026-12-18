@@ -56,6 +56,17 @@ impl Canvas {
         origin: [f32; 2],
         alpha: u8,
     ) {
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            let codes: Vec<u16> = layout.quads.iter().map(|run| run.code).take(6).collect();
+            eprintln!(
+                "[textdraw] origin=({}, {}) size=({}, {}) glyphs={} codes={codes:?}",
+                origin[0],
+                origin[1],
+                layout.size[0],
+                layout.size[1],
+                layout.quads.len()
+            );
+        }
         let mut pages: std::collections::HashMap<usize, Vec<u8>> = std::collections::HashMap::new();
         for run in &layout.quads {
             let quad = &run.quad;
