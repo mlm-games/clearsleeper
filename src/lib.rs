@@ -2396,6 +2396,40 @@ impl App {
                 }
             }
         }
+        // Harness-only: spawn a named stage actor at the player on a retrace, for demos whose
+        // cast the surrounding story would otherwise have created. CS_SPAWN names it and
+        // CS_SPAWN_AT gives the retrace (default 400).
+        if let Some(name) = std::env::var_os("CS_SPAWN") {
+            let at = std::env::var("CS_SPAWN_AT")
+                .ok()
+                .and_then(|value| value.parse::<u64>().ok())
+                .unwrap_or(400);
+            static SPAWNED: std::sync::atomic::AtomicBool =
+                std::sync::atomic::AtomicBool::new(false);
+            if retrace >= at && !SPAWNED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                let pos = self.sim.world.iter_entities().find_map(|entity| {
+                    entity.get::<sim::player::Player>().map(|player| player.pos)
+                });
+                if let Some(pos) = pos {
+                    self.sim
+                        .world
+                        .resource_mut::<sim::demo::DemoCreates>()
+                        .list
+                        .push(sim::demo::DemoCreate {
+                            name: name.to_string_lossy().into_owned(),
+                            parameters: 0,
+                            pos,
+                            angle: [0; 3],
+                            scale: glam::Vec3::ONE,
+                            room: 0,
+                            set_id: 0xFFFF,
+                            argument: 0,
+                            demo_actor_id: None,
+                        });
+                    eprintln!("[harness] spawned {name:?} at {pos:?}");
+                }
+            }
+        }
         if st.done {
             // The tape keeps staging its own axis after the steer finishes; hold it neutral
             // so a finished route stands still (its buttons still reach the game).
