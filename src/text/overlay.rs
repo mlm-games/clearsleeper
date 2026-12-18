@@ -272,6 +272,43 @@ fn draw_item_box(
         &one.m050c,
         Some([one.color_bc_now, one.color_white_now]),
     );
+    // The ring and light pictures (`d_mesg.cpp:1867-1900`): each pane keeps its BLO
+    // texture, the state's placement and the rotation `lightMove`/`ringMove` wrote.
+    for i in 0..10 {
+        if i == 8 {
+            continue;
+        }
+        let state = &one.m0624[i];
+        if state.now_alpha == 0 || state.size[0] <= 0.0 || state.size[1] <= 0.0 {
+            continue;
+        }
+        let Some(node) = assets.screen.find(&item_tag(i)) else {
+            continue;
+        };
+        let Some(image) = node
+            .texture
+            .as_deref()
+            .and_then(|name| assets.texture(name))
+        else {
+            continue;
+        };
+        let rot = one.m0624_rot[i];
+        crate::panes::draw_picture_image_tinted(
+            canvas,
+            image,
+            node,
+            [
+                state.pos_top_left[0],
+                state.pos_top_left[1],
+                state.size[0],
+                state.size[1],
+            ],
+            (rot.angle.rem_euclid(360.0) * (65536.0 / 360.0)) as u16,
+            f32::from(state.now_alpha) / 255.0,
+            [0, 0, 0, 255],
+            [255, 255, 255, 255],
+        );
+    }
     // `d_mesg.cpp:1900-1904`: the item number is the message number past 101, and the
     // pane's size is the message's own (`item_icon_size`). The state carries both the
     // BLO placement and that override, so draw where the item box put it.
