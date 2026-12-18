@@ -2421,8 +2421,8 @@ impl App {
             let busy = self
                 .sim
                 .world
-                .get_resource::<crate::text::msgbox1::Msg1Box>()
-                .is_some_and(|one| one.alive);
+                .get_resource::<crate::text::driver::TextDriver>()
+                .is_some_and(|driver| driver.live);
             if retrace >= at && !busy && !OPENED.swap(true, std::sync::atomic::Ordering::Relaxed) {
                 let mut procs = self
                     .sim
