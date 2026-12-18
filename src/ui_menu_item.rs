@@ -1002,6 +1002,11 @@ pub struct Pane {
     pub char_color: u32,
     pub grad_color: u32,
     pub contents_color: ContentsColor,
+    pub frame_textures: [Option<String>; 4],
+    pub corner_color: [u32; 4],
+    pub window_box: [f32; 4],
+    pub window_field: u8,
+    pub contents_texture: Option<String>,
 }
 
 impl Default for Pane {
@@ -1038,6 +1043,11 @@ impl Default for Pane {
             char_color: 0xFFFF_FFFF,
             grad_color: 0xFFFF_FFFF,
             contents_color: ContentsColor::default(),
+            frame_textures: [None, None, None, None],
+            corner_color: [0; 4],
+            window_box: [0.0; 4],
+            window_field: 0,
+            contents_texture: None,
         }
     }
 }
@@ -1189,6 +1199,16 @@ impl Pane {
         self.line_space = layout.line_space as f32;
         self.char_color = layout.char_color;
         self.grad_color = layout.grad_color;
+        self.frame_textures = layout.frame_textures.clone();
+        self.corner_color = layout.corner_color;
+        self.window_box = [
+            layout.window_box.x,
+            layout.window_box.y,
+            layout.window_box.w,
+            layout.window_box.h,
+        ];
+        self.window_field = layout.window_field;
+        self.contents_texture = layout.contents_texture.clone();
     }
 
     pub fn cpos_move(&mut self) {
@@ -4857,6 +4877,11 @@ pub struct ItemQuad {
     pub grad_color: u32,
     pub rotation: u16,
     pub visible: bool,
+    pub frame_textures: [Option<String>; 4],
+    pub corner_color: [u32; 4],
+    pub window_box: [f32; 4],
+    pub window_field: u8,
+    pub contents_texture: Option<String>,
 }
 
 pub struct ItemText {
@@ -5300,6 +5325,11 @@ impl ItemMenu {
                 grad_color: pane.grad_color,
                 rotation: pane.rotation,
                 visible: pane.visible,
+                frame_textures: pane.frame_textures.clone(),
+                corner_color: pane.corner_color,
+                window_box: pane.window_box,
+                window_field: pane.window_field,
+                contents_texture: pane.contents_texture.clone(),
             });
         }
         let mut texts = Vec::new();

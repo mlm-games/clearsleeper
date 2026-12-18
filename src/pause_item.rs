@@ -203,6 +203,24 @@ impl ItemMenuStage {
                 continue;
             }
             let opacity = f32::from(quad.alpha) / 255.0;
+            if quad.kind == j2d::Kind::Window {
+                let window = crate::panes::WindowDraw {
+                    frame_textures: quad.frame_textures.each_ref().map(|texture| {
+                        texture
+                            .as_deref()
+                            .and_then(|name| item_assets.texture(name))
+                    }),
+                    corner_color: quad.corner_color,
+                    window_box: quad.window_box,
+                    window_field: quad.window_field,
+                    contents_texture: quad
+                        .contents_texture
+                        .as_deref()
+                        .and_then(|name| item_assets.texture(name)),
+                };
+                crate::panes::draw_window_parts(canvas, &window, quad.bounds, opacity);
+                continue;
+            }
             let tint = [
                 (quad.white >> 24) as u8,
                 (quad.white >> 16) as u8,

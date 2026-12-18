@@ -698,8 +698,15 @@ fn draw_frame_piece(canvas: &mut Canvas, image: &Image, rect: [f32; 4], uv: [f32
     );
 }
 
-/// `J2DWindow::draw_private` (`J2DWindow.cpp:79-173`): the contents colour quad with the
-/// optional contents texture, then the four frame textures around the window's edges.
+/// The parts [`draw_window_parts`] needs, from a stream pane or a ported menu pane.
+pub struct WindowDraw<'a> {
+    pub frame_textures: [Option<&'a Image>; 4],
+    pub corner_color: [u32; 4],
+    pub window_box: [f32; 4],
+    pub window_field: u8,
+    pub contents_texture: Option<&'a Image>,
+}
+
 fn draw_window(
     canvas: &mut Canvas,
     assets: &Assets,
@@ -707,6 +714,30 @@ fn draw_window(
     rect: [f32; 4],
     alpha: f32,
 ) {
+    let window = WindowDraw {
+        frame_textures: node
+            .frame_textures
+            .each_ref()
+            .map(|texture| texture.as_deref().and_then(|name| assets.texture(name))),
+        corner_color: node.corner_color,
+        window_box: [
+            node.window_box.x,
+            node.window_box.y,
+            node.window_box.w,
+            node.window_box.h,
+        ],
+        window_field: node.window_field,
+        contents_texture: node
+            .contents_texture
+            .as_deref()
+            .and_then(|name| assets.texture(name)),
+    };
+    draw_window_parts(canvas, &window, rect, alpha);
+}
+
+/// `J2DWindow::draw_private` (`J2DWindow.cpp:79-173`): the contents colour quad with the
+/// optional contents texture, then the four frame textures around the window's edges.
+pub fn draw_window_parts(canvas: &mut Canvas, node: &WindowDraw<'_>, rect: [f32; 4], alpha: f32) {
     let [x, y, w, h] = rect;
     if w <= 0.0 || h <= 0.0 {
         return;
@@ -741,11 +772,7 @@ fn draw_window(
             }
         }
     }
-    if let Some(image) = node
-        .contents_texture
-        .as_deref()
-        .and_then(|name| assets.texture(name))
-    {
+    if let Some(image) = node.contents_texture {
         let pivot = [
             contents[0] + contents[2] * 0.5,
             contents[1] + contents[3] * 0.5,
