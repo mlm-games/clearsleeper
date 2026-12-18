@@ -95,6 +95,19 @@ pub fn render(world: &mut World, width: usize, height: usize) -> Overlay {
             .get_resource::<super::msgbox1::Msg1Box>()
             .filter(|one| one.alive && driver.phase1 != 0);
         if let Some(one) = one {
+            if std::env::var_os("CS_CAMDBG").is_some() {
+                use std::sync::atomic::{AtomicBool, Ordering};
+                static SHOWN: AtomicBool = AtomicBool::new(false);
+                if !SHOWN.swap(true, Ordering::Relaxed) {
+                    eprintln!(
+                        "[overlay] textbox={} alive={} phase1={} item_assets={}",
+                        one.mesg_entry.textbox_type,
+                        one.alive,
+                        driver.phase1,
+                        screens.is_some_and(|screens| screens.item.is_some())
+                    );
+                }
+            }
             match one.mesg_entry.textbox_type {
                 9 => {
                     if let Some(assets) = screens.and_then(|screens| screens.item.as_ref()) {
