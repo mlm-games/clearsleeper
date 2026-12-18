@@ -287,6 +287,22 @@ fn draw_item_box(
     assets: &Assets,
     one: &super::msgbox1::Msg1Box,
 ) {
+    if std::env::var_os("CS_CAMDBG").is_some() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static SHOWN: AtomicBool = AtomicBool::new(false);
+        if !SHOWN.swap(true, Ordering::Relaxed) {
+            eprintln!(
+                "[itembox] frame_pos={:?} frame_size={:?} frame_alpha={} ms90={} icon_pos={:?} icon_size={:?} icon_alpha={}",
+                one.m049c.pos_top_left,
+                one.m049c.size,
+                one.m049c.now_alpha,
+                assets.screen.find("ms90").is_some(),
+                one.m0624[8].pos_top_left,
+                one.m0624[8].size,
+                one.m0624[8].now_alpha
+            );
+        }
+    }
     talk_picture(
         canvas,
         assets,
