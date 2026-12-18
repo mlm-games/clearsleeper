@@ -662,28 +662,194 @@ fn draw_screen_impl(
                     Kind::TextBox => {
                         draw_text(canvas, fonts, assets, node, pane, rect, alpha[index])
                     }
-                    Kind::Window if node.contents_texture.is_some() => {
-                        let mut contents = node.clone();
-                        contents.texture = node.contents_texture.clone();
-                        draw_picture(canvas, assets, &contents, pane, rect, alpha[index], None);
-                    }
-                    Kind::Window => {
-                        let color = pane.map_or(node.color_white, |p| {
-                            (u32::from(p.white.r) << 16)
-                                | (u32::from(p.white.g) << 8)
-                                | u32::from(p.white.b)
-                        });
-                        let a = (alpha[index] * 255.0) as u8;
-                        canvas.fill_rect(
-                            rect,
-                            [(color >> 16) as u8, (color >> 8) as u8, color as u8, a],
-                        );
-                    }
+                    Kind::Window => draw_window(canvas, assets, node, rect, alpha[index]),
                     _ => {}
                 }
             }
         }
     });
+}
+
+fn lerp_color(a: [u8; 4], b: [u8; 4], t: f32) -> [u8; 4] {
+    std::array::from_fn(|i| (f32::from(a[i]) + (f32::from(b[i]) - f32::from(a[i])) * t) as u8)
+}
+
+/// One frame texture piece: `J2DWindow::drawFrameTexture` (`J2DWindow.cpp:282-332`).
+/// The texture coordinates are GX texcoords (`S10.5` fixed point of texels), so a
+/// value of `0x8000` reads as 1.0 here: past the end of these small frame textures,
+/// where the clamp wrap pins it to the texture edge.
+fn draw_frame_piece(canvas: &mut Canvas, image: &Image, rect: [f32; 4], uv: [f32; 4], alpha: f32) {
+    if rect[2] <= 0.0 || rect[3] <= 0.0 {
+        return;
+    }
+    let pivot = [rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5];
+    blit(
+        canvas,
+        image,
+        rect,
+        0.0,
+        pivot,
+        false,
+        [[255, 255, 255, 255]; 4],
+        alpha,
+        uv,
+        [0, 0, 0, 255],
+        [255, 255, 255, 255],
+    );
+}
+
+/// `J2DWindow::draw_private` (`J2DWindow.cpp:79-173`): the contents colour quad with the
+/// optional contents texture, then the four frame textures around the window's edges.
+fn draw_window(
+    canvas: &mut Canvas,
+    assets: &Assets,
+    node: &ScreenPane,
+    rect: [f32; 4],
+    alpha: f32,
+) {
+    let [x, y, w, h] = rect;
+    if w <= 0.0 || h <= 0.0 {
+        return;
+    }
+    let window = node.window_box;
+    let contents = [
+        x + window.x,
+        y + window.y,
+        window.w.min(w - window.x),
+        window.h.min(h - window.y),
+    ];
+    if contents[2] > 0.0 && contents[3] > 0.0 {
+        let colors = [
+            unpack_color(node.corner_color[0]),
+            unpack_color(node.corner_color[1]),
+            unpack_color(node.corner_color[3]),
+            unpack_color(node.corner_color[2]),
+        ];
+        let [cx, cy, cw, ch] = contents;
+        let x0 = cx.max(0.0) as usize;
+        let y0 = cy.max(0.0) as usize;
+        let x1 = ((cx + cw).max(0.0) as usize).min(canvas.width);
+        let y1 = ((cy + ch).max(0.0) as usize).min(canvas.height);
+        for py in y0..y1 {
+            let v = ((py as f32 + 0.5 - cy) / ch).clamp(0.0, 1.0);
+            for px in x0..x1 {
+                let u = ((px as f32 + 0.5 - cx) / cw).clamp(0.0, 1.0);
+                let top = lerp_color(colors[0], colors[1], u);
+                let bottom = lerp_color(colors[3], colors[2], u);
+                let color = lerp_color(top, bottom, v);
+                canvas.blend(px, py, color, alpha);
+            }
+        }
+    }
+    if let Some(image) = node
+        .contents_texture
+        .as_deref()
+        .and_then(|name| assets.texture(name))
+    {
+        let pivot = [
+            contents[0] + contents[2] * 0.5,
+            contents[1] + contents[3] * 0.5,
+        ];
+        blit(
+            canvas,
+            image,
+            contents,
+            0.0,
+            pivot,
+            false,
+            [[255, 255, 255, 255]; 4],
+            alpha,
+            [0.0, 0.0, 1.0, 1.0],
+            [0, 0, 0, 255],
+            [255, 255, 255, 255],
+        );
+    }
+    let frame = node
+        .frame_textures
+        .map(|texture| texture.as_deref().and_then(|name| assets.texture(name)));
+    let [Some(tex1), Some(tex2), Some(tex3), Some(tex4)] = frame else {
+        return;
+    };
+    let field = node.window_field;
+    let bit = |n: u8| field >> n & 1 != 0;
+    let (tw1, th1) = (tex1.width as f32, tex1.height as f32);
+    let (tw2, th2) = (tex2.width as f32, tex2.height as f32);
+    let (tw3, th3) = (tex3.width as f32, tex3.height as f32);
+    let (tw4, th4) = (tex4.width as f32, tex4.height as f32);
+    let right = w - tw4;
+    let top = h - th4;
+    let left = tw1;
+    let bottom = th1;
+    let corner_uv = |flip_s: bool, flip_t: bool| {
+        [
+            if flip_s { 1.0 } else { 0.0 },
+            if flip_t { 1.0 } else { 0.0 },
+            if flip_s { 0.0 } else { 1.0 },
+            if flip_t { 0.0 } else { 1.0 },
+        ]
+    };
+    draw_frame_piece(
+        canvas,
+        tex1,
+        [x, y, tw1, th1],
+        corner_uv(bit(7), bit(6)),
+        alpha,
+    );
+    draw_frame_piece(
+        canvas,
+        tex2,
+        [x + right, y, tw2, th2],
+        corner_uv(bit(5), bit(4)),
+        alpha,
+    );
+    draw_frame_piece(
+        canvas,
+        tex4,
+        [x + right, y + top, tw4, th4],
+        corner_uv(bit(1), bit(0)),
+        alpha,
+    );
+    draw_frame_piece(
+        canvas,
+        tex3,
+        [x, y + top, tw3, th3],
+        corner_uv(bit(3), bit(2)),
+        alpha,
+    );
+    let s2 = if bit(5) { 1.0 } else { 0.0 };
+    let t2 = if bit(4) { 0.0 } else { 1.0 };
+    draw_frame_piece(
+        canvas,
+        tex2,
+        [x + left, y, right - left, th2],
+        [s2, 1.0 - t2, s2, t2],
+        alpha,
+    );
+    let s4 = if bit(1) { 0.0 } else { 1.0 };
+    let t4 = if bit(0) { 0.0 } else { 1.0 };
+    draw_frame_piece(
+        canvas,
+        tex4,
+        [x + right, y + bottom, tw4, top - bottom],
+        [1.0 - s4, t4, s4, t4],
+        alpha,
+    );
+    draw_frame_piece(
+        canvas,
+        tex4,
+        [x + left, y + top, right - left, th4],
+        [s4, 1.0 - t4, s4, t4],
+        alpha,
+    );
+    let s3 = if bit(3) { 0.0 } else { 1.0 };
+    let t3 = if bit(2) { 0.0 } else { 1.0 };
+    draw_frame_piece(
+        canvas,
+        tex3,
+        [x, y + bottom, tw3, top - bottom],
+        [1.0 - s3, t3, s3, t3],
+        alpha,
+    );
 }
 
 fn bound_to(pane: &Pane, node: &ScreenPane) -> bool {
