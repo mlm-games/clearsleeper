@@ -2404,10 +2404,10 @@ impl App {
                 }
             }
         }
-        // Harness-only: open a message by its packed code at a retrace, through the
-        // text-process entry an actor uses (`fop_msgm_message_set`), for text boxes no
-        // route reaches. CS_MSG is `group << 16 | message number`, CS_MSG_AT the
-        // retrace (default 400).
+        // Harness-only: open a message by its packed code at a retrace, the way the
+        // demo's JMSG command does (`MsgBox::message_set`), for text boxes no route
+        // reaches. CS_MSG is `group << 16 | message number`, CS_MSG_AT the retrace
+        // (default 400).
         if let Some(code) = std::env::var("CS_MSG")
             .ok()
             .and_then(|value| value.parse::<u32>().ok())
@@ -2418,47 +2418,16 @@ impl App {
                 .unwrap_or(400);
             static OPENED: std::sync::atomic::AtomicBool =
                 std::sync::atomic::AtomicBool::new(false);
-            let busy = self
-                .sim
-                .world
-                .get_resource::<crate::text::driver::TextDriver>()
-                .is_some_and(|driver| driver.live);
-            if retrace >= at && !busy && !OPENED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                let mut procs = self
-                    .sim
-                    .world
-                    .remove_resource::<crate::text::msgproc::MsgProcs>();
-                let mut info = self
-                    .sim
-                    .world
-                    .remove_resource::<crate::text::msgproc::MsgGameInfo>();
-                let archive = self
-                    .sim
-                    .world
-                    .remove_resource::<crate::assets::MsgArchives>();
-                if let (Some(procs), Some(info), Some(archive)) = (&mut procs, &mut info, &archive)
-                {
-                    let pos = self
-                        .sim
-                        .world
-                        .iter_entities()
-                        .find_map(|entity| {
-                            entity.get::<sim::player::Player>().map(|player| player.pos)
-                        })
-                        .unwrap_or_default();
-                    let pid = crate::text::msgproc::fop_msgm_message_set(
-                        procs, info, archive, 0, code, None, pos,
-                    );
-                    eprintln!("[harness] opened message {code:#x} pid={pid}");
+            if retrace >= at && !OPENED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                let mut table = self.sim.world.remove_resource::<sim::msg::MsgTable>();
+                if let Some(table) = table.as_ref() {
+                    if let Some(mut msg) = self.sim.world.get_resource_mut::<sim::msg::MsgBox>() {
+                        msg.message_set(code, table);
+                        eprintln!("[harness] opened message {code:#x}");
+                    }
                 }
-                if let Some(value) = procs {
-                    self.sim.world.insert_resource(value);
-                }
-                if let Some(value) = info {
-                    self.sim.world.insert_resource(value);
-                }
-                if let Some(value) = archive {
-                    self.sim.world.insert_resource(value);
+                if let Some(table) = table.take() {
+                    self.sim.world.insert_resource(table);
                 }
             }
         }
