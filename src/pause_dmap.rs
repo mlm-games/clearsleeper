@@ -189,13 +189,17 @@ fn dmap_assets() -> Option<&'static DmapAssets> {
     CACHE
         .get_or_init(|| {
             let root = crate::assets::AssetRoot::from_env().ok()?;
+            let mut main = crate::panes::Assets::load_from(
+                &root,
+                "files/res/Msg/dmapres.arc",
+                None,
+                ui::SCREEN_LABEL,
+            )?;
+            // `d_menu_dmap.cpp:260` reads the dungeon item icons from the mounted
+            // `/res/Msg/itemicon.arc` (`d_s_logo.cpp:890`).
+            main.load_texture_archive(&root, "files/res/Msg/itemicon.arc");
             Some(DmapAssets {
-                main: crate::panes::Assets::load_from(
-                    &root,
-                    "files/res/Msg/dmapres.arc",
-                    None,
-                    ui::SCREEN_LABEL,
-                )?,
+                main,
                 explain: crate::panes::Assets::load_from(
                     &root,
                     "files/res/Msg/dmapres.arc",

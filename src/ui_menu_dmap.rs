@@ -1828,6 +1828,10 @@ impl DungeonMap {
         self.dungeon_name.clear();
         self.msg = MsgData::new_data_proc();
         self.screen_set(env, text);
+        // `d_menu_dmap.cpp:260-263`: the item rows get their TIMGs from the item icon
+        // archive after the panes are bound.
+        let icons = self.item_icon;
+        self.set_item_icons(icons);
         self.initialize(env);
         self.treasure_set(env);
     }
