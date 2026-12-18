@@ -24,6 +24,7 @@ const SELECT_TEXT: [&str; 4] = ["txc2", "tec3", "txc0", "txc1"];
 struct MessageScreens {
     demo: Option<Assets>,
     talk: Option<Assets>,
+    item: Option<Assets>,
 }
 
 pub struct Overlay {
@@ -90,13 +91,23 @@ pub fn render(world: &mut World, width: usize, height: usize) -> Overlay {
     } else if let Some(driver) = world.get_resource::<super::driver::TextDriver>()
         && driver.live
     {
-        if let Some(assets) = screens.and_then(|screens| screens.talk.as_ref())
-            && let Some(one) = world.get_resource::<super::msgbox1::Msg1Box>()
-            && one.alive
-            && driver.phase1 != 0
-            && !matches!(one.mesg_entry.textbox_type, 1 | 5 | 9 | 0xE)
-        {
-            draw_talk(&mut canvas, &mut fonts, assets, one);
+        let one = world
+            .get_resource::<super::msgbox1::Msg1Box>()
+            .filter(|one| one.alive && driver.phase1 != 0);
+        if let Some(one) = one {
+            match one.mesg_entry.textbox_type {
+                9 => {
+                    if let Some(assets) = screens.and_then(|screens| screens.item.as_ref()) {
+                        draw_item_box(&mut canvas, &mut fonts, assets, one);
+                    }
+                }
+                1 | 5 | 0xE => {}
+                _ => {
+                    if let Some(assets) = screens.and_then(|screens| screens.talk.as_ref()) {
+                        draw_talk(&mut canvas, &mut fonts, assets, one);
+                    }
+                }
+            }
         }
         draw_msg2(world, &mut canvas, &mut fonts);
     }
@@ -234,6 +245,58 @@ fn draw_talk(
                 pane.state.now_alpha,
             );
         }
+    }
+}
+
+/// The item text box, `dMesg_screenDataItem_c` (`d_mesg.cpp:1878-1904`): the item
+/// window's frame, arrow and dot, the item's own icon from `/res/Msg/itemicon.arc`,
+/// and the shared text panes.
+fn draw_item_box(
+    canvas: &mut Canvas,
+    fonts: &mut FontBank,
+    assets: &Assets,
+    one: &super::msgbox1::Msg1Box,
+) {
+    talk_picture(
+        canvas,
+        assets,
+        "ms90",
+        &one.m049c,
+        Some([one.frame_black, one.frame_white]),
+    );
+    talk_picture(canvas, assets, "yz90", &one.m_pane_arrow, None);
+    talk_picture(
+        canvas,
+        assets,
+        "dt90",
+        &one.m050c,
+        Some([one.color_bc_now, one.color_white_now]),
+    );
+    if let Some(node) = assets.screen.find("item")
+        && (101..=356).contains(&one.msg_no)
+        && let Some(image) = assets.texture(crate::ui_menu_item::item_icon_texture(
+            (one.msg_no - 101) as u8,
+        ))
+    {
+        crate::panes::blit_texture(
+            canvas,
+            image,
+            [node.bounds.x, node.bounds.y, node.bounds.w, node.bounds.h],
+            [255, 255, 255, 255],
+            1.0,
+        );
+    }
+    for pane in one.m0544.iter().rev().filter(|pane| pane.is_visible()) {
+        let mut text = pane.text.clone();
+        let string = text.get_string().to_vec();
+        draw_box(
+            canvas,
+            fonts,
+            &mut text,
+            &string,
+            pane.state.pane.glb_bounds(),
+            pane.state.now_alpha,
+        );
     }
 }
 
@@ -517,41 +580,77 @@ pub fn bind_message_screens(world: &mut bevy_ecs::prelude::World) {
         "hukidashi_d00.blo",
     );
     let talk = Assets::load_from(&root, "files/res/Msg/msgres.arc", None, "hukidashi_00.blo");
-    if let Some(talk) = &talk {
-        let screen = &talk.screen;
+    let item = Assets::load_from(&root, "files/res/Msg/msgres.arc", None, "hukidashi_09.blo").map(
+        |mut assets| {
+            // `d_mesg.cpp:1902-1903` reads the item icon from the mounted
+            // `/res/Msg/itemicon.arc` (`d_s_logo.cpp:890`).
+            assets.load_texture_archive(&root, "files/res/Msg/itemicon.arc");
+            assets
+        },
+    );
+    {
         let mut driver = world.get_resource_or_insert_with(super::driver::TextDriver::default);
+        let talk = talk.as_ref();
         // tww d_meter.cpp:374-414; the port's generic `MsgHio` default is not the
         // message window's HIO, so Grandma's text would otherwise be 1px tall.
-        let hio = &mut driver.msg1_hio;
-        hio.field_0x5 = 0x1E1E_1ED7;
-        hio.field_0x9 = 0x1E1E_4B00;
-        hio.field_0x58 = 0x1D;
-        hio.field_0x5a = 0;
-        hio.field_0x5c = 0;
-        hio.field_0x5e = 0x1E;
-        hio.field_0x60 = 0x0D;
-        hio.field_0x62 = 0;
-        hio.field_0x66 = 0;
-        hio.field_0x68 = 0x0F;
-        hio.field_0x6e = 0xF0;
-        hio.field_0x70 = 0x17;
-        driver.screen.msg1 = super::msgbox1::Msg1Screen {
-            frame: pane_setup(screen, "ms00"),
-            dot: pane_setup(screen, "dt00"),
-            arrow: pane_setup(screen, "yz00"),
-            text: TALK_TEXT.map(|tag| pane_setup(screen, tag)),
-            select: SELECT_TEXT.map(|tag| pane_setup(screen, tag)),
-            cursor1: pane_setup(screen, "cur1"),
-            cursor2: pane_setup(screen, "cur2"),
-            sub_frame: std::array::from_fn(|i| pane_setup(screen, &format!("mc{i:02}"))),
-            dot_black: screen.find("dt00").map_or(0, |pane| pane.color_black),
-            dot_white: screen.find("dt00").map_or(WHITE, |pane| pane.color_white),
-            text_binding_h: HBIND_LEFT,
-            text_binding_v: VBIND_TOP,
-            ..driver.screen.msg1
-        };
+        if let Some(talk) = talk {
+            let screen = &talk.screen;
+            let hio = &mut driver.msg1_hio;
+            hio.field_0x5 = 0x1E1E_1ED7;
+            hio.field_0x9 = 0x1E1E_4B00;
+            hio.field_0x58 = 0x1D;
+            hio.field_0x5a = 0;
+            hio.field_0x5c = 0;
+            hio.field_0x5e = 0x1E;
+            hio.field_0x60 = 0x0D;
+            hio.field_0x62 = 0;
+            hio.field_0x66 = 0;
+            hio.field_0x68 = 0x0F;
+            hio.field_0x6e = 0xF0;
+            hio.field_0x70 = 0x17;
+            driver.screen.msg1 = super::msgbox1::Msg1Screen {
+                frame: pane_setup(screen, "ms00"),
+                dot: pane_setup(screen, "dt00"),
+                arrow: pane_setup(screen, "yz00"),
+                text: TALK_TEXT.map(|tag| pane_setup(screen, tag)),
+                select: SELECT_TEXT.map(|tag| pane_setup(screen, tag)),
+                cursor1: pane_setup(screen, "cur1"),
+                cursor2: pane_setup(screen, "cur2"),
+                sub_frame: std::array::from_fn(|i| pane_setup(screen, &format!("mc{i:02}"))),
+                dot_black: screen.find("dt00").map_or(0, |pane| pane.color_black),
+                dot_white: screen.find("dt00").map_or(WHITE, |pane| pane.color_white),
+                text_binding_h: HBIND_LEFT,
+                text_binding_v: VBIND_TOP,
+                ..driver.screen.msg1
+            };
+        }
+        if let Some(item) = &item {
+            let screen = &item.screen;
+            driver.screen.msg1_item = super::msgbox1::Msg1Screen {
+                frame: pane_setup(screen, "ms90"),
+                dot: pane_setup(screen, "dt90"),
+                arrow: pane_setup(screen, "yz90"),
+                text: ["tx92", "tx93", "tx90", "tx91"].map(|tag| pane_setup(screen, tag)),
+                item: std::array::from_fn(|i| pane_setup(screen, &item_tag(i))),
+                dot_black: screen.find("dt90").map_or(0, |pane| pane.color_black),
+                dot_white: screen.find("dt90").map_or(WHITE, |pane| pane.color_white),
+                text_binding_h: HBIND_LEFT,
+                text_binding_v: VBIND_TOP,
+                ..driver.screen.msg1_item
+            };
+        }
     }
-    world.insert_resource(MessageScreens { demo, talk });
+    world.insert_resource(MessageScreens { demo, talk, item });
+}
+
+/// The item window's ten picture panes in `dMesg_screenDataItem_c`'s order
+/// (`d_mesg.cpp:1878-1884`): `lig1..8`, then `item`, then `rin1`.
+fn item_tag(i: usize) -> String {
+    match i {
+        0..=7 => format!("lig{}", i + 1),
+        8 => "item".to_string(),
+        _ => "rin1".to_string(),
+    }
 }
 
 fn pane_setup(screen: &Screen, tag: &str) -> Option<PaneSetup> {

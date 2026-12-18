@@ -885,7 +885,7 @@ pub const ITEM_TEXTURE_INDEX: [u8; 0x100] = [
 
 /// The main-grid icon texture: `dItem_data::getTexture(itemNo)`, the texture table indexed
 /// by the item's own row.
-fn item_icon_texture(item: u8) -> &'static str {
+pub fn item_icon_texture(item: u8) -> &'static str {
     ITEM_TEXTURE
         .get(usize::from(ITEM_TEXTURE_INDEX[usize::from(item)]))
         .copied()

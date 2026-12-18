@@ -385,6 +385,8 @@ pub struct Msg1Ctx<'a, F: MsgArchive + ?Sized> {
     pub mx_font: usize,
     pub rx_font: usize,
     pub screen: &'a Msg1Screen,
+    /// The item box's window (`d_mesg.cpp:1878-1904`), chosen by the textbox type.
+    pub item_screen: &'a Msg1Screen,
     pub len: &'a MsgLenState<'a>,
     pub layout: &'a MsgLayoutState<'a>,
     pub out_hio: &'a MeterMsgHio,
@@ -3446,7 +3448,8 @@ impl Msg1Box {
         info: &mut MsgGameInfo,
     ) -> Msg1Phase {
         let archive: &F = ctx.archive;
-        let screen: Msg1Screen = *ctx.screen;
+        let talk_screen: Msg1Screen = *ctx.screen;
+        let item_screen: Msg1Screen = *ctx.item_screen;
         let hio: Msg1Hio = *ctx.hio;
         let mx_font = ctx.mx_font;
         let rx_font = ctx.rx_font;
@@ -3478,6 +3481,11 @@ impl Msg1Box {
         self.msg_id = self.msg_get.get_mesg_number();
         self.mesg_camera_tag_info = env.mesg_camera_tag_info;
 
+        let screen = if matches!(self.mesg_entry.textbox_type, 1 | 9) {
+            item_screen
+        } else {
+            talk_screen
+        };
         self.screen_data_set(&screen, &hio, env, mx_font, rx_font);
         for p in self.m0544.iter_mut() {
             p.text.binding_h = screen.text_binding_h;

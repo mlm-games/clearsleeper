@@ -285,6 +285,10 @@ impl MsgBox {
         (self.status, self.wait_timer, self.cursor, self.data.len())
     }
 
+    pub fn textbox_type(&self) -> u8 {
+        self.textbox_type
+    }
+
     pub fn is_demo(&self) -> bool {
         self.demo && self.active
     }

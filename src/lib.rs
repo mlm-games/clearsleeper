@@ -803,7 +803,15 @@ fn run_capture(mut app: App, tape: Option<input_tape::InputTape>, capture: Captu
             .map(|anm| (anm.stem.clone(), anm.frame, anm.blink));
         let msg = app.sim.world.get_resource::<sim::msg::MsgBox>().map(|msg| {
             let (status, wait, cursor, len) = msg.debug_state();
-            (msg.message_code(), status, wait, cursor, len, msg.is_demo())
+            (
+                msg.message_code(),
+                status,
+                wait,
+                cursor,
+                len,
+                msg.is_demo(),
+                msg.textbox_type(),
+            )
         });
         let intro = app.intro.as_ref().map(|stage| {
             (

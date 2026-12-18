@@ -127,6 +127,9 @@ pub struct Layout {
 pub struct TextScreen {
     pub msg2: Msg2Screen,
     pub msg1: Msg1Screen,
+    /// The item box, `hukidashi_09.blo` (`d_mesg.cpp:1878-1904`): its own window with
+    /// `item`, `rin1` and `lig1..8` panes beside the shared text panes.
+    pub msg1_item: Msg1Screen,
 }
 
 #[derive(Resource)]
@@ -410,6 +413,7 @@ pub fn control(
                 mx_font: MAIN_FONT,
                 rx_font: RUBY_FONT,
                 screen: &driver.screen.msg1,
+                item_screen: &driver.screen.msg1_item,
                 len: &len,
                 layout: &layout,
                 out_hio: &driver.out_hio,
@@ -448,6 +452,7 @@ pub fn control(
         mx_font: MAIN_FONT,
         rx_font: RUBY_FONT,
         screen: &driver.screen.msg1,
+        item_screen: &driver.screen.msg1_item,
         len: &len,
         layout: &layout,
         out_hio: &driver.out_hio,
