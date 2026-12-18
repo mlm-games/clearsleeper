@@ -663,6 +663,14 @@ pub fn bind_message_screens(world: &mut bevy_ecs::prelude::World) {
             assets
         },
     );
+    if std::env::var_os("CS_CAMDBG").is_some() {
+        eprintln!(
+            "[bindmsg] demo={} talk={} item={}",
+            demo.is_some(),
+            talk.is_some(),
+            item.is_some()
+        );
+    }
     {
         let mut driver = world.get_resource_or_insert_with(super::driver::TextDriver::default);
         let talk = talk.as_ref();
