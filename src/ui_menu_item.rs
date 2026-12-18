@@ -1272,6 +1272,23 @@ impl ItemPanes {
                 pane.parts_set(layout);
             }
         }
+        // The draw order is the stream's tree order (`J2DScreen` draws panes in
+        // hierarchy order, `J2DPane.cpp:520-540`), not this table's own order: the
+        // etchings (`ip`) come before the item icons they sit behind.
+        let mut order = Vec::with_capacity(PANE_COUNT);
+        for node in &screen.panes {
+            if let Some(index) = self.panes.iter().position(|pane| pane.tag == node.name)
+                && !order.contains(&index)
+            {
+                order.push(index);
+            }
+        }
+        for index in 0..PANE_COUNT {
+            if !order.contains(&index) {
+                order.push(index);
+            }
+        }
+        self.order = order;
     }
 
     pub fn pane(&self, index: usize) -> &Pane {
