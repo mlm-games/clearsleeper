@@ -266,12 +266,13 @@ impl ItemMenuStage {
                 continue;
             }
             let [x, y, _, h] = text.bounds;
-            crate::panes::draw_label(
+            crate::panes::draw_label_fitted(
                 canvas,
                 item_assets,
                 &text.text,
                 x,
                 y,
+                text.bounds[2],
                 text.font_size.1.max(12.0).min(h.max(12.0)),
                 text.alpha as u32 * 0x0101_0101,
             );

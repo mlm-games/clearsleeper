@@ -457,6 +457,43 @@ fn draw_label_with_binding(
     });
 }
 
+/// [`draw_label`] inside a box: a string wider than `width` shrinks its
+/// horizontal size only, the fit `d_menu_dmap.cpp:1374-1379` gives text panes.
+pub fn draw_label_fitted(
+    canvas: &mut Canvas,
+    assets: &Assets,
+    text: &str,
+    x: f32,
+    y: f32,
+    width: f32,
+    size: f32,
+    color: u32,
+) {
+    if text.is_empty() || width <= 0.0 || size <= 0.0 {
+        return;
+    }
+    with_fonts(assets, |fonts| {
+        let Some(slot) = assets.names.first().and_then(|name| assets.font_slot(name)) else {
+            return;
+        };
+        let mut box_ = TextBox::default();
+        box_.initiate(fonts, Some(slot), text.as_bytes(), 0, 2);
+        box_.set_char_color(color);
+        box_.set_grad_color(color);
+        let mut size = size;
+        box_.set_font_size(size, size);
+        let measured = box_.draw_self(fonts, [0.0, 0.0, 1.0e6, size * 1.4], 0.0, 0.0, 0xFF);
+        if measured.size[0] > width {
+            size *= width / measured.size[0];
+            box_.set_font_size(size, size);
+        }
+        let layout = box_.draw_self(fonts, [0.0, 0.0, width, size * 1.4], 0.0, 0.0, 0xFF);
+        if let Some(font) = fonts.get(slot) {
+            canvas.draw_layout(&layout, font, [x, y], 0xFF);
+        }
+    });
+}
+
 pub fn draw_label(
     canvas: &mut Canvas,
     assets: &Assets,
