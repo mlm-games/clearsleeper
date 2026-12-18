@@ -3233,6 +3233,16 @@ impl Msg1Box {
             }
         }
 
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            use std::sync::atomic::{AtomicU32, Ordering};
+            static SHOWN: AtomicU32 = AtomicU32::new(0);
+            if SHOWN.fetch_add(1, Ordering::Relaxed) % 20 == 0 {
+                eprintln!(
+                    "[exec] status={} type={} frame_alpha={}",
+                    self.status, self.mesg_entry.textbox_type, self.m049c.now_alpha
+                );
+            }
+        }
         match self.status {
             STATUS_PREPARING => {
                 self.init_proc(clt1, &hio, env);
