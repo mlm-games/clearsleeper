@@ -491,6 +491,9 @@ impl App {
             let world = &mut self.sim.world;
             world.insert_resource(save.progress.equipped);
             world.insert_resource(save.progress.select);
+            if std::env::var_os("CS_CAMDBG").is_some() {
+                eprintln!("[saveload] select={:?}", save.progress.select.slots);
+            }
             world.insert_resource(save.progress.got);
             world.insert_resource(save.progress.collect);
             world.insert_resource(save.progress.charts);

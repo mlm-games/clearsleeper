@@ -109,6 +109,9 @@ impl ItemMenuStage {
             for (slot, item) in record.select_item.iter_mut().zip(select.slots.iter()) {
                 *slot = *item;
             }
+            if std::env::var_os("CS_CAMDBG").is_some() {
+                eprintln!("[itemopen] select={:?}", select.slots);
+            }
         }
         let env = world
             .get_resource::<ui::MenuEnv>()
