@@ -4503,6 +4503,17 @@ impl ItemMenu {
             self.item_icons[slot] = Some(texture);
             self.panes.item_icon_mut(slot).change_texture(texture);
             self.panes.item_shadow_mut(slot).change_texture(texture);
+            if std::env::var_os("CS_CAMDBG").is_some() {
+                use std::sync::atomic::{AtomicU32, Ordering};
+                static SHOWN: AtomicU32 = AtomicU32::new(0);
+                if SHOWN.fetch_add(1, Ordering::Relaxed) % 120 == 0 {
+                    let pane = self.panes.item_icon(slot);
+                    eprintln!(
+                        "[item] slot={slot} item={item:#x} tex={texture} vis={} alpha={}",
+                        pane.visible, pane.now_alpha
+                    );
+                }
+            }
             if slot == usize::from(SLOT_CAMERA) {
                 let real = self.slot_item(SLOT_CAMERA);
                 let show = real == ITEM_PICTO_BOX || real == ITEM_DELUXE_PICTO_BOX;
