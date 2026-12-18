@@ -3361,6 +3361,13 @@ impl ItemMenu {
     fn check_move(&mut self, select_item: &[u8; BTN_COUNT]) {
         for i in 0..BTN_COUNT {
             let mut item = select_item[i];
+            if std::env::var_os("CS_CAMDBG").is_some() {
+                let center = self.panes.item_icon(usize::from(item)).pos_center_orig;
+                eprintln!(
+                    "[chkmove] i={i} sel={item} icon_orig=({}, {})",
+                    center.x, center.y
+                );
+            }
             if item == SLOT_NONE {
                 self.panes.button_check_mut(i).hide();
                 continue;
