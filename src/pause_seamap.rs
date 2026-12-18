@@ -51,20 +51,38 @@ impl ui::IslandMarkTable for SimMarks<'_> {
     }
 }
 
-struct NoTextures;
-impl ui::TextureSource for NoTextures {
-    fn has(&self, _name: &str) -> bool {
-        false
+/// The sea chart's texture names: the check-mark images it asks for come out of the
+/// archives [`map_assets`] loads.
+struct MapTextures {
+    assets: Option<&'static crate::panes::Assets>,
+}
+
+impl ui::TextureSource for MapTextures {
+    fn has(&self, name: &str) -> bool {
+        self.assets
+            .is_some_and(|assets| assets.texture(name).is_some())
     }
 }
 
-struct NoText;
-impl ui::TextResolver for NoText {
-    fn message(&self, _msg_no: u32) -> String {
-        String::new()
+struct MapText<'a> {
+    messages: &'a crate::assets::MsgArchives,
+}
+
+impl ui::TextResolver for MapText<'_> {
+    fn message(&self, msg_no: u32) -> String {
+        crate::ui_menu_save::message_get(self.messages, 0, msg_no)
     }
-    fn select_message(&self, _msg_no: u32) -> (String, String, String, String) {
-        Default::default()
+
+    fn select_message(&self, msg_no: u32) -> (String, String, String, String) {
+        // `fopMsgM_selectMessageGet` lays one message into a text pane and its ruby pane
+        // (`f_op_msg_mng.cpp:719-800`); this adapter has no pane fonts, so only the plain
+        // text is produced.
+        (
+            self.message(msg_no),
+            String::new(),
+            String::new(),
+            String::new(),
+        )
     }
 }
 
@@ -75,6 +93,7 @@ pub struct SeaMapStage {
     pub created: bool,
     pub opened: bool,
     pub compare_chart: Option<chart::ChartDraw>,
+    pub messages: Option<crate::assets::MsgArchives>,
     pub draw: Option<ui::MapDraw>,
     pub image: Cell<Option<ImageHandle>>,
     pub uploaded: Cell<u64>,
@@ -89,6 +108,7 @@ impl Default for SeaMapStage {
             created: false,
             opened: false,
             compare_chart: None,
+            messages: None,
             draw: None,
             image: Cell::new(None),
             uploaded: Cell::new(0),
@@ -115,11 +135,16 @@ impl SeaMapStage {
         let charts = world.resource::<flags::Charts>();
         // Chart points and island marks come from the save's chart/arrival bits
         // (tww d_menu_fmap.cpp:732-754, 894-989).
+        let messages = self
+            .messages
+            .get_or_insert_with(crate::assets::load_msg_archives);
         let (chart, marks, textures, text) = (
             SimChart { charts },
             SimMarks { arrived: arrivals },
-            NoTextures,
-            NoText,
+            MapTextures {
+                assets: map_assets(),
+            },
+            MapText { messages },
         );
         let events = world.resource::<flags::EventFlags>();
         let regs = world.resource::<flags::StoryBits>();

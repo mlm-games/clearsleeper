@@ -867,6 +867,13 @@ pub fn item_texture(item: u8) -> &'static str {
     ITEM_TEXTURE.get(usize::from(item)).copied().unwrap_or("")
 }
 
+/// The main-grid icon texture: `dItem_data::getTexture(itemNo)` is the HUD's item texture
+/// table indexed by the icon number (`ui_meter_vitals::item_texture`), not
+/// [`item_texture`], whose table is the sub-item one.
+fn item_icon_texture(item: u8) -> &'static str {
+    crate::ui_meter_vitals::item_texture(crate::ui_meter_vitals::item_num_idx(item))
+}
+
 pub fn item_message(item: u8) -> i16 {
     ITEM_MESSAGE.get(usize::from(item)).copied().unwrap_or(0)
 }
@@ -4499,7 +4506,7 @@ impl ItemMenu {
                     emitter.y = center.y - FOREST_WATER_SCREEN_Y;
                 }
             }
-            let texture = item_texture(item);
+            let texture = item_icon_texture(item);
             self.item_icons[slot] = Some(texture);
             self.panes.item_icon_mut(slot).change_texture(texture);
             self.panes.item_shadow_mut(slot).change_texture(texture);
