@@ -291,6 +291,18 @@ fn draw_panes(
     }
     let live: HashMap<&str, &crate::ui_menu_save::Pane> =
         tags.iter().copied().zip(entries.iter()).collect();
+    if std::env::var_os("CS_CAMDBG").is_some() {
+        for node in &assets.screen.panes {
+            if node.text.is_empty() {
+                continue;
+            }
+            let bound = live.get(node.name.as_str()).map(|pane| pane.text.as_str());
+            eprintln!(
+                "[sea] {} blo_text={:?} live={:?}",
+                node.name, node.text, bound
+            );
+        }
+    }
     crate::panes::draw_screen_textured(canvas, assets, &assets.screen, &live, &overrides);
 }
 
