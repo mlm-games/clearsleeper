@@ -293,6 +293,22 @@ pub fn control(
         trig_b: pad.trig.b,
         trigger: MsgStickFlags::default(),
     };
+    if std::env::var_os("CS_CAMDBG").is_some() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static SHOWN: AtomicU32 = AtomicU32::new(0);
+        if SHOWN.fetch_add(1, Ordering::Relaxed) % 60 == 0 {
+            let last = procs
+                .procs()
+                .last()
+                .map(|proc| (proc.pid, proc.name, proc.msg_no));
+            eprintln!(
+                "[driver] procs={} last={last:?} live={} live_pid={}",
+                procs.procs().count(),
+                driver.live,
+                driver.live_pid
+            );
+        }
+    }
     let pending = procs.procs().last().and_then(|proc| {
         let msg_no = match &proc.append {
             super::msgproc::MsgAppend::Class(params) => params.m_msg_no,
