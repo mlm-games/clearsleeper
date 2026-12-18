@@ -106,6 +106,23 @@ pub fn render(world: &mut World, width: usize, height: usize) -> Overlay {
                         driver.phase1,
                         screens.is_some_and(|screens| screens.item.is_some())
                     );
+                    if let Ok(root) = crate::assets::AssetRoot::from_env() {
+                        let stage = root.read_archive("files/res/Msg/msgres.arc");
+                        eprintln!("[h09] archive={}", stage.is_ok());
+                        if let Ok(stage) = stage {
+                            let bytes = stage.read("hukidashi_09.blo").map(|b| b.to_vec());
+                            eprintln!("[h09] read={:?}", bytes.as_ref().map(Vec::len));
+                            if let Ok(bytes) = bytes {
+                                let decoded =
+                                    crate::archive::yaz0_decode(&bytes, "hukidashi_09.blo");
+                                eprintln!("[h09] decoded={:?}", decoded.as_ref().map(Vec::len));
+                                if let Ok(decoded) = decoded {
+                                    let screen = crate::panes::blo_screen(&decoded, "h09");
+                                    eprintln!("[h09] screen={}", screen.is_some());
+                                }
+                            }
+                        }
+                    }
                 }
             }
             match one.mesg_entry.textbox_type {
