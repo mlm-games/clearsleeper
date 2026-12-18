@@ -2441,6 +2441,49 @@ impl App {
                 if let Some(table) = table.take() {
                     self.sim.world.insert_resource(table);
                 }
+                let mut procs = self
+                    .sim
+                    .world
+                    .remove_resource::<crate::text::msgproc::MsgProcs>();
+                let mut info = self
+                    .sim
+                    .world
+                    .remove_resource::<crate::text::msgproc::MsgGameInfo>();
+                let archive = self
+                    .sim
+                    .world
+                    .remove_resource::<crate::assets::MsgArchives>();
+                if let (Some(procs), Some(info), Some(archive)) = (&mut procs, &mut info, &archive)
+                {
+                    let mut get = crate::text::msgget::MsgGet::default();
+                    let header = get.get_mesg_header(archive, 0, code).is_some();
+                    eprintln!("[harness] message {code:#x} header={header}");
+                    let pos = self
+                        .sim
+                        .world
+                        .iter_entities()
+                        .find_map(|entity| {
+                            entity.get::<sim::player::Player>().map(|player| player.pos)
+                        })
+                        .unwrap_or_default();
+                    let pid = crate::text::msgproc::fop_msgm_message_set(
+                        procs, info, archive, 0, code, None, pos,
+                    );
+                    eprintln!(
+                        "[harness] text proc {pid:#x} i_msg_id={:#x} found={}",
+                        procs.i_msg_id,
+                        procs.search_by_id(procs.i_msg_id).is_some()
+                    );
+                }
+                if let Some(value) = procs {
+                    self.sim.world.insert_resource(value);
+                }
+                if let Some(value) = info {
+                    self.sim.world.insert_resource(value);
+                }
+                if let Some(value) = archive {
+                    self.sim.world.insert_resource(value);
+                }
             }
         }
         // Harness-only: spawn a named stage actor at the player on a retrace, for demos whose
