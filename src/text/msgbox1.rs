@@ -1802,10 +1802,15 @@ impl Msg1Box {
                 r.set(*cx, *cy, angle);
             }
         }
-        for i in 0..4 {
+        // `d_mesg.cpp:2094-2099`: every light pane and the item pane, not just the
+        // first four.
+        for i in 0..8 {
             if let Some(p) = self.m0624.get_mut(i) {
                 p.set_init_alpha();
             }
+        }
+        if let Some(p) = self.m0624.get_mut(8) {
+            p.set_init_alpha();
         }
     }
 
