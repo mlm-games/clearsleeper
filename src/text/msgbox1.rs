@@ -1774,8 +1774,14 @@ impl Msg1Box {
             )
             .unwrap_or_default()
         };
-        let p = &mut self.m0624[9];
-        p.set_now_alpha((d_var2 * MSG1_RING_SPAN) + MSG1_RING_MIN);
+        // `d_mesg.cpp:2074`: the ring alpha waits until the frame is fully open, and
+        // its phase advances every frame regardless.
+        if self.m049c.now_alpha == self.m049c.init_alpha
+            && self.m049c.size[0] == self.m049c.size_orig[0]
+        {
+            let p = &mut self.m0624[9];
+            p.set_now_alpha((d_var2 * MSG1_RING_SPAN) + MSG1_RING_MIN);
+        }
     }
 
     pub fn light_move(&mut self) {
@@ -1803,7 +1809,12 @@ impl Msg1Box {
             }
         }
         // `d_mesg.cpp:2094-2099`: every light pane and the item pane, not just the
-        // first four.
+        // first four, and only once the frame is fully open.
+        if self.m049c.now_alpha != self.m049c.init_alpha
+            || self.m049c.size[0] != self.m049c.size_orig[0]
+        {
+            return;
+        }
         for i in 0..8 {
             if let Some(p) = self.m0624.get_mut(i) {
                 p.set_init_alpha();
@@ -3272,11 +3283,11 @@ impl Msg1Box {
 
         let textbox_type = self.mesg_entry.textbox_type;
         if textbox_type == 9 || textbox_type == 1 {
-            if self.m0624[8].now_alpha == self.m0624[8].init_alpha {
-                self.ring_move();
-                self.light_move();
-                self.corner_move();
-            }
+            // `d_mesg.cpp:1998-2004` runs the three moves every frame; each one
+            // decides for itself whether to write its alpha.
+            self.ring_move();
+            self.light_move();
+            self.corner_move();
         } else if textbox_type == 0xE {
             self.corner_move();
         }
