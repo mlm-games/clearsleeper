@@ -868,10 +868,14 @@ pub fn item_texture(item: u8) -> &'static str {
 }
 
 /// The main-grid icon texture: `dItem_data::getTexture(itemNo)` is the HUD's item texture
-/// table indexed by the icon number (`ui_meter_vitals::item_texture`), not
-/// [`item_texture`], whose table is the sub-item one.
+/// table ordered by icon number (`ui_meter_vitals::item_texture`), not [`item_texture`],
+/// whose table is the sub-item one. The item's icon number is its position in the HUD's
+/// icon order.
 fn item_icon_texture(item: u8) -> &'static str {
-    crate::ui_meter_vitals::item_texture(crate::ui_meter_vitals::item_num_idx(item))
+    let index = (0..60u8)
+        .find(|index| crate::ui_meter_vitals::item_num_idx(*index) == item)
+        .unwrap_or(0);
+    crate::ui_meter_vitals::item_texture(index)
 }
 
 pub fn item_message(item: u8) -> i16 {
