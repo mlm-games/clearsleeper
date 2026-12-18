@@ -1766,7 +1766,9 @@ impl NpcP1 {
             self.set_act(Act::Normal, ctx);
         }
         self.refresh_visible(ctx.stories);
-        self.kind == TYPE_P1B && self.param == 1 && ctx.start_point == 1
+        // `_create` answers `cPhs_ERROR_e` for this one combination (`d_a_npc_p1.cpp:1087-1089`),
+        // so it is the only case the actor does not live through.
+        !(self.kind == TYPE_P1B && self.param == 1 && ctx.start_point == 1)
     }
 
     fn get_kaji_id(&self, ctx: &Ctx) -> u32 {
