@@ -288,11 +288,21 @@ fn draw_part<'a>(
             item.color[2],
             item.color[3],
         );
-        entry.text = item.text.clone();
-        entry.font_size_x = item.font_size.0;
-        entry.font_size_y = item.font_size.1;
-        entry.char_space = item.char_space;
-        entry.line_space = item.line_space;
+        if !item.text.is_empty() {
+            entry.text = item.text.clone();
+        }
+        if item.font_size.0 > 0.0 {
+            entry.font_size_x = item.font_size.0;
+        }
+        if item.font_size.1 > 0.0 {
+            entry.font_size_y = item.font_size.1;
+        }
+        if item.char_space > 0.0 {
+            entry.char_space = item.char_space;
+        }
+        if item.line_space > 0.0 {
+            entry.line_space = item.line_space;
+        }
         tags.push(item.tag);
         entries.push(entry);
     }
