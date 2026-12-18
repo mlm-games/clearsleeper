@@ -260,12 +260,17 @@ fn item_assets() -> Option<&'static crate::panes::Assets> {
     CACHE
         .get_or_init(|| {
             let root = crate::assets::AssetRoot::from_env().ok()?;
-            crate::panes::Assets::load_from(
+            let mut assets = crate::panes::Assets::load_from(
                 &root,
                 "files/res/Msg/itemres.arc",
                 None,
                 crate::ui_menu_item::SCREEN_LABEL,
-            )
+            )?;
+            // `d_s_logo.cpp:890` mounts `/res/Msg/itemicon.arc` and `d_menu_item.cpp:290`
+            // reads every icon TIMG from it, so the BLO's own key.bti placeholders are
+            // never what the menu draws.
+            assets.load_texture_archive(&root, "files/res/Msg/itemicon.arc");
+            Some(assets)
         })
         .as_ref()
 }
