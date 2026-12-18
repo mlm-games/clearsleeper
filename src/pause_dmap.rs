@@ -156,7 +156,11 @@ impl DMapStage {
             len_state: len,
             layout_state: layout,
         };
-        map.move_frame(&env, &text, pad);
+        if map.opened {
+            map.move_frame(&env, &text, pad);
+        } else {
+            map.opened = map.open(&env, &text);
+        }
         Some(map.draw())
     }
 

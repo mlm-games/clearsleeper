@@ -1704,6 +1704,9 @@ pub struct DungeonMap {
     pub cur_floor_only: bool,
     pub boss_eye_state: u8,
     pub debug_window: i8,
+    /// `dMenu_Window_c` runs `dMenu_Dmap_c::_open` until it answers true, then
+    /// `_move` (`d_menu_dmap.cpp:1922-1962`).
+    pub opened: bool,
 }
 
 impl Default for DungeonMap {
@@ -1774,6 +1777,7 @@ impl Default for DungeonMap {
             cur_floor_only: true,
             boss_eye_state: 0,
             debug_window: 0,
+            opened: false,
         }
     }
 }
@@ -1825,6 +1829,7 @@ impl DungeonMap {
         self.cur_floor_map_y = 0;
         self.cur_floor_only = true;
         self.save_index = env.save_index;
+        self.opened = false;
         self.dungeon_name.clear();
         self.msg = MsgData::new_data_proc();
         self.screen_set(env, text);
