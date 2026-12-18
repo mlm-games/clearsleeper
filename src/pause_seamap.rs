@@ -327,6 +327,10 @@ struct ChartCompare {
 }
 
 impl ChartCompare {
+    fn layer_textures_has(&self, _name: &str) -> bool {
+        true
+    }
+
     fn new() -> Self {
         Self {
             layer: chart::ChartLayer::default(),
@@ -449,6 +453,40 @@ impl ui::CompareScreen for ChartCompare {
     fn draw(&mut self) -> Vec<ui::MapPane> {
         let draw = self.layer.draw(&self.shared, &self.charts);
         let screen = self.layer.screen.as_ref();
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            use std::sync::atomic::{AtomicU32, Ordering};
+            static SHOWN: AtomicU32 = AtomicU32::new(0);
+            if SHOWN.fetch_add(1, Ordering::Relaxed) % 40 == 0 {
+                let mut shown = 0;
+                let mut textured = 0;
+                let mut sample = Vec::new();
+                for pane in &draw.panes {
+                    if !pane.visible || pane.alpha == 0 {
+                        continue;
+                    }
+                    shown += 1;
+                    let texture = pane.texture.clone().or_else(|| {
+                        screen.and_then(|screen| {
+                            screen
+                                .panes
+                                .iter()
+                                .find(|node| node.name == pane.tag)
+                                .and_then(|node| node.texture.clone())
+                        })
+                    });
+                    if texture
+                        .as_deref()
+                        .is_some_and(|name| self.layer_textures_has(name))
+                    {
+                        textured += 1;
+                    }
+                    if sample.len() < 4 {
+                        sample.push((pane.tag.clone(), pane.alpha, texture));
+                    }
+                }
+                eprintln!("[cmpdraw] shown={shown} textured={textured} sample={sample:?}");
+            }
+        }
         draw.panes
             .iter()
             .filter(|pane| pane.visible && pane.w > 0.0 && pane.h > 0.0)
