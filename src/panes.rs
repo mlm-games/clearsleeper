@@ -838,6 +838,11 @@ pub fn draw_window_parts(canvas: &mut Canvas, node: &WindowDraw<'_>, rect: [f32;
     let (tw2, th2) = (tex2.width as f32, tex2.height as f32);
     let (tw3, th3) = (tex3.width as f32, tex3.height as f32);
     let (tw4, th4) = (tex4.width as f32, tex4.height as f32);
+    // `J2DWindow::drawSelf` only draws when the pane is at least as large as the
+    // frame textures it was built from (`J2DWindow.cpp:86-93,211`).
+    if w < tw1 + tw2 || h < th1 + th3 {
+        return;
+    }
     let right = w - tw4;
     let top = h - th4;
     let left = tw1;
@@ -889,11 +894,14 @@ pub fn draw_window_parts(canvas: &mut Canvas, node: &WindowDraw<'_>, rect: [f32;
     );
     let s4 = if bit(1) { 0.0 } else { 1.0 };
     let t4 = if bit(0) { 0.0 } else { 1.0 };
+    // The edge strips read their own texcoords (`J2DWindow.cpp:155-166`): unlike the
+    // corner calls, a set bit selects the far half rather than the near one.
+    let edge_t4 = if bit(0) { 1.0 } else { 0.0 };
     draw_frame_piece(
         canvas,
         tex4,
         [x + right, y + bottom, tw4, top - bottom],
-        [1.0 - s4, t4, s4, t4],
+        [1.0 - s4, edge_t4, s4, edge_t4],
         alpha,
     );
     draw_frame_piece(
@@ -904,12 +912,12 @@ pub fn draw_window_parts(canvas: &mut Canvas, node: &WindowDraw<'_>, rect: [f32;
         alpha,
     );
     let s3 = if bit(3) { 0.0 } else { 1.0 };
-    let t3 = if bit(2) { 0.0 } else { 1.0 };
+    let edge_t3 = if bit(2) { 1.0 } else { 0.0 };
     draw_frame_piece(
         canvas,
         tex3,
         [x, y + bottom, tw3, top - bottom],
-        [1.0 - s3, t3, s3, t3],
+        [1.0 - s3, edge_t3, s3, edge_t3],
         alpha,
     );
 }
