@@ -339,7 +339,7 @@ fn draw_item_box(
             continue;
         };
         let rot = one.m0624_rot[i];
-        crate::panes::draw_picture_image_tinted(
+        crate::panes::draw_picture_image_pivot(
             canvas,
             image,
             node,
@@ -350,6 +350,10 @@ fn draw_item_box(
                 state.size[1],
             ],
             (rot.angle.rem_euclid(360.0) * (65536.0 / 360.0)) as u16,
+            [
+                state.pos_top_left[0] + rot.cx,
+                state.pos_top_left[1] + rot.cy,
+            ],
             f32::from(state.now_alpha) / 255.0,
             [0, 0, 0, 255],
             [255, 255, 255, 255],

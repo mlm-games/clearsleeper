@@ -1027,6 +1027,48 @@ pub fn draw_picture_image_tinted(
     black: [u8; 4],
     white: [u8; 4],
 ) {
+    draw_picture_image_at(
+        canvas, image, node, rect, rotation, None, alpha, black, white,
+    );
+}
+
+/// [`draw_picture_image_tinted`] about an explicit centre: the item box's ring and
+/// light pictures rotate about the pivot `lightMove` computes (`d_mesg.cpp:2085-2099`).
+pub fn draw_picture_image_pivot(
+    canvas: &mut Canvas,
+    image: &Image,
+    node: &ScreenPane,
+    rect: [f32; 4],
+    rotation: u16,
+    pivot: [f32; 2],
+    alpha: f32,
+    black: [u8; 4],
+    white: [u8; 4],
+) {
+    draw_picture_image_at(
+        canvas,
+        image,
+        node,
+        rect,
+        rotation,
+        Some(pivot),
+        alpha,
+        black,
+        white,
+    );
+}
+
+fn draw_picture_image_at(
+    canvas: &mut Canvas,
+    image: &Image,
+    node: &ScreenPane,
+    rect: [f32; 4],
+    rotation: u16,
+    pivot: Option<[f32; 2]>,
+    alpha: f32,
+    black: [u8; 4],
+    white: [u8; 4],
+) {
     let tumble = node.pic_mirror & 4 != 0;
     let uv = tex_coord(node.pic_binding, node.pic_mirror, rect, image);
     // `J2DPane::makeMatrix` turns the pane's rotation with `MTXRotDeg`, so the
@@ -1034,7 +1076,7 @@ pub fn draw_picture_image_tinted(
     // pane turns about the base position `J2DPane::setBasePosition` picked from
     // the pane's own box (`J2DPane.cpp:260-277`).
     let offset = base_offset(node.base_position, [rect[2], rect[3]]);
-    let pivot = [rect[0] + offset[0], rect[1] + offset[1]];
+    let pivot = pivot.unwrap_or([rect[0] + offset[0], rect[1] + offset[1]]);
     blit(
         canvas,
         image,
