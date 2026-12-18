@@ -814,6 +814,16 @@ pub fn draw_window_parts(canvas: &mut Canvas, node: &WindowDraw<'_>, rect: [f32;
             contents[0] + contents[2] * 0.5,
             contents[1] + contents[3] * 0.5,
         ];
+        // `J2DWindow::drawContentsTexture` (`J2DWindow.cpp:312-330`) centres the
+        // texture in the contents box rather than stretching it.
+        let (tex_w, tex_h) = (image.width as f32, image.height as f32);
+        let uv = if tex_w > 0.0 && tex_h > 0.0 {
+            let s0 = -(contents[2] / tex_w - 1.0) / 2.0;
+            let t0 = -(contents[3] / tex_h - 1.0) / 2.0;
+            [s0, t0, s0 + contents[2] / tex_w, t0 + contents[3] / tex_h]
+        } else {
+            [0.0, 0.0, 1.0, 1.0]
+        };
         blit(
             canvas,
             image,
@@ -823,7 +833,7 @@ pub fn draw_window_parts(canvas: &mut Canvas, node: &WindowDraw<'_>, rect: [f32;
             false,
             [[255, 255, 255, 255]; 4],
             alpha,
-            [0.0, 0.0, 1.0, 1.0],
+            uv,
             [0, 0, 0, 255],
             [255, 255, 255, 255],
         );
