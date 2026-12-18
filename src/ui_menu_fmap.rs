@@ -4203,11 +4203,6 @@ impl SeaMapScreen {
             let base = self.panes.clb.clone();
             child_pane_move_sp(&mut self.panes.ktx1, &base, alpha, scale, scale);
             self.out_font2.message_set(MSG_UNKNOWN_NAME);
-            // The out font only carries the number; the panes draw the text, so
-            // resolve the same message into them instead of the BLO's authoring.
-            let name = ctx.text.message(MSG_UNKNOWN_NAME);
-            self.panes.ktx1.set_message(MSG_UNKNOWN_NAME, Some(&name));
-            self.panes.ktx2.set_message(MSG_UNKNOWN_NAME, Some(&name));
             let left = self.panes.ktx1.pos_top_left.x;
             let top = self.panes.ktx1.pos_top_left.y;
             self.out_font2.set_left_up_pos(left, top);
