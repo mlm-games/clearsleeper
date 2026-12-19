@@ -1445,7 +1445,10 @@ impl NpcP2 {
             ctx.player,
         ) {
             self.state = STATE_DEMO_GOAL;
-            // Retail stops the goal timer here (`:877-879`); the port's `Objtime` has no stop.
+            // `d_a_npc_p2.cpp:876-879`.
+            if let Some(timer) = ctx.timer.as_deref_mut() {
+                timer.stop();
+            }
         }
     }
 
@@ -2555,6 +2558,9 @@ pub struct Ctx<'a> {
     /// Every other actor, snapshotted once per tick for the cut table's nearest-actor searches
     /// and `fopAcM_SearchByName`.
     pub targets: &'a [CutTarget<'a>],
+    /// The stage's `Obj_Timer`, which the goal states stop
+    /// (`d_a_npc_p2.cpp:780,876,921,943,977`).
+    pub timer: Option<&'a mut super::objtime::Objtime>,
 }
 
 /// One non-`NpcP2` actor, snapshotted once per tick for `searchNearLift`/`searchNearRope`
@@ -2645,6 +2651,7 @@ pub fn control(
     mut msg: Msg,
     mut world: World<'_>,
     mut actors: Query<(Entity, &mut Actor, &mut NpcP2), (With<NpcP2>, Without<Player>)>,
+    mut timers: Query<&mut super::objtime::Objtime>,
     others: Query<(Entity, &Actor), (Without<NpcP2>, Without<Player>)>,
     mut commands: Commands,
 ) {
@@ -2713,6 +2720,7 @@ pub fn control(
             flags: &mut world.flags,
             collision: collision.as_deref(),
             targets: &targets,
+            timer: timers.iter_mut().next().as_deref_mut(),
         };
         if !npc.entered {
             npc.entered = true;

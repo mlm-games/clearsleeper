@@ -46,6 +46,12 @@ impl Objtime {
         clock
     }
 
+    /// `stopTimer` (`d_a_npc_p2.cpp:780,876,921,943,977` call it on the goal's timer):
+    /// the count returns to waiting.
+    pub fn stop(&mut self) {
+        self.wait_init();
+    }
+
     fn wait_init(&mut self) {
         self.timer = 0;
         self.mode = MODE_WAIT;
