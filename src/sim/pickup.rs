@@ -154,6 +154,7 @@ pub struct Award<'w> {
     collect: ResMut<'w, super::flags::Collect>,
     charts: ResMut<'w, super::flags::Charts>,
     dungeon: ResMut<'w, super::flags::MemBits>,
+    keys: ResMut<'w, super::inventory::SmallKeys>,
 }
 
 impl Award<'_> {
@@ -185,6 +186,9 @@ impl Award<'_> {
             0x3d => self.collect.set(0, 0),
             0x3e => self.collect.set(0, 3),
             0x42..=0x43 => self.collect.set(3 + item - 0x42, 0),
+            // `item_func_key` (`d_item.cpp`): a small key counts on the stage's key word
+            // (`dSv_memBit_c::mKeyNum`, `d_save.h:675`).
+            0x15 => self.keys.count = self.keys.count.saturating_add(1),
             0x4c => self.dungeon.on_map(),
             0x4d => self.dungeon.on_compass(),
             0x4e => self.dungeon.on_boss_key(),
