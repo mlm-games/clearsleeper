@@ -2258,18 +2258,18 @@ fn stage_prm(data: &[u8], at: usize) -> Option<crate::ui_menu_dmap::StagePrm> {
     })
 }
 
-/// `TGDR` treasure entries (`stage_tgsc_data_class`, `d_stage.h:203-212`): an 8-byte
-/// name, the actor parameter base and a scale.
+/// `TRES` treasure entries (`stage_tresure_data_class`, `d_stage.h:55-63`): an 8-byte
+/// name and the actor parameter base, 0x20 bytes each.
 pub fn load_stage_treasures(stage: &str) -> Vec<crate::ui_menu_dmap::TreasureEntry> {
     let Some(data) = stage_dzs(stage) else {
         return Vec::new();
     };
-    let Some((entries, offset)) = chunk_entries(&data, b"TGDR") else {
+    let Some((entries, offset)) = chunk_entries(&data, b"TRES") else {
         return Vec::new();
     };
     (0..entries)
         .filter_map(|entry| {
-            let at = offset + entry * 0x24;
+            let at = offset + entry * 0x20;
             Some(crate::ui_menu_dmap::TreasureEntry {
                 name: data.get(at..at + 8)?.try_into().ok()?,
                 base: stage_prm(&data, at + 8)?,
@@ -2278,12 +2278,13 @@ pub fn load_stage_treasures(stage: &str) -> Vec<crate::ui_menu_dmap::TreasureEnt
         .collect()
 }
 
-/// `DOOR` entries, the same record shape as `TGDR`.
+/// `TGDR` door-tag entries (`stage_tgsc_data_class`, `d_stage.h:203-212`), the table
+/// the dungeon map draws its door markers from (`d_menu_dmap.cpp:610-613`).
 pub fn load_stage_doors(stage: &str) -> Vec<crate::ui_menu_dmap::DoorEntry> {
     let Some(data) = stage_dzs(stage) else {
         return Vec::new();
     };
-    let Some((entries, offset)) = chunk_entries(&data, b"DOOR") else {
+    let Some((entries, offset)) = chunk_entries(&data, b"TGDR") else {
         return Vec::new();
     };
     (0..entries)
