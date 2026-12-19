@@ -6,6 +6,7 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use glam::{Vec2, Vec3};
 
+use super::actor::Actor;
 use super::collision::Collision;
 use super::combat::Combat;
 use super::event::ItemPartner;
@@ -21,8 +22,8 @@ use super::roll::Roll;
 use super::ship::Ship;
 use super::swim::{
     BACKWARD_LIMIT, SWIM_BACK_SPEED, SWIM_BODY_MAX, SWIM_BODY_MIN, SWIM_BODY_SCALE, SWIM_DECEL_MAX,
-    SWIM_DECEL_MIN, SWIM_DECEL_SCALE, SWIM_DRIVE, SWIM_MAX_SPEED, SWIM_TURN_MAX, SWIM_TURN_MIN,
-    SWIM_TURN_SCALE, Swim,
+    SWIM_DECEL_MIN, SWIM_DECEL_SCALE, SWIM_DRIVE, SWIM_FACE_CHASE_MAX, SWIM_FACE_CHASE_MIN,
+    SWIM_FACE_CHASE_SCALE, SWIM_MAX_SPEED, SWIM_TURN_MAX, SWIM_TURN_MIN, SWIM_TURN_SCALE, Swim,
 };
 use super::water::Water;
 
@@ -216,6 +217,7 @@ pub struct WalkModes<'w> {
     pub jump: Res<'w, Jump>,
     pub combat: Res<'w, Combat>,
     pub lock: Res<'w, Lock>,
+    pub targets: Query<'w, 's, &'static Actor>,
 }
 
 pub fn walk(
@@ -257,6 +259,7 @@ pub fn walk(
         jump,
         combat,
         lock,
+        targets,
     } = modes;
     let model_turns = lock.target.is_none()
         && proc
@@ -276,7 +279,15 @@ pub fn walk(
         } else if partner.demo_stick.is_some() {
             demo_walk_tick(player, &partner, &mut stride, &mut events);
         } else if swim.active {
-            swim_tick(player, &intent, &camera, lock.target.is_some());
+            // `setShapeAngleToAtnActor` (`swim.inc:57`) turns the body toward the
+            // locked actor before the stick turn.
+            let lock_yaw = lock
+                .target
+                .and_then(|target| targets.get(target).ok())
+                .map(|actor| {
+                    to_s16((actor.pos.x - player.pos.x).atan2(actor.pos.z - player.pos.z))
+                });
+            swim_tick(player, &intent, &camera, lock_yaw);
         } else if hop.active {
             hop_tick(player);
         } else if roll.active {
@@ -551,12 +562,21 @@ fn locomote(
     player.pos.y += player.speed_y;
 }
 
-fn swim_tick(player: &mut Player, intent: &MoveIntent, camera: &CameraYaw, locked: bool) {
+fn swim_tick(player: &mut Player, intent: &MoveIntent, camera: &CameraYaw, lock_yaw: Option<i16>) {
     let stick = intent.axis.length().min(1.0);
     let target = target_yaw(intent, camera);
     let mut backwards = false;
     let drive = if stick > STICK_GATE {
-        if locked {
+        if let Some(lock_yaw) = lock_yaw {
+            // `setShapeAngleToAtnActor` (`swim.inc:57-58`): the shape angle chases the
+            // target at scale 2 before the body turns onto the stick.
+            player.face = from_s16(add_calc_angle_s(
+                to_s16(player.face),
+                lock_yaw,
+                SWIM_FACE_CHASE_SCALE,
+                SWIM_FACE_CHASE_MAX,
+                SWIM_FACE_CHASE_MIN,
+            ));
             // `setSpeedAndAngleSwim`, `swim.inc:57-67`: under a lock-on the body turns onto the
             // stick's own heading, and a stick held behind it stops the body dead.
             let before = to_s16(player.yaw);

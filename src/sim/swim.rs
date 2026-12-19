@@ -36,6 +36,10 @@ pub const SWIM_DECEL_MIN: f32 = 0.5;
 /// `setSpeedAndAngleSwim`, `swim.inc:84`: the speed under which a swimmer going backwards is put
 /// back on the stick's own heading and stopped.
 pub const SWIM_BACK_SPEED: f32 = 5.0;
+/// `setShapeAngleToAtnActor`'s turn (`swim.inc:57`): scale, max step and min step.
+pub const SWIM_FACE_CHASE_SCALE: i16 = 2;
+pub const SWIM_FACE_CHASE_MAX: i16 = 0x2000;
+pub const SWIM_FACE_CHASE_MIN: i16 = 0x800;
 pub const BACKWARD_LIMIT: u16 = 0x6000;
 
 #[derive(Resource, Debug, Clone, Copy, Default)]
