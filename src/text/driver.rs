@@ -312,7 +312,9 @@ pub fn control(
             );
         }
     }
-    let pending = procs.procs().last().and_then(|proc| {
+    // `dMsg_Execute` works on the message process `fopMsgM_messageSet` recorded in
+    // `i_msgID` (`f_op_msg_mng.cpp:1482-1560`), not on whichever proc is newest.
+    let pending = procs.search_by_id(procs.i_msg_id).and_then(|proc| {
         let msg_no = match &proc.append {
             super::msgproc::MsgAppend::Class(params) => params.m_msg_no,
             _ => proc.msg_no,
