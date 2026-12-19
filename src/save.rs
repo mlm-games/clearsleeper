@@ -322,16 +322,20 @@ impl From<SavedHealth> for Health {
 }
 
 impl App {
-    fn stage_slot(&self) -> u8 {
+    fn stage_slot(&self) -> Option<u8> {
         self.stage
             .as_ref()
             .and_then(|t| t.stag())
-            .map_or(0, |s| s.save_table)
+            .map(|s| s.save_table)
     }
 
     // tww/src/d/d_stage.cpp:1676-1677,2257-2258; tww/src/d/d_save.cpp:1505-1515.
     pub(crate) fn store_stage_progress(&mut self) {
-        let slot = self.stage_slot();
+        // No mounted stage means no table this world's data belongs to; slot zero
+        // is the save's own table, not a fallback (`d_save.h:879-897`).
+        let Some(slot) = self.stage_slot() else {
+            return;
+        };
         let world = &self.sim.world;
         let chests = world.resource::<Chests>();
         // The Great Sea keeps its chest bits in their own table (`Chests::is_open`,
@@ -502,9 +506,12 @@ impl App {
         let slot = destination
             .as_ref()
             .and_then(|t| t.stag())
-            .map_or_else(|| self.stage_slot(), |s| s.save_table);
-        self.stage_progress.entry(slot).or_default().switches = save.switches;
-        self.restore_stage_progress(slot);
+            .map(|s| s.save_table)
+            .or_else(|| self.stage_slot());
+        if let Some(slot) = slot {
+            self.stage_progress.entry(slot).or_default().switches = save.switches;
+            self.restore_stage_progress(slot);
+        }
         {
             let world = &mut self.sim.world;
             world.insert_resource(save.progress.equipped);
