@@ -1204,7 +1204,9 @@ impl Msg1Box {
         self.font_size_x = hio.field_0x70 as f32;
         match self.mesg_entry.textbox_type {
             5 => self.screen_data_set_demo(screen, hio),
-            1 | 9 => self.screen_data_set_item(screen, hio, env),
+            // `d_mesg.cpp:2396-2401` gives the item window to type 9 only; type 1
+            // keeps the talk window (its item-style value init runs regardless).
+            9 => self.screen_data_set_item(screen, hio, env),
             0xE => self.screen_data_set_tact(screen, hio, env),
             _ => self.screen_data_set_talk(screen, hio),
         }
