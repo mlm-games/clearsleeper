@@ -1961,7 +1961,7 @@ impl Movebox {
 #[derive(Resource, Debug, Default, Clone)]
 pub struct ExtraPlatforms(pub Vec<Platform>);
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Platform {
     pub pos: Vec3,
     pub afloat: bool,
