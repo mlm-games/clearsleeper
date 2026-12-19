@@ -453,7 +453,7 @@ fn draw_tact(
     else {
         return;
     };
-    let fade = f32::from(one.m0544[0].now_alpha) / 255.0;
+    let fade = f32::from(one.m0544[0].state.now_alpha) / 255.0;
     for beat in 0..usize::from(notes.beats) {
         for prefix in ["ar", "wn", "bs"] {
             let tag = format!("{prefix}{:02}", beat + 1);
