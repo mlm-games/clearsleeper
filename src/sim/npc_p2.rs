@@ -1346,6 +1346,8 @@ impl NpcP2 {
             self.state = STATE_TALKPOS_TO_GOALPOS;
             return;
         }
+        // `d_a_npc_p2.cpp:853`: the walk-to-talk row.
+        self.attn_index = 0x0;
         let yaw = walk::to_s16((AIM_TALK.x - ctx.pos.x).atan2(AIM_TALK.z - ctx.pos.z));
         self.attn_pos = ATTN_TALK;
         if (i32::from(yaw.wrapping_sub(ctx.angle)).abs() as f32) < AIM_FACING as f32 {
@@ -1409,6 +1411,8 @@ impl NpcP2 {
             self.state = STATE_TALKPOS_TO_GOALPOS;
             return;
         }
+        // `d_a_npc_p2.cpp:957`: the waiting-at-talk row.
+        self.attn_index = 0x22;
         if !self.spoke {
             self.order = ORDER_SPEAK;
             self.spoke = true;
