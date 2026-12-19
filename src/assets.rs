@@ -2196,30 +2196,21 @@ pub fn load_stage_floors(stage: &str) -> Vec<(f32, u8, [i8; 14])> {
 }
 
 fn stage_floors(data: &[u8]) -> Vec<(f32, u8, [i8; 14])> {
-    let Some(count) = read_u32(data, 0) else {
+    let Some((entries, offset)) = chunk_entries(data, b"FLOR") else {
         return Vec::new();
     };
-    for index in 0..count as usize {
-        let at = 4 + index * 12;
-        if data.get(at..at + 4) != Some(b"FLOR".as_slice()) {
-            continue;
-        }
-        let entries = read_u32(data, at + 4).unwrap_or(0) as usize;
-        let offset = read_u32(data, at + 8).unwrap_or(0) as usize;
-        return (0..entries)
-            .filter_map(|entry| {
-                let base = offset + entry * 0x14;
-                let bytes = data.get(base..base + 4)?;
-                let rooms: [i8; 14] = data.get(base + 5..base + 0x13)?.try_into().ok()?;
-                Some((
-                    f32::from_be_bytes(bytes.try_into().ok()?),
-                    data.get(base + 4).copied()?,
-                    rooms,
-                ))
-            })
-            .collect();
-    }
-    Vec::new()
+    (0..entries)
+        .filter_map(|entry| {
+            let base = offset + entry * 0x14;
+            let bytes = data.get(base..base + 4)?;
+            let rooms: [i8; 14] = data.get(base + 5..base + 0x13)?.try_into().ok()?;
+            Some((
+                f32::from_be_bytes(bytes.try_into().ok()?),
+                data.get(base + 4).copied()?,
+                rooms,
+            ))
+        })
+        .collect()
 }
 
 /// Everything the dungeon map and sea chart read from `stage.dzs`, loaded once per
@@ -2343,25 +2334,17 @@ pub fn load_stage_map_entry(stage: &str) -> Option<crate::ui_menu_dmap::StageMap
 }
 
 fn stage_map_entry(data: &[u8]) -> Option<crate::ui_menu_dmap::StageMapEntry> {
-    let count = read_u32(data, 0)? as usize;
-    for index in 0..count {
-        let at = 4 + index * 12;
-        if data.get(at..at + 4)? != b"DMAP".as_slice() {
-            continue;
-        }
-        let offset = read_u32(data, at + 8)? as usize;
-        let field = |i: usize| -> Option<f32> {
-            let bytes = data.get(offset + i * 4..offset + i * 4 + 4)?;
-            Some(f32::from_be_bytes(bytes.try_into().ok()?))
-        };
-        return Some(crate::ui_menu_dmap::StageMapEntry {
-            origin_x: field(0)?,
-            origin_z: field(1)?,
-            scale: field(2)?,
-            offset_y: field(3)?,
-        });
-    }
-    None
+    let (_, offset) = chunk_entries(data, b"DMAP")?;
+    let field = |i: usize| -> Option<f32> {
+        let bytes = data.get(offset + i * 4..offset + i * 4 + 4)?;
+        Some(f32::from_be_bytes(bytes.try_into().ok()?))
+    };
+    Some(crate::ui_menu_dmap::StageMapEntry {
+        origin_x: field(0)?,
+        origin_z: field(1)?,
+        scale: field(2)?,
+        offset_y: field(3)?,
+    })
 }
 
 fn stage_tables(root: &AssetRoot, stage: &str) -> Result<crate::dzs::StageTables, AssetError> {
