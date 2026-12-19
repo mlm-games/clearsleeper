@@ -70,7 +70,7 @@ impl WindTag {
             switch_type: (parameters >> SHIFT_SW_TYPE) & MASK_SW_TYPE != 0,
             switch_no: ((parameters >> SHIFT_SWITCH) & MASK_SWITCH) as u8,
             splash: (angle_z & SPLASH_MASK) == SPLASH_FLAG,
-            hidden: (i32::from(angle_z) >> DRAW_SHIFT) & DRAW_FLAG == DRAW_FLAG,
+            hidden: ((i32::from(angle_z) >> DRAW_SHIFT) & 0x0F) != DRAW_FLAG,
             cur: 0.0,
             span: DATA_Y[index],
             strength: 0.0,
