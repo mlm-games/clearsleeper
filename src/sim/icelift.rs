@@ -13,7 +13,6 @@ use bevy_ecs::prelude::*;
 use glam::Vec3;
 
 use super::actor::Actor;
-use super::flags::Switches;
 use super::movebox::{ExtraPlatforms, Platform};
 use super::path::StagePaths;
 use super::walk;
@@ -145,7 +144,6 @@ pub fn is_icelift(name: &str) -> bool {
 
 pub fn control(
     paths: Option<Res<StagePaths>>,
-    switches: Res<Switches>,
     mut lifts: Query<(Entity, &mut Actor, &mut Icelift), Without<super::player::Player>>,
     mut extra: ResMut<ExtraPlatforms>,
     mut commands: Commands,
@@ -174,7 +172,6 @@ pub fn control(
         }
         // This frame's slab surface, replaced by entity so the list stays shared.
         extra.0.retain(|platform| platform.source != Some(entity));
-        let _ = switches;
         extra.0.push(Platform {
             pos: actor.pos,
             afloat: true,
