@@ -232,7 +232,6 @@ fn item_icon_size(msg_no: u32) -> Option<[f32; 2]> {
 
 pub use super::msghio::MsgMeterHio as Msg1Hio;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
 /// One melody's note panes (`mLayout`/`mBeatNum`, `d_msg.cpp:51-62`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TactLayout {
@@ -249,6 +248,7 @@ pub struct TactLayouts {
     pub layouts: [TactLayout; 8],
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Msg1Tact {
     pub melody_num: u8,
     pub beat: u8,
