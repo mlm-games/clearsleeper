@@ -1865,6 +1865,13 @@ pub fn key_init(widget: &mut Widget, input: &Input) {
 
 pub fn key_move(widget: &mut Widget, input: &mut Input) {
     if input.key_display {
+        // The game sets the pending delta when a key is obtained
+        // (`d_meter.cpp:5402-5416`); a path that only updates the count leaves
+        // the digits stale, so derive the delta from the shown value.
+        if input.pending_key == 0 && input.key_num != i32::from(widget.key_shown) {
+            input.pending_key = input.key_num - i32::from(widget.key_shown);
+            input.key_num = i32::from(widget.key_shown);
+        }
         if input.pending_key != 0 {
             let mut target = input.key_num + input.pending_key;
             if target > KEY_MAX {
