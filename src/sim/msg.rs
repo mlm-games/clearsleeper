@@ -739,7 +739,9 @@ pub fn control(do_intent: Res<DoIntent>, pad: Res<PadButtons>, mut msg: ResMut<M
         MSG_TYPING => msg.typing_tick(pressed),
         MSG_STOP => msg.stop_tick(pressed),
         MSG_CLOSE_WAIT => msg.close_wait_tick(pressed),
-        MSG_DISPLAYED if msg.is_demo() => msg.ends_tick(pressed),
+        // `dMesg_outwaitProc` (`d_mesg.cpp:2492-2510`) closes any displayed box on
+        // A/B, not only a demo's.
+        MSG_DISPLAYED => msg.ends_tick(pressed),
         MSG_CONTINUES => msg.continue_tick(pressed),
         MSG_ENDS => msg.ends_tick(pressed),
         MSG_BOX_CLOSING => msg.closing_tick(),
