@@ -1402,6 +1402,8 @@ impl NpcP2 {
             self.state = STATE_GOALPOS_TO_TALKPOS;
             return;
         }
+        // `d_a_npc_p2.cpp:936`: waiting on the goal position.
+        self.attn_index = 0x2;
         self.goal_circle_exit(ctx);
     }
 
