@@ -331,11 +331,19 @@ impl App {
         let slot = self.stage_slot();
         let world = &self.sim.world;
         let chests = world.resource::<Chests>();
+        // The Great Sea keeps its chest bits in their own table (`Chests::is_open`,
+        // `sim/chest.rs:34-55`), and `dSv_memBit_c::mTbox` is one word per stage
+        // (`d_save.h:675`): store the table that belongs to the current stage.
+        let opened = if slot == crate::sim::chest::SEA2_STAGE {
+            chests.sea2_opened
+        } else {
+            chests.opened
+        };
         self.stage_progress.insert(
             slot,
             StageProgress {
                 switches: world.resource::<Switches>().words(),
-                opened: chests.opened,
+                opened,
                 dungeon: world.resource::<MemBits>().byte(),
             },
         );
