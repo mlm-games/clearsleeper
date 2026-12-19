@@ -6432,9 +6432,6 @@ impl App {
         let Some(tables) = self.stage.as_ref() else {
             return;
         };
-        if !tables.has_sea_actor() {
-            return;
-        }
         let player = self
             .sim
             .world
