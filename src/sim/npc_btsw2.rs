@@ -44,6 +44,12 @@ const HIO_MAX_HEAD_TURN_VEL: i16 = 0x640; // <- :77
 const HIO_ATTN_Y_OFFSET: f32 = 40.0; // <- :78
 const HIO_MAX_ATTN_ANGLE_Y: i16 = 0x2000; // <- :79
 const HIO_MAX_ATTN_DIST_XZ: f32 = 200.0; // <- :81
+const HIO_M30: i16 = 0x258; // <- :83
+const HIO_M32: i16 = 5; // <- :84
+const HIO_M34: f32 = 0.8; // <- :85
+const HIO_M38: f32 = 0.95; // <- :86
+const HIO_M3C: f32 = 90.0; // <- :87
+const HIO_M3E: f32 = 90.0; // <- :88
 
 const ATTN_EXTEND_DIST: f32 = 40.0; // <- :227
 const ATTN_EXTEND_DEG: f32 = 10.0; // <- :228
@@ -332,6 +338,16 @@ pub struct NpcBtsw2 {
     pub curr_msg_no: u32,
     pub curr_msg_id: u32,
     pub seed: [i32; 3],
+    /// `mPathNo` (`d_a_npc_btsw2.cpp:413`): the room path's id, parameter bits 4-11.
+    pub path_index: u8,
+    /// `mPathPntIdx`/`mFinalPathPntIdx` (`:415,420`).
+    pub path_point: i16,
+    pub path_final: i16,
+    /// Whether the create-time placement on the path's first point has run.
+    pub path_placed: bool,
+    /// `m73E` (`:416`): the arrival counter; `m742` (`:417`): the pause timer.
+    pub walk_speed: f32,
+    pub walk_timer: f32,
     pub jnt: JntCtrl,
 }
 
@@ -348,6 +364,12 @@ impl NpcBtsw2 {
             has_attention: false,
             talk_order: false,
             stop_timer: 0,
+            path_index: ((parameters >> 4) & 0xFF) as u8,
+            path_point: 0,
+            path_final: 0,
+            path_placed: false,
+            walk_speed: 0.0,
+            walk_timer: 0.0,
             att_pos: Vec3::ZERO,
             attention: Vec3::ZERO,
             eye_pos: Vec3::ZERO,
@@ -372,6 +394,9 @@ impl NpcBtsw2 {
     pub fn create_init(&mut self, actor: &mut Actor, ctx: &mut Ctx<'_>) {
         self.att_pos = actor.pos;
         self.stop_timer = (STOP_TIMER_BASE + rnd(&mut self.seed) * STOP_TIMER_RANGE) as i16;
+        // `d_a_npc_btsw2.cpp:416-417`.
+        self.walk_speed = 1.0 + rnd(&mut self.seed) * 3.0;
+        self.walk_timer = 90.0 + rnd(&mut self.seed) * 300.0;
         self.curr_msg_no = 0;
         self.curr_msg_id = FPC_M_ERROR_PROCESS_ID;
         self.wait_action(actor, ctx);
@@ -564,11 +589,85 @@ impl NpcBtsw2 {
             self.order = ORDER_NONE;
             if self.mode == MODE_WAIT {
                 self.wait01();
+                self.path_move(actor, ctx);
             } else if self.mode == MODE_TALK {
                 self.talk01(ctx);
             }
             self.look_back(actor, ctx.player_eye);
             self.set_attention();
+        }
+    }
+
+    /// `daNpc_Btsw2_c::pathMove` (`d_a_npc_btsw2.cpp:452-507`): the walk along the
+    /// room path, with the pause timer that parks it on a point.
+    fn path_move(&mut self, actor: &mut Actor, ctx: &mut Ctx<'_>) {
+        if self.walk_timer > 0.0 {
+            self.walk_timer -= 1.0;
+            if self.walk_timer == 0.0 {
+                self.anm = 7;
+                self.walk_speed = 1.0 + rnd(&mut self.seed) * 3.0;
+            }
+            if self.anm == 8 {
+                self.anm = 0;
+            }
+            return;
+        }
+        let Some(path) = ctx
+            .paths
+            .and_then(|paths| paths.get(usize::from(self.path_index), i32::from(ctx.room)))
+        else {
+            return;
+        };
+        if !self.path_placed {
+            self.path_placed = true;
+            self.path_final = path.points.len() as i16 - 1;
+            if let Some(first) = path.points.first() {
+                actor.pos = first.pos;
+            }
+        }
+        let next = if self.path_point < self.path_final {
+            self.path_point + 1
+        } else {
+            0
+        };
+        let target = path
+            .points
+            .get(next.max(0) as usize)
+            .copied()
+            .unwrap_or_default()
+            .pos;
+        let target_angle = to_s16((target.x - actor.pos.x).atan2(target.z - actor.pos.z));
+        actor.angle[1] =
+            super::walk::add_calc_angle_s(actor.angle[1], target_angle, HIO_M32, HIO_M30);
+        let delta = target - actor.pos;
+        actor.speed_f = HIO_M34;
+        if let Some(unit) = delta.try_normalize() {
+            let yaw = super::walk::from_s16(actor.angle[1]);
+            let (sin, cos) = yaw.sin_cos();
+            actor.speed_f += HIO_M38 * unit.dot(Vec3::new(sin, 0.0, cos));
+        }
+        if self.stop_timer != 0 {
+            actor.speed_f = 0.0;
+            let gap = to_s16(target_angle.wrapping_sub(actor.angle[1])).unsigned_abs();
+            actor.angle[1] = super::walk::add_calc_angle_s(actor.angle[1], target_angle, 4, 0x1800);
+            if gap < 0x10 {
+                self.stop_timer = 0;
+                self.anm = 7;
+            }
+        }
+        // `fopAcM_posMoveF`
+        let yaw = super::walk::from_s16(actor.angle[1]);
+        actor.pos.x += actor.speed_f * yaw.sin();
+        actor.pos.z += actor.speed_f * yaw.cos();
+        let flat = Vec3::new(target.x - actor.pos.x, 0.0, target.z - actor.pos.z).length();
+        if flat < 10.0 {
+            self.path_point = next;
+            if self.walk_speed > 0.0 {
+                self.walk_speed -= 1.0;
+                return;
+            }
+            self.anm = if rnd(&mut self.seed) < 0.5 { 0 } else { 8 };
+            self.walk_timer = HIO_M3C + rnd(&mut self.seed) * HIO_M3E;
         }
     }
 
@@ -659,6 +758,8 @@ impl Text<'_> {
 }
 
 pub struct Ctx<'a> {
+    pub room: i8,
+    pub paths: Option<&'a super::path::StagePaths>,
     pub player_pos: Option<Vec3>,
     pub player_eye: Option<Vec3>,
     pub talk_command: bool,
@@ -676,6 +777,7 @@ pub struct Env<'w> {
     pub collect: Res<'w, Collect>,
     pub stories: ResMut<'w, StoryBits>,
     pub archive: Option<Res<'w, MsgArchives>>,
+    pub paths: Option<Res<'w, super::path::StagePaths>>,
 }
 
 #[derive(SystemParam)]
@@ -723,6 +825,8 @@ pub fn control(
             archive,
         };
         let mut ctx = Ctx {
+            room: actor.room,
+            paths: world.paths.as_deref(),
             player_pos: player.map(|link| link.pos),
             player_eye: player.map(|link| {
                 Vec3::new(
