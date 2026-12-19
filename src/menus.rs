@@ -529,7 +529,15 @@ pub fn name_entry_view(menu: &Menu, ctx: &repose_core::RenderContext) -> View {
             handle
         }
     };
-    let revision = (menu.name_entry.len() as u64) << 1 | if menu.name_end { 1 } else { 0 };
+    // The preview is the character cells, not their count (`d_name.cpp:150-170`
+    // reads `chrInfo`): a same-length edit must still repaint, so the key is a hash
+    // of the string.
+    let mut hash = 1469598103934665603u64;
+    for byte in menu.name_entry.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(1099511628211);
+    }
+    let revision = hash << 1 | if menu.name_end { 1 } else { 0 };
     if menu.name_uploaded.get() != revision {
         let mut canvas = crate::text::raster::Canvas::new(640, 480);
         crate::panes::draw_name_entry(&mut canvas, assets, &menu.name_entry, menu.name_end);
