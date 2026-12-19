@@ -3271,7 +3271,7 @@ impl Msg1Box {
                 5 => {
                     self.open_demo_proc(fonts, &len, env);
                 }
-                1 | 9 => {
+                9 => {
                     self.open_item_proc(fonts, &len, env);
                 }
                 0xE => {
@@ -3519,7 +3519,9 @@ impl Msg1Box {
         self.msg_id = self.msg_get.get_mesg_number();
         self.mesg_camera_tag_info = env.mesg_camera_tag_info;
 
-        let screen = if matches!(self.mesg_entry.textbox_type, 1 | 9) {
+        // `d_mesg.cpp:2396-2401`: the item window belongs to type 9; type 1 runs its
+        // item-style value init on the talk window.
+        let screen = if self.mesg_entry.textbox_type == 9 {
             item_screen
         } else {
             talk_screen
