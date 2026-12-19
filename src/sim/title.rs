@@ -784,11 +784,15 @@ impl Title {
 
 pub fn control(
     pad: Option<Res<PadButtons>>,
+    next: Res<super::transition::NextStage>,
     mut kirakira: ResMut<TitleKirakira>,
     mut scene: ResMut<TitleScene>,
     mut events: ResMut<SimEvents>,
     mut titles: Query<&mut Title, (With<Title>, Without<Player>)>,
 ) {
+    // `dComIfGp_isEnableNextStage` (`d_com_inf_game.h:297`): the flag is the pending
+    // stage request's, set by `dComIfGp_setNextStage` (`:299-305`).
+    scene.enable_next_stage = next.target.is_some() || next.exit.is_some();
     let (trig_a, trig_b, trig_start) = pad.map_or((false, false, false), |pad| {
         (pad.trig.a, pad.trig.b, pad.trig.start)
     });
