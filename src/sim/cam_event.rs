@@ -3596,7 +3596,7 @@ fn load(camera: &mut Camera, feed: &mut Feed<'_>, cut: &Event) -> bool {
             w.curve_type = 1;
         }
         if w.curve_type != 0 {
-            w.spline = Spline::new(LOAD_CURVE_KEYS, w.timer + 1);
+            w.spline = Spline::new(LOAD_CURVE_KEYS, w.timer);
             w.spline.step();
         }
         let dest = cut
@@ -3689,13 +3689,13 @@ fn get_item(
             Some(points) => {
                 paths.item = points;
                 w.keys = paths.item.len() as i32;
-                w.spline = Spline::new(w.keys, w.timer + 1);
+                w.spline = Spline::new(w.keys, w.timer);
                 w.spline.step();
             }
             None => {
                 paths.item.clear();
                 w.keys = ITEM_CURVE_KEYS;
-                w.spline = Spline::new(ITEM_CURVE_KEYS, w.timer + 1);
+                w.spline = Spline::new(ITEM_CURVE_KEYS, w.timer);
                 w.spline.step();
             }
         }
