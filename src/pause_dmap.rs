@@ -36,6 +36,8 @@ pub struct DMapFacts {
     pub player_pos: [f32; 3],
     pub visited_room: [u8; ui::VISITED_ROOM_WORDS],
     pub stay_room: i32,
+    /// The stage's `DMAP` map origin (`assets::load_stage_map_entry`).
+    pub stage_map: Option<ui::StageMapEntry>,
 }
 
 /// The ported dungeon map (`d_menu_dmap.cpp`), driven from the pause menu's MAP tab.
@@ -85,6 +87,9 @@ impl DMapStage {
         let archives = crate::assets::load_msg_archives();
         let fonts = FontBank::default();
         let (len, layout) = (MsgLenState::default(), MsgLayoutState::default());
+        let map_info = facts.stage_map.map(|entry| ui::StageMapInfo {
+            entries: vec![entry],
+        });
         let env = ui::MapEnv {
             floors: &floors,
             player_pos: facts.player_pos,
@@ -93,7 +98,7 @@ impl DMapStage {
             cb1_player_pos: None,
             stage_type: 0,
             save_index: 0,
-            stage_map: None,
+            stage_map: map_info.as_ref(),
             stay_room: facts.stay_room,
             doors: &[],
             treasures: &[],
@@ -127,6 +132,9 @@ impl DMapStage {
         let archives = crate::assets::load_msg_archives();
         let fonts = FontBank::default();
         let (len, layout) = (MsgLenState::default(), MsgLayoutState::default());
+        let map_info = facts.stage_map.map(|entry| ui::StageMapInfo {
+            entries: vec![entry],
+        });
         let env = ui::MapEnv {
             floors: &floors,
             player_pos: facts.player_pos,
@@ -135,7 +143,7 @@ impl DMapStage {
             cb1_player_pos: None,
             stage_type: 0,
             save_index: 0,
-            stage_map: None,
+            stage_map: map_info.as_ref(),
             stay_room: facts.stay_room,
             doors: &[],
             treasures: &[],

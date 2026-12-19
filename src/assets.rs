@@ -2177,6 +2177,38 @@ fn stage_tables_from_assets(stage: &str) -> Result<crate::dzs::StageTables, Asse
     stage_tables(&root, stage)
 }
 
+/// The stage's map origin from the `DMAP` chunk of `stage.dzs`: the first four
+/// floats of `stage_map_info_class`, which `d_menu_fmap2.cpp:432-448` reads for the
+/// sea chart grid and the dungeon map's basis.
+pub fn load_stage_map_entry(stage: &str) -> Option<crate::ui_menu_dmap::StageMapEntry> {
+    let root = AssetRoot::from_env().ok()?;
+    let map = root.read_archive(&stage_map(stage)).ok()?;
+    let data = map.read("dzs/stage.dzs").ok()?;
+    stage_map_entry(data)
+}
+
+fn stage_map_entry(data: &[u8]) -> Option<crate::ui_menu_dmap::StageMapEntry> {
+    let count = read_u32(data, 0)? as usize;
+    for index in 0..count {
+        let at = 4 + index * 12;
+        if data.get(at..at + 4)? != b"DMAP".as_slice() {
+            continue;
+        }
+        let offset = read_u32(data, at + 8)? as usize;
+        let field = |i: usize| -> Option<f32> {
+            let bytes = data.get(offset + i * 4..offset + i * 4 + 4)?;
+            Some(f32::from_be_bytes(bytes.try_into().ok()?))
+        };
+        return Some(crate::ui_menu_dmap::StageMapEntry {
+            origin_x: field(0)?,
+            origin_z: field(1)?,
+            scale: field(2)?,
+            offset_y: field(3)?,
+        });
+    }
+    None
+}
+
 fn stage_tables(root: &AssetRoot, stage: &str) -> Result<crate::dzs::StageTables, AssetError> {
     let map = root.read_archive(&stage_map(stage))?;
     let path = root.path(&stage_map(stage));

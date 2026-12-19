@@ -5842,6 +5842,7 @@ impl App {
             player_pos,
             visited_room: visited,
             stay_room: -1,
+            stage_map: crate::assets::load_stage_map_entry(&self.stage_name),
         };
         let stage = self.dmap.get_or_insert_with(pause_dmap::DMapStage::default);
         if !stage.created {
