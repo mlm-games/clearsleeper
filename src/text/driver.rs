@@ -458,6 +458,17 @@ pub fn control(
         }
         driver.phase1 = 1;
     }
+    let melody = tact.as_deref().map_or(0, |tact| tact.melody());
+    let beat = tact.as_deref().map_or(0, |tact| tact.beat());
+    // Written before the length state borrows the driver.
+    if let Some(layouts) = layouts.as_deref()
+        && let Some(layout) = layouts.layouts.get(usize::from(melody))
+    {
+        driver.screen.msg1.tact_ar = layout.ar;
+        driver.screen.msg1.tact_wn = layout.wn;
+        driver.screen.msg1.tact_bs = layout.bs;
+        driver.screen.msg1.tact_i0 = layout.i0;
+    }
     let len = driver.len_state();
     let layout = driver.layout_state(
         driver.names.npc().as_bytes(),
@@ -467,18 +478,8 @@ pub fn control(
     );
     let mut env = Msg1Env::default();
     env.demo_msg_flag = flags.demo_msg_flag_check();
-    if let Some(tact) = tact.as_deref() {
-        env.tact.melody_num = tact.melody();
-        env.tact.beat = tact.beat();
-    }
-    if let Some(layouts) = layouts.as_deref()
-        && let Some(layout) = layouts.layouts.get(usize::from(env.tact.melody_num))
-    {
-        driver.screen.msg1.tact_ar = layout.ar;
-        driver.screen.msg1.tact_wn = layout.wn;
-        driver.screen.msg1.tact_bs = layout.bs;
-        driver.screen.msg1.tact_i0 = layout.i0;
-    }
+    env.tact.melody_num = melody;
+    env.tact.beat = beat;
     let mut ctx = Msg1Ctx {
         hio: &driver.msg1_hio,
         env: &mut env,
