@@ -63,6 +63,11 @@ pub const ROCK_CLOSE_GATE: f32 = 0.9; // <- d_a_kddoor.cpp:429, :450 (closeProc 
 pub const NO_SWITCH: u8 = 0xFF; // <- d_a_door12.cpp:61, :92 (the `0xFF` "no switch" arm)
 pub const BOSS_SWITCH_FLOOR: u8 = 0x80; // <- d_a_door12.cpp:66 (`getSwbit() >= 0x80`)
 
+/// The player's reach that lets a door order its event, `checkArea`'s box
+/// (`d_a_door10.cpp:374`).
+pub const DOOR_ORDER_XZ: f32 = 110.0;
+pub const DOOR_ORDER_Y: f32 = 250.0;
+
 pub const KEY_NONE: u8 = 0; // <- d_a_door12.cpp:48 / d_a_door10.cpp:23 (chkMakeKey fallthrough)
 pub const KEY_NORMAL: u8 = 1; // <- d_a_door12.cpp:42 / d_a_door10.cpp:16 (type 4, 5 -> 1)
 pub const KEY_BOSS: u8 = 2; // <- d_a_door12.cpp:46 / d_a_door10.cpp:21 (type 3 / type 1 -> 2)
@@ -183,6 +188,10 @@ pub struct Door {
     pub key: bool,
     /// The key this door's current open already spent (`d_door.cpp:439`).
     pub spent: bool,
+    /// The pad state last frame, for the A edge the door orders on.
+    pub pressed: bool,
+    /// Whether this door already ordered its open event.
+    pub ordered: bool,
     pub bars: i32,
     pub bars_y: f32,
     pub bars_speed: f32,
@@ -212,6 +221,8 @@ impl Door {
             front_check: 2,
             key: false,
             spent: false,
+            pressed: false,
+            ordered: false,
             bars: BAR_CLOSED,
             bars_y: 0.0,
             bars_speed: 0.0,
@@ -470,17 +481,56 @@ pub fn control(
     mut switches: ResMut<Switches>,
     mut doors: Query<(Entity, &mut Door, &Actor)>,
     actors: Query<(&Actor, Option<&HitPoints>)>,
-    players: Query<&Player>,
+    players: Query<(Entity, &Player)>,
     mut cuts: Query<&mut DoorCut>,
     mut flags: ResMut<super::flags::EventFlags>,
     mut keys: ResMut<super::inventory::SmallKeys>,
+    dungeon: Res<super::flags::MemBits>,
+    do_intent: Res<super::intent::DoIntent>,
+    list: Res<super::event::EventList>,
+    mut active: ResMut<super::event::ActiveEvent>,
 ) {
     let room = stay.0;
-    let player = players.iter().next().map(|player| player.pos);
+    let player = players.iter().next().map(|(_, player)| player.pos);
+    let player_entity = players.iter().next().map(|(entity, _)| entity);
     for (entity, mut door, actor) in &mut doors {
         door.set_key(&switches);
         door.front_check = door.facing(room, player, actor.pos, actor.angle[1]);
         door.barrier = door.barrier_value(room >= 0, &switches);
+        let tapped = do_intent.0 && !door.pressed;
+        door.pressed = do_intent.0;
+        // `d_a_door10.cpp:355-380`: a locked door orders its open only with
+        // the key in hand, from the player's reach. The cut then arms the door
+        // and `drive_cut` spends the key (`d_door.cpp:439`).
+        if door.kind == Kind::Key && tapped && !door.ordered {
+            let wants_boss = door.key_kind() == KEY_BOSS;
+            let has_key = if wants_boss {
+                dungeon.is_boss_key()
+            } else {
+                keys.count > 0
+            };
+            let near = player.is_some_and(|pos| {
+                let delta = pos - actor.pos;
+                delta.x.abs() < DOOR_ORDER_XZ
+                    && delta.z.abs() < DOOR_ORDER_XZ
+                    && delta.y.abs() < DOOR_ORDER_Y
+            });
+            if has_key
+                && near
+                && let Some(player_entity) = player_entity
+                && let Some(index) = list.event_index(if wants_boss {
+                    "DEFAULT_BS_SHUTTER_F"
+                } else {
+                    "DEFAULT_SHUTTER_DOOR_10"
+                })
+            {
+                active.order(&list, index, player_entity);
+                door.ordered = true;
+            }
+        }
+        if door.bars == BAR_OPENED {
+            door.ordered = false;
+        }
         if let Ok(mut cut) = cuts.get_mut(entity) {
             drive_cut(&mut *door, &mut cut, &mut switches, &mut flags, &mut keys);
         }
