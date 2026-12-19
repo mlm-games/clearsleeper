@@ -3183,7 +3183,7 @@ pub fn cloud_shadow_move(weather: &mut Weather, frame: &Frame, moya_mode: u8, mo
                 let base = weather.cloud.eff[i].base_pos;
                 let pos = base + weather.cloud.eff[i].pos;
                 weather.cloud.eff[i].anim_counter =
-                    weather.cloud.eff[i].anim_counter.wrapping_add(120);
+                    weather.cloud.eff[i].anim_counter.wrapping_add(1200);
                 chase_f(
                     &mut weather.cloud.eff[i].m34,
                     weather.cloud.eff[i].wind_speed,
