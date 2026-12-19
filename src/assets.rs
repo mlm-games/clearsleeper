@@ -2180,19 +2180,9 @@ fn stage_tables_from_assets(stage: &str) -> Result<crate::dzs::StageTables, Asse
 /// Floor entries from the `FLOR` chunk of `stage.dzs` (`d_stage.h:296-305`): each
 /// 0x14-byte entry's y, its floor number and the rooms it lists, in stream order.
 pub fn load_stage_floors(stage: &str) -> Vec<(f32, u8, [i8; 14])> {
-    let root = match AssetRoot::from_env() {
-        Ok(root) => root,
-        Err(_) => return Vec::new(),
-    };
-    let map = match root.read_archive(&stage_map(stage)) {
-        Ok(map) => map,
-        Err(_) => return Vec::new(),
-    };
-    let data = match map.read("dzs/stage.dzs") {
-        Ok(data) => data,
-        Err(_) => return Vec::new(),
-    };
-    stage_floors(data)
+    stage_dzs(stage)
+        .map(|data| stage_floors(&data))
+        .unwrap_or_default()
 }
 
 fn stage_floors(data: &[u8]) -> Vec<(f32, u8, [i8; 14])> {
@@ -2285,7 +2275,14 @@ fn chunk_entries(data: &[u8], tag: &[u8; 4]) -> Option<(usize, usize)> {
 fn stage_dzs(stage: &str) -> Option<Vec<u8>> {
     let root = AssetRoot::from_env().ok()?;
     let map = root.read_archive(&stage_map(stage)).ok()?;
-    Some(map.read("dzs/stage.dzs").ok()?.to_vec())
+    let bytes = map.read("dzs/stage.dzs").ok()?;
+    // `Archive::read` hands back the stored bytes, so a compressed entry has to
+    // be expanded here, the way `panes::blo_bytes` does for the menu screens.
+    if bytes.starts_with(&crate::archive::YAZ0_MAGIC) {
+        crate::archive::yaz0_decode(&bytes, "stage.dzs").ok()
+    } else {
+        Some(bytes.to_vec())
+    }
 }
 
 fn stage_prm(data: &[u8], at: usize) -> Option<crate::ui_menu_dmap::StagePrm> {
@@ -2349,10 +2346,7 @@ pub fn load_stage_doors(stage: &str) -> Vec<crate::ui_menu_dmap::DoorEntry> {
 /// floats of `stage_map_info_class`, which `d_menu_fmap2.cpp:432-448` reads for the
 /// sea chart grid and the dungeon map's basis.
 pub fn load_stage_map_entry(stage: &str) -> Option<crate::ui_menu_dmap::StageMapEntry> {
-    let root = AssetRoot::from_env().ok()?;
-    let map = root.read_archive(&stage_map(stage)).ok()?;
-    let data = map.read("dzs/stage.dzs").ok()?;
-    stage_map_entry(data)
+    stage_map_entry(&stage_dzs(stage)?)
 }
 
 fn stage_map_entry(data: &[u8]) -> Option<crate::ui_menu_dmap::StageMapEntry> {
