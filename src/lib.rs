@@ -1629,24 +1629,6 @@ impl App {
                 _ => {}
             }
         }
-        if self.menu.screen == menus::Screen::NameEntry {
-            if self.menu.name_confirm.take() {
-                let name = self.menu.name_entry.clone();
-                let slot = self.menu.name_slot;
-                if !name.is_empty() {
-                    self.name = name;
-                }
-                self.sim
-                    .world
-                    .resource_mut::<text::driver::TextDriver>()
-                    .set_player_name(&self.name);
-                self.menu.screen = menus::Screen::Playing;
-                self.reset_world_at(assets::PROLOGUE_STAGE, assets::PROLOGUE_SPAWN_POINT);
-                self.open_new_slot(slot);
-                self.menu_prev.clone_from(held);
-                return;
-            }
-        }
         if self.menu.screen == menus::Screen::NameEntry && window_focused {
             let pad = self.sim.world.resource::<sim::intent::PadButtons>().trig;
             if pad.start {
