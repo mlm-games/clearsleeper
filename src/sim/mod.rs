@@ -521,6 +521,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
             match source.name.as_str() {
                 "Ls1" => 0xA9,
                 "Ba1" => 0x1B,
+                // `d_a_npc_p1.cpp:1046,1067,1079`: P1B and P1C share 0xAA,
+                // the remaining type uses 0xAB.
+                "P1b" | "P1c" => 0xAA,
+                "P1a" => 0xAB,
                 _ => 5,
             }
         },
