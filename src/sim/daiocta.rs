@@ -69,6 +69,8 @@ enum Proc {
 
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Daiocta {
+    /// `getSw()` (`d_a_daiocta.h`): the switch the sea reads to decide the flat state.
+    pub switch_no: u8,
     pub mode: Mode,
     pub prm_idx: i8,
     pub appear_radius: f32,
@@ -117,6 +119,7 @@ impl Daiocta {
             f32::from(multiplier) * APPEAR_STEP
         };
         Some(Self {
+            switch_no,
             mode: Mode::Hide,
             prm_idx: PRM_INIT,
             appear_radius,

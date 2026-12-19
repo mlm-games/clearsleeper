@@ -117,6 +117,8 @@ pub struct Sea {
     flat_counter: f32,
     /// `mFlags & 1`: whether `SetFlat` owns the target.
     flat_forced: bool,
+    /// `mRoomNo` (`d_a_sea.cpp:490-511`): the room the packet last saw.
+    room_no: i8,
     origin: Vec2,
     culled: bool,
 }
@@ -136,6 +138,7 @@ impl Sea {
             flat_target: 0.0,
             flat_counter: 0.0,
             flat_forced: false,
+            room_no: 0,
             origin: Vec2::ZERO,
             culled: true,
         }
@@ -176,6 +179,15 @@ impl Sea {
         self.flat_forced = true;
         self.flat_target = 0.0;
         self.flat_counter = FLAT_INTER_FRAMES;
+    }
+
+    pub fn flat_forced(&self) -> bool {
+        self.flat_forced
+    }
+
+    /// `d_a_sea.cpp:526-528`: the ship stage never flattens.
+    pub fn reset_flat(&mut self) {
+        self.flat = 0.0;
     }
 
     /// `ClrFlat` (`d_a_sea.cpp:241-247`): the target returns to the position's own.
@@ -322,10 +334,39 @@ impl Sea {
     }
 }
 
-pub fn sea_tick(mut sea: Option<ResMut<Sea>>, players: Query<&Player>) {
+pub fn sea_tick(
+    mut sea: Option<ResMut<Sea>>,
+    stay: Res<super::door::StayRoom>,
+    switches: Res<super::flags::Switches>,
+    octas: Query<&super::daiocta::Daiocta>,
+    stage: Option<Res<super::area::StageName>>,
+    players: Query<&Player>,
+) {
     let Some(sea) = sea.as_deref_mut() else {
         return;
     };
+    // `daSea_packet_c::execute` (`d_a_sea.cpp:490-535`): the ship stage never
+    // flattens, and a room change lets the octa boss switch decide the flat state.
+    if stage.as_deref().is_some_and(|stage| stage.0 == "ADMumi") {
+        sea.reset_flat();
+    }
+    if sea.room_no != stay.0 && stay.0 != 0 {
+        sea.room_no = stay.0;
+        match octas.iter().next() {
+            None => {
+                if sea.flat_forced() {
+                    sea.clear_flat();
+                }
+            }
+            Some(octa) => {
+                if !switches.test(octa.switch_no) {
+                    sea.set_flat();
+                } else {
+                    sea.clear_flat();
+                }
+            }
+        }
+    }
     for player in &players {
         sea.execute(player.pos.x, player.pos.z);
     }
