@@ -3869,12 +3869,12 @@ fn next_stage(
     let Some(stage) = list.cut_text(cut, "Stage") else {
         return false;
     };
-    let Some(start) = list
+    // `d_event_data.cpp:26-52` refuses only without a Stage; a missing StartCode
+    // asserts and still proceeds with the wipe armed.
+    let start = list
         .cut_number(cut, "StartCode")
         .and_then(|value| u8::try_from(value).ok())
-    else {
-        return false;
-    };
+        .unwrap_or(0);
     let room = match list.cut_number(cut, "RoomNo") {
         Some(room) => u8::try_from(room).unwrap_or(0),
         None => 0,
