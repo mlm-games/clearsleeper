@@ -1685,6 +1685,8 @@ impl Collision {
             return None;
         }
         let dir = to - from;
+        // The nearest wall along the move wins, since `slide` takes its normal.
+        let mut best: Option<(f32, usize)> = None;
         for (index, tri) in self.tris.iter().enumerate() {
             let surface = self.planes[index];
             if !Self::wall(surface) || dir.dot(surface.normal) >= 0.0 {
@@ -1693,12 +1695,14 @@ impl Collision {
             let [a, b, c] = self.corners(tri);
             for height in WALL_HEIGHTS {
                 let start = from + Vec3::Y * height;
-                if segment_triangle(start, dir, a, b, c).is_some() {
-                    return Some(index);
+                if let Some(t) = segment_triangle(start, dir, a, b, c)
+                    && best.is_none_or(|(closest, _)| t < closest)
+                {
+                    best = Some((t, index));
                 }
             }
         }
-        None
+        best.map(|(_, index)| index)
     }
 
     fn blocked(&self, from: Vec3, to: Vec3) -> bool {
