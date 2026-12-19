@@ -2300,6 +2300,7 @@ impl App {
             day_minute: ((clock.time % 3600.0) / 60.0) as i32,
             map_alpha: 255,
             stage_type: 0,
+            key_display: crate::assets::stage_feed(&self.stage_name).key_display,
         };
         // The full HUD animates every frame, so repaint the whole canvas rather than
         // early-outing on the heart row's key.

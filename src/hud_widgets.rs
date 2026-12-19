@@ -19,6 +19,8 @@ pub struct HudFacts {
     pub day_minute: i32,
     pub map_alpha: u8,
     pub stage_type: u32,
+    /// `dStage_stagInfo_ChkKeyDisp` (`d_stage.h:1032`).
+    pub key_display: bool,
 }
 
 /// Owns the full retail meter widget set alongside the heart row. The ported state machines
@@ -92,6 +94,7 @@ impl HudWidgets {
         }
         self.input.rupee = facts.rupees;
         self.input.key_num = facts.keys;
+        self.input.key_display = facts.key_display;
         self.input.events = facts.events.clone();
         self.input.equip_slot = facts.equip.clone();
         self.input.day_hour = facts.day_hour;

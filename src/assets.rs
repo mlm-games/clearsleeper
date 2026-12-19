@@ -2222,6 +2222,9 @@ pub struct StageFeed {
     pub floors: Vec<(f32, u8, [i8; 14])>,
     pub treasures: Vec<crate::ui_menu_dmap::TreasureEntry>,
     pub doors: Vec<crate::ui_menu_dmap::DoorEntry>,
+    /// `dStage_stagInfo_ChkKeyDisp` (`d_stage.h:1032`): the HUD's key row belongs to
+    /// this stage.
+    pub key_display: bool,
 }
 
 pub fn stage_feed(stage: &str) -> StageFeed {
@@ -2239,11 +2242,29 @@ pub fn stage_feed(stage: &str) -> StageFeed {
         floors: load_stage_floors(stage),
         treasures: load_stage_treasures(stage),
         doors: load_stage_doors(stage),
+        key_display: stage_dzs(stage)
+            .and_then(|data| stage_key_display(&data))
+            .unwrap_or(false),
     };
     if let Ok(mut cache) = cache.lock() {
         cache.insert(stage.to_string(), feed.clone());
     }
     feed
+}
+
+fn stage_key_display(data: &[u8]) -> Option<bool> {
+    let count = read_u32(data, 0)? as usize;
+    for index in 0..count {
+        let at = 4 + index * 12;
+        if data.get(at..at + 4)? != b"STAG".as_slice() {
+            continue;
+        }
+        let offset = read_u32(data, at + 8)? as usize;
+        // `stage_stag_info_class::mProp` (`d_stage.h:70`): bit 0 is the key display,
+        // the save table is the rest (`:1032-1036`).
+        return Some(data.get(offset + 9)? & 1 != 0);
+    }
+    None
 }
 
 fn chunk_entries(data: &[u8], tag: &[u8; 4]) -> Option<(usize, usize)> {
