@@ -2177,6 +2177,46 @@ fn stage_tables_from_assets(stage: &str) -> Result<crate::dzs::StageTables, Asse
     stage_tables(&root, stage)
 }
 
+/// Floor heights from the `FLOR` chunk of `stage.dzs` (`d_stage.h:296-305`): 0x14-byte
+/// entries whose first word is the floor's y, in stream order.
+pub fn load_stage_floors(stage: &str) -> Vec<f32> {
+    let root = match AssetRoot::from_env() {
+        Ok(root) => root,
+        Err(_) => return Vec::new(),
+    };
+    let map = match root.read_archive(&stage_map(stage)) {
+        Ok(map) => map,
+        Err(_) => return Vec::new(),
+    };
+    let data = match map.read("dzs/stage.dzs") {
+        Ok(data) => data,
+        Err(_) => return Vec::new(),
+    };
+    stage_floors(data)
+}
+
+fn stage_floors(data: &[u8]) -> Vec<f32> {
+    let Some(count) = read_u32(data, 0) else {
+        return Vec::new();
+    };
+    for index in 0..count as usize {
+        let at = 4 + index * 12;
+        if data.get(at..at + 4) != Some(b"FLOR".as_slice()) {
+            continue;
+        }
+        let entries = read_u32(data, at + 4).unwrap_or(0) as usize;
+        let offset = read_u32(data, at + 8).unwrap_or(0) as usize;
+        return (0..entries)
+            .filter_map(|entry| {
+                let base = offset + entry * 0x14;
+                let bytes = data.get(base..base + 4)?;
+                Some(f32::from_be_bytes(bytes.try_into().ok()?))
+            })
+            .collect();
+    }
+    Vec::new()
+}
+
 /// The stage's map origin from the `DMAP` chunk of `stage.dzs`: the first four
 /// floats of `stage_map_info_class`, which `d_menu_fmap2.cpp:432-448` reads for the
 /// sea chart grid and the dungeon map's basis.

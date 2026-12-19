@@ -11,6 +11,33 @@ use crate::ui_menu_dmap as ui;
 
 /// A stage with no floor diagram. The port has no `StageFloors` implementation of its own;
 /// the dungeon map still draws its rooms and markers with a single flat floor.
+struct StageFloorList(Vec<f32>);
+
+impl ui::StageFloors for StageFloorList {
+    fn floor_no(&self, y: f32) -> u8 {
+        let mut no = 0u8;
+        for (index, floor) in self.0.iter().enumerate() {
+            if y + 1.0 >= *floor {
+                no = index as u8;
+            }
+        }
+        no
+    }
+
+    fn floor_no_for_room(&self, _room: i32, y: f32) -> u8 {
+        self.floor_no(y)
+    }
+
+    fn top_bottom_floor(&self, highest: &mut u8, lowest: &mut u8) -> bool {
+        if self.0.is_empty() {
+            return false;
+        }
+        *lowest = 0;
+        *highest = (self.0.len() - 1) as u8;
+        true
+    }
+}
+
 struct NoFloors;
 
 impl ui::StageFloors for NoFloors {
@@ -38,6 +65,8 @@ pub struct DMapFacts {
     pub stay_room: i32,
     /// The stage's `DMAP` map origin (`assets::load_stage_map_entry`).
     pub stage_map: Option<ui::StageMapEntry>,
+    /// The stage's `FLOR` floor heights in stream order (`assets::load_stage_floors`).
+    pub floors: Vec<f32>,
 }
 
 /// The ported dungeon map (`d_menu_dmap.cpp`), driven from the pause menu's MAP tab.
@@ -83,7 +112,7 @@ impl DMapStage {
         ) else {
             return false;
         };
-        let floors = NoFloors;
+        let floors = StageFloorList(facts.floors.clone());
         let archives = crate::assets::load_msg_archives();
         let fonts = FontBank::default();
         let (len, layout) = (MsgLenState::default(), MsgLayoutState::default());
@@ -128,7 +157,7 @@ impl DMapStage {
         facts: &DMapFacts,
         pad: &mut ui::PadInput,
     ) -> Option<ui::MapDraw> {
-        let floors = NoFloors;
+        let floors = StageFloorList(facts.floors.to_vec());
         let archives = crate::assets::load_msg_archives();
         let fonts = FontBank::default();
         let (len, layout) = (MsgLenState::default(), MsgLayoutState::default());
