@@ -578,6 +578,8 @@ pub fn track(
                 main: main.axis,
                 status: &status,
                 direction: bump_direction,
+                solid: solid.as_deref(),
+                sea: sea.as_deref(),
             },
             cstick: sub.axis,
             collision: solid.as_deref(),

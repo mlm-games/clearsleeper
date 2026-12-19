@@ -688,6 +688,8 @@ pub struct FollowInput<'a> {
     /// post-collision direction, which `followCamera` reads before this step's
     /// bump pass runs (`d_camera.cpp:849` after `:2843`).
     pub direction: SGlobe,
+    pub solid: Option<&'a super::collision::Collision>,
+    pub sea: Option<&'a super::sea::Sea>,
 }
 
 /// The player's `mHeight`, which the create handler writes once and nothing else touches, so
@@ -982,7 +984,9 @@ pub fn follow(camera: &mut Camera, player: &Player, input: &FollowInput) -> bool
     }
 
     let facing_diff = facing - cache.direction.longitude();
-    let target = relational_pos(player, facing, offset);
+    let mut target = relational_pos(player, facing, offset);
+    // `d_camera.cpp:3085`: the placement target never sinks below the water surface.
+    target.y = super::cam_bump::water_surface_height(target, input.solid, input.sea);
     // `daPyStts0_UNK2000000_e | daPyStts0_HANG_e | daPyStts0_UNK40_e | daPyStts0_UNK20_e |
     // daPyStts0_UNK1_e` and `daPyStts1_UNK10000_e`, the mask the centre's lerp at
     // `d_camera.cpp:3170` and the latitude's own at `d_camera.cpp:3469` both read.
