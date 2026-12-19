@@ -2178,8 +2178,8 @@ fn stage_tables_from_assets(stage: &str) -> Result<crate::dzs::StageTables, Asse
 }
 
 /// Floor entries from the `FLOR` chunk of `stage.dzs` (`d_stage.h:296-305`): each
-/// 0x14-byte entry's y and its floor number, in stream order.
-pub fn load_stage_floors(stage: &str) -> Vec<(f32, u8)> {
+/// 0x14-byte entry's y, its floor number and the rooms it lists, in stream order.
+pub fn load_stage_floors(stage: &str) -> Vec<(f32, u8, [i8; 14])> {
     let root = match AssetRoot::from_env() {
         Ok(root) => root,
         Err(_) => return Vec::new(),
@@ -2195,7 +2195,7 @@ pub fn load_stage_floors(stage: &str) -> Vec<(f32, u8)> {
     stage_floors(data)
 }
 
-fn stage_floors(data: &[u8]) -> Vec<(f32, u8)> {
+fn stage_floors(data: &[u8]) -> Vec<(f32, u8, [i8; 14])> {
     let Some(count) = read_u32(data, 0) else {
         return Vec::new();
     };
@@ -2210,9 +2210,11 @@ fn stage_floors(data: &[u8]) -> Vec<(f32, u8)> {
             .filter_map(|entry| {
                 let base = offset + entry * 0x14;
                 let bytes = data.get(base..base + 4)?;
+                let rooms: [i8; 14] = data.get(base + 5..base + 0x13)?.try_into().ok()?;
                 Some((
                     f32::from_be_bytes(bytes.try_into().ok()?),
                     data.get(base + 4).copied()?,
+                    rooms,
                 ))
             })
             .collect();
@@ -2225,7 +2227,7 @@ fn stage_floors(data: &[u8]) -> Vec<(f32, u8)> {
 #[derive(Clone, Debug, Default)]
 pub struct StageFeed {
     pub stage_map: Option<crate::ui_menu_dmap::StageMapEntry>,
-    pub floors: Vec<(f32, u8)>,
+    pub floors: Vec<(f32, u8, [i8; 14])>,
     pub treasures: Vec<crate::ui_menu_dmap::TreasureEntry>,
     pub doors: Vec<crate::ui_menu_dmap::DoorEntry>,
 }

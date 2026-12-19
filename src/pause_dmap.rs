@@ -11,14 +11,14 @@ use crate::ui_menu_dmap as ui;
 
 /// The stage's `FLOR` entries as `(y, floorNo)` (`d_stage.h:296-305`). Floor
 /// numbers are the retail's biased ones (`Floor_1F` is 128, `d_map.cpp:33`).
-struct StageFloorList(Vec<(f32, u8)>);
+struct StageFloorList(Vec<(f32, u8, [i8; 14])>);
 
 impl ui::StageFloors for StageFloorList {
     fn floor_no(&self, y: f32) -> u8 {
         // The entry whose interval holds y (`dMap_GetFloorInfoDtP`, `d_map.cpp:556-588`),
         // with `Floor_1F` as the default when the table is empty (`:655-661`).
         let mut no = FLOOR_1F;
-        for (floor, entry) in self.0.iter() {
+        for (floor, entry, _) in self.0.iter() {
             if y >= *floor {
                 no = *entry;
             }
@@ -26,8 +26,36 @@ impl ui::StageFloors for StageFloorList {
         no
     }
 
-    fn floor_no_for_room(&self, _room: i32, y: f32) -> u8 {
-        self.floor_no(y)
+    fn floor_no_for_room(&self, room: i32, y: f32) -> u8 {
+        // `dMap_GetFloorNoForDmap` (`d_map.cpp:610-650`): the floor whose
+        // interval holds y, unless its room list omits the room - then the
+        // room-listing floor nearest in y.
+        let floor = self.floor_no(y);
+        let Ok(room) = i8::try_from(room) else {
+            return floor;
+        };
+        if room < 0 {
+            return floor;
+        }
+        let lists = |rooms: &[i8; 14]| rooms.iter().any(|entry| *entry == room);
+        if self
+            .0
+            .iter()
+            .any(|(_, no, rooms)| *no == floor && lists(rooms))
+        {
+            return floor;
+        }
+        let mut best: Option<(f32, u8)> = None;
+        for (fy, no, rooms) in &self.0 {
+            if !lists(rooms) {
+                continue;
+            }
+            let distance = (fy - y).abs();
+            if best.is_none_or(|(closest, _)| distance < closest) {
+                best = Some((distance, *no));
+            }
+        }
+        best.map_or(floor, |(_, no)| no)
     }
 
     fn top_bottom_floor(&self, highest: &mut u8, lowest: &mut u8) -> bool {
@@ -38,7 +66,7 @@ impl ui::StageFloors for StageFloorList {
         }
         let mut high = 0u8;
         let mut low = u8::MAX;
-        for (_, floor) in &self.0 {
+        for (_, floor, _) in &self.0 {
             high = high.max(*floor);
             low = low.min(*floor);
         }
