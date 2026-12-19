@@ -63,14 +63,12 @@ pub fn slot_of(item: u8) -> Option<usize> {
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ItemSelect {
     pub slots: [u8; 3],
-    pub active: u8,
 }
 
 impl Default for ItemSelect {
     fn default() -> Self {
         Self {
             slots: [NO_ITEM; 3],
-            active: 0,
         }
     }
 }
@@ -79,7 +77,6 @@ impl ItemSelect {
     pub fn assign(&mut self, button: usize, slot: u8) {
         if let Some(entry) = self.slots.get_mut(button) {
             *entry = slot;
-            self.active = button as u8;
         }
     }
 
