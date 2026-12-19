@@ -115,6 +115,8 @@ pub struct Sea {
     /// flatten eases toward and the frames left of a `SetFlat`/`ClrFlat` transition.
     flat_target: f32,
     flat_counter: f32,
+    /// `mFlags & 1`: whether `SetFlat` owns the target.
+    flat_forced: bool,
     origin: Vec2,
     culled: bool,
 }
@@ -133,6 +135,7 @@ impl Sea {
             flat: 0.0,
             flat_target: 0.0,
             flat_counter: 0.0,
+            flat_forced: false,
             origin: Vec2::ZERO,
             culled: true,
         }
@@ -142,7 +145,11 @@ impl Sea {
         let cell = (chart_index(x), chart_index(z));
         // `daSea_packet_c::CalcFlatInter` (`d_a_sea.cpp:295-312`): ease toward the
         // target over the counter a `SetFlat`/`ClrFlat` set, else take it directly.
-        let target = flat_target(x, z, cell, &self.tables);
+        let target = if self.flat_forced {
+            self.flat_target
+        } else {
+            flat_target(x, z, cell, &self.tables)
+        };
         if self.flat_counter != 0.0 {
             self.flat += (target - self.flat) / self.flat_counter;
             self.flat_counter -= 1.0;
@@ -164,15 +171,16 @@ impl Sea {
         self.flat
     }
 
-    /// `SetFlat` (`d_a_sea.cpp:256-262`): fully flat, eased over 150 frames.
+    /// `SetFlat` (`d_a_sea.cpp:234-240`): the boss arena owns the flatten target.
     pub fn set_flat(&mut self) {
-        self.flat_target = 1.0;
+        self.flat_forced = true;
+        self.flat_target = 0.0;
         self.flat_counter = FLAT_INTER_FRAMES;
     }
 
-    /// `ClrFlat` (`d_a_sea.cpp:264-270`): back to the swell, eased.
+    /// `ClrFlat` (`d_a_sea.cpp:241-247`): the target returns to the position's own.
     pub fn clear_flat(&mut self) {
-        self.flat_target = 0.0;
+        self.flat_forced = false;
         self.flat_counter = FLAT_INTER_FRAMES;
     }
 
