@@ -518,6 +518,8 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
             // `d_a_npc_ah.cpp:282`: the sister's talk distance row.
             0xA7
         } else {
+            // Each row is the actor's own `attention_info.distances[fopAc_Attn_TYPE_TALK_e]`
+            // from its create function.
             match source.name.as_str() {
                 "Ls1" => 0xA9,
                 "Ba1" => 0x1B,
@@ -525,6 +527,32 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
                 // the remaining type uses 0xAB.
                 "P1b" | "P1c" => 0xAA,
                 "P1a" => 0xAB,
+                "Ac1" => 0xA9,
+                "Apzl" => 0x28,
+                "Bmsw" => 0xAA,
+                "Btsw" => 0x6F,
+                "Btsw2" => 0xAB,
+                "Co1" => 0x46,
+                "Figure" => 0xA8,
+                "Gp1" => 0xAB,
+                "Hi1" => 0xA9,
+                "Ho" => 0x6F,
+                "HyoiKam" => 0x26,
+                "Km1" => 0xAB,
+                "Kmon" => 0x6E,
+                "Md1" => 0x21,
+                "Mk" | "Mk2" => 0xA9,
+                "Mn" => 0xAA,
+                "Mt" => 0x6E,
+                "NpcNz" => 0xB1,
+                "NpcSo" => 0x22,
+                "Pf1" => 0xA9,
+                "Po" => 0xAD,
+                "RotenA" | "RotenB" | "RotenC" => 0xAA,
+                "TagPo" => 0x23,
+                "Tt" => 0xAB,
+                "UkB" | "UkB2" | "UkC" | "UkC2" | "UkD" | "UkD2" => 0xA9,
+                "VmcBS" => 0xA7,
                 _ => 5,
             }
         },
