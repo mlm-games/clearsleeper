@@ -1083,11 +1083,6 @@ fn subject_settled(
         return false;
     }
 
-    let Some(lockon) = input.lockon.target else {
-        camera.work.subject = work;
-        return false;
-    };
-
     let mut cache = camera.view_cache;
     let rotated = rotate_y(rotate_x(offset, ang_x), ang_y);
     cache.center = if work.source == 1 {
@@ -1100,28 +1095,49 @@ fn subject_settled(
         cam_follow::relational_pos(player, facing, rotated)
     };
 
-    let want =
-        SGlobe::from_xyz(cache.center - Vec3::new(lockon.x, lockon.y - SUBJECT_DROP, lockon.z));
-    let current = cache.direction.radius();
-    cache
-        .direction
-        .set_radius(current + (radius - current) * 0.04);
-    let current = cache.direction.longitude();
-    cache
-        .direction
-        .set_longitude(current + (want.longitude() - current) * 0.04);
-    let current = cache.direction.latitude();
-    cache
-        .direction
-        .set_latitude(current + (want.latitude() - current) * 0.04);
+    match input.lockon.target {
+        Some(lockon) => {
+            let want = SGlobe::from_xyz(
+                cache.center - Vec3::new(lockon.x, lockon.y - SUBJECT_DROP, lockon.z),
+            );
+            let current = cache.direction.radius();
+            cache
+                .direction
+                .set_radius(current + (radius - current) * 0.04);
+            let current = cache.direction.longitude();
+            cache
+                .direction
+                .set_longitude(current + (want.longitude() - current) * 0.04);
+            let current = cache.direction.latitude();
+            cache
+                .direction
+                .set_latitude(current + (want.latitude() - current) * 0.04);
 
-    let yaw = cache.direction.longitude();
-    work.aim_x = (yaw - base_yaw).degree() / wide_angle;
-    // `d_camera.cpp:4992-4996`: the vertical aim is written back from the direction's
-    // latitude, not from its longitude.
-    work.aim_y = cache.direction.latitude().degree() / tall_angle;
-    work.counter = 0;
-    work.pad = false;
+            let yaw = cache.direction.longitude();
+            work.aim_x = (yaw - base_yaw).degree() / wide_angle;
+            // `d_camera.cpp:4992-4996`: the vertical aim is written back from the direction's
+            // latitude, not from its longitude.
+            work.aim_y = cache.direction.latitude().degree() / tall_angle;
+            work.counter = 0;
+            work.pad = false;
+        }
+        None => {
+            // `d_camera.cpp:5000-5012`: with nothing locked on the direction still
+            // eases toward the aim angles, and the aim-source latch is set.
+            let desired = SGlobe::new(camera.val(param::UNK10), ang_x, base_yaw + ang_y);
+            let dir = &mut cache.direction;
+            let current = dir.radius();
+            dir.set_radius(current + (desired.radius() - current) * rate);
+            let current = dir.latitude();
+            dir.set_latitude(current + (desired.latitude() - current) * rate);
+            let current = dir.longitude();
+            dir.set_longitude(current + (desired.longitude() - current) * rate);
+            if work.counter < 10 {
+                work.counter += 1;
+            }
+            work.pad = true;
+        }
+    }
 
     cache.eye = cache.center + cache.direction.to_xyz();
 
