@@ -1011,7 +1011,8 @@ impl EventList {
     pub fn cut_ints(&self, cut: usize, key: &str) -> Option<Vec<i32>> {
         let cut = self.cuts.get(cut)?;
         let record = self.record_of(cut.first_data, key)?;
-        if record.kind != TYPE_INT || record.index < 0 {
+        // `getSubstance` (`d_event_manager.cpp:109-136`) rejects an empty record.
+        if record.kind != TYPE_INT || record.index < 0 || record.size <= 0 {
             return None;
         }
         let size = record.size;
