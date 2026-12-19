@@ -63,6 +63,11 @@ pub const ROCK_CLOSE_GATE: f32 = 0.9; // <- d_a_kddoor.cpp:429, :450 (closeProc 
 pub const NO_SWITCH: u8 = 0xFF; // <- d_a_door12.cpp:61, :92 (the `0xFF` "no switch" arm)
 pub const BOSS_SWITCH_FLOOR: u8 = 0x80; // <- d_a_door12.cpp:66 (`getSwbit() >= 0x80`)
 
+/// `dComIfGp_roomControl_checkRoomDisp`'s answer for the loaded room set
+/// (`d_a_door10.cpp:139`): a stop-bar door only clears while its room is displayed.
+#[derive(Resource, Debug, Default, Clone, PartialEq, Eq)]
+pub struct LoadedRooms(pub Vec<u8>);
+
 /// The player's reach that lets a door order its event, `checkArea`'s box
 /// (`d_a_door10.cpp:374`).
 pub const DOOR_ORDER_XZ: f32 = 110.0;
@@ -486,6 +491,7 @@ pub fn control(
     mut flags: ResMut<super::flags::EventFlags>,
     mut keys: ResMut<super::inventory::SmallKeys>,
     dungeon: Res<super::flags::MemBits>,
+    loaded: Res<LoadedRooms>,
     do_intent: Res<super::intent::DoIntent>,
     list: Res<super::event::EventList>,
     mut active: ResMut<super::event::ActiveEvent>,
@@ -544,8 +550,17 @@ pub fn control(
             advance(&mut door);
             continue;
         }
+        // `d_a_door10.cpp:139-141`: a room that is not displayed has no enemy
+        // search, so the bars do not clear.
+        let door_room = if door.front_check == 0 {
+            door.front_room
+        } else {
+            door.back_room
+        };
+        let room_disp = door_room == 0xFF || loaded.0.contains(&door_room);
         let clear = door.latching()
             && room >= 0
+            && room_disp
             && !actors
                 .iter()
                 .any(|(actor, hp)| hp.is_some() && actor.room == room);

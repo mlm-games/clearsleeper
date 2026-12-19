@@ -1923,6 +1923,7 @@ pub fn build(
         .insert_resource(link_proc::LinkProc::new(link_proc::Proc::Wait));
     sim.world.insert_resource(link_move::MoveState::default());
     sim.world.insert_resource(door::StayRoom::default());
+    sim.world.insert_resource(door::LoadedRooms::default());
     sim.world.insert_resource(toripost::Statics::default());
     sim.world.insert_resource(majuu_flag::Statics::default());
     sim.world.insert_resource(goal_flag::Statics::default());

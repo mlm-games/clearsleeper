@@ -6494,6 +6494,9 @@ impl App {
             }
             None => self.install_room_actors(Vec::new()),
         }
+        self.sim
+            .world
+            .insert_resource(sim::door::LoadedRooms(rooms.clone()));
         self.rooms = rooms;
     }
 }
