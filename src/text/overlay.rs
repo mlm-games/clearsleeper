@@ -868,6 +868,18 @@ pub fn bind_message_screens(world: &mut bevy_ecs::prelude::World) {
             };
         }
     }
+    // The sim reads the note panes through this resource; the shell owns the BLOs.
+    let mut layouts = super::msgbox1::TactLayouts::default();
+    for (index, notes) in tact_notes.iter().enumerate() {
+        let screen = &notes.assets.screen;
+        layouts.layouts[index] = super::msgbox1::TactLayout {
+            ar: std::array::from_fn(|i| pane_setup(screen, &format!("ar{:02}", i + 1))),
+            wn: std::array::from_fn(|i| pane_setup(screen, &format!("wn{:02}", i + 1))),
+            bs: std::array::from_fn(|i| pane_setup(screen, &format!("bs{:02}", i + 1))),
+            i0: std::array::from_fn(|i| pane_setup(screen, &format!("i0{}{}", i + 1, 1))),
+        };
+    }
+    world.insert_resource(layouts);
     world.insert_resource(MessageScreens {
         demo,
         talk,

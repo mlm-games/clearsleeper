@@ -281,6 +281,7 @@ pub fn control(
     mut two: ResMut<Msg2Box>,
     mut fonts: ResMut<FontBank>,
     tact: Option<Res<crate::sim::tact::Tact>>,
+    layouts: Option<Res<super::msgbox1::TactLayouts>>,
 ) {
     load_fonts(&mut fonts);
     // tww d_mesg.cpp:2493-2514 and wwhd hd_screen_msg_only2.cpp:242-286 read the
@@ -469,6 +470,14 @@ pub fn control(
     if let Some(tact) = tact.as_deref() {
         env.tact.melody_num = tact.melody();
         env.tact.beat = tact.beat();
+    }
+    if let Some(layouts) = layouts.as_deref()
+        && let Some(layout) = layouts.layouts.get(usize::from(env.tact.melody_num))
+    {
+        driver.screen.msg1.tact_ar = layout.ar;
+        driver.screen.msg1.tact_wn = layout.wn;
+        driver.screen.msg1.tact_bs = layout.bs;
+        driver.screen.msg1.tact_i0 = layout.i0;
     }
     let mut ctx = Msg1Ctx {
         hio: &driver.msg1_hio,
