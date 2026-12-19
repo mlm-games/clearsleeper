@@ -87,6 +87,9 @@ pub struct DMapFacts {
     pub doors: Vec<ui::DoorEntry>,
     /// Opened chest bits, `dComIfGs_isTbox`'s table.
     pub tbox_bits: u32,
+    /// The stage's `STAG` type and save table (`d_stage.h` `stage_stag_info_class`).
+    pub stage_type: u8,
+    pub save_index: u8,
 }
 
 /// The ported dungeon map (`d_menu_dmap.cpp`), driven from the pause menu's MAP tab.
@@ -155,8 +158,8 @@ impl DMapStage {
             priest_flag: 0,
             priest_pos: [0.0; 3],
             cb1_player_pos: None,
-            stage_type: 0,
-            save_index: 0,
+            stage_type: facts.stage_type,
+            save_index: facts.save_index,
             stage_map: map_info.as_ref(),
             stay_room: facts.stay_room,
             doors: &facts.doors,
@@ -200,8 +203,8 @@ impl DMapStage {
             priest_flag: 0,
             priest_pos: [0.0; 3],
             cb1_player_pos: None,
-            stage_type: 0,
-            save_index: 0,
+            stage_type: facts.stage_type,
+            save_index: facts.save_index,
             stage_map: map_info.as_ref(),
             stay_room: facts.stay_room,
             doors: &facts.doors,

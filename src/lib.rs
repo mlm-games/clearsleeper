@@ -5852,6 +5852,7 @@ impl App {
             }
         }
         let feed = crate::assets::stage_feed(&self.stage_name);
+        let stag = self.stage.as_ref().and_then(|tables| tables.stag());
         let facts = pause_dmap::DMapFacts {
             dungeon_item,
             player_pos,
@@ -5862,6 +5863,8 @@ impl App {
             treasures: feed.treasures,
             doors: feed.doors,
             tbox_bits,
+            stage_type: stag.map_or(0, |stag| stag.stage_type as u8),
+            save_index: stag.map_or(0, |stag| stag.save_table),
         };
         let stage = self.dmap.get_or_insert_with(pause_dmap::DMapStage::default);
         if !stage.created {
