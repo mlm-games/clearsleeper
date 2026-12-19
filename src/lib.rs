@@ -6376,6 +6376,9 @@ impl App {
     }
 
     fn install_room_actors(&mut self, actors: Vec<dzs::StageActor>) {
+        // Rooms both sets carry keep their actors (`stayRoomCheck`, `d_stage.cpp:184-231`):
+        // the adoption below then reuses them, state and all.
+        let wanted: Vec<(i8, u16)> = actors.iter().map(|a| (a.room, a.set_id)).collect();
         let carried: Vec<Entity> = std::mem::take(&mut self.room_actors)
             .into_iter()
             .chain(std::mem::take(&mut self.held_room_actors))
@@ -6388,6 +6391,12 @@ impl App {
                 .any(|(_, held)| held == entity)
             {
                 self.held_room_actors.push(entity);
+                continue;
+            }
+            let keep = world
+                .get::<sim::actor::Actor>(entity)
+                .is_some_and(|actor| wanted.contains(&(actor.room, actor.set_id)));
+            if keep {
                 continue;
             }
             if world.entities().contains(entity) {
