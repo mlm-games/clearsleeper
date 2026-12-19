@@ -10,6 +10,8 @@ pub const MIN_DEPTH: f32 = 90.0;
 const STAND_DEPTH: f32 = 85.0;
 const ENTRY_SPEED_SCALE: f32 = 0.75;
 const PLUNGE_MIN_SPEED: f32 = -50.0;
+/// How close to the ground still counts as standing for the water entry test.
+const GROUND_SNAP: f32 = 5.0;
 const BUOY_ACCEL: f32 = 6.0;
 const BUOY_TERM: f32 = 9.5;
 const SURFACE_ARRIVE_BASE: f32 = 40.1;
@@ -56,7 +58,13 @@ pub fn control(
             continue;
         }
         if !swim.active && water.in_area && water.surface - player.pos.y > MIN_DEPTH {
-            enter(player, &mut swim, &water);
+            // `ModeFlg_MIDAIR` (`d_a_player_swim.inc:147-173`): a plunge when the
+            // player was in the air, a surface float only when standing in water.
+            let on_ground = collision
+                .as_deref()
+                .and_then(|collision| collision.ground_at(player.pos.x, player.pos.z))
+                .is_some_and(|ground| player.pos.y - ground <= GROUND_SNAP);
+            enter(player, &mut swim, &water, !on_ground);
         }
         if swim.active {
             keep(player, &mut swim, &water, collision.as_deref());
@@ -82,12 +90,12 @@ pub fn surface(
     }
 }
 
-fn enter(player: &mut Player, swim: &mut Swim, water: &Water) {
+fn enter(player: &mut Player, swim: &mut Swim, water: &Water, midair: bool) {
     swim.active = true;
     swim.surfaced = false;
     swim.air = AIR_MAX;
     player.speed = (player.speed * ENTRY_SPEED_SCALE).min(SWIM_MAX_SPEED);
-    if player.speed_y < 0.0 {
+    if midair {
         player.pos.y += MIN_DEPTH;
         player.speed_y = player.speed_y.clamp(PLUNGE_MIN_SPEED, 0.0);
     } else {
