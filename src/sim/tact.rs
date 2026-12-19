@@ -31,6 +31,24 @@ pub struct Tact {
     cycle: bool,
 }
 
+impl Tact {
+    /// The melody the note window lays out: the song being performed, else the
+    /// selected one (`dComIfGp_getMelodyNum`'s counterpart).
+    pub fn melody(&self) -> u8 {
+        if self.music >= 0 {
+            self.music as u8
+        } else {
+            self.selected
+        }
+    }
+
+    /// The beat the performance is on, in the port's 24-tick beat model (retail's
+    /// `m35A0 / mDoAud_tact_getBeatFrames`, `d_a_player_tact.inc:99-107`).
+    pub fn beat(&self) -> u8 {
+        (self.played / PLAY_TICKS) as u8
+    }
+}
+
 impl Default for Tact {
     fn default() -> Self {
         Self {
