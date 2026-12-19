@@ -637,8 +637,9 @@ impl NpcBtsw2 {
             .unwrap_or_default()
             .pos;
         let target_angle = to_s16((target.x - actor.pos.x).atan2(target.z - actor.pos.z));
+        // `cLib_addCalcAngleS2` passes the max step as the min step too.
         actor.angle[1] =
-            super::walk::add_calc_angle_s(actor.angle[1], target_angle, HIO_M32, HIO_M30);
+            super::walk::add_calc_angle_s(actor.angle[1], target_angle, HIO_M32, HIO_M30, HIO_M30);
         let delta = target - actor.pos;
         actor.speed_f = HIO_M34;
         if let Some(unit) = delta.try_normalize() {
@@ -648,8 +649,9 @@ impl NpcBtsw2 {
         }
         if self.stop_timer != 0 {
             actor.speed_f = 0.0;
-            let gap = to_s16(target_angle.wrapping_sub(actor.angle[1])).unsigned_abs();
-            actor.angle[1] = super::walk::add_calc_angle_s(actor.angle[1], target_angle, 4, 0x1800);
+            let gap = target_angle.wrapping_sub(actor.angle[1]).unsigned_abs();
+            actor.angle[1] =
+                super::walk::add_calc_angle_s(actor.angle[1], target_angle, 4, 0x1800, 0x1800);
             if gap < 0x10 {
                 self.stop_timer = 0;
                 self.anm = 7;
