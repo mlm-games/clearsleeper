@@ -42,11 +42,33 @@ pub const SWIM_FACE_CHASE_MAX: i16 = 0x2000;
 pub const SWIM_FACE_CHASE_MIN: i16 = 0x800;
 pub const BACKWARD_LIMIT: u16 = 0x6000;
 
+/// The swim procs the port distinguishes: `procSwimUp` while rising, and the
+/// surfaced `procSwimWait` (`d_a_player_swim.inc:183-446`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SwimProc {
+    #[default]
+    Up,
+    Wait,
+}
+
+impl SwimProc {
+    /// `daPyFlg0_UNK100` (`d_a_player_swim.inc:435-446`): the surfaced wait.
+    pub fn surfaced(self) -> bool {
+        self == SwimProc::Wait
+    }
+}
+
 #[derive(Resource, Debug, Clone, Copy, Default)]
 pub struct Swim {
     pub active: bool,
-    pub surfaced: bool,
+    pub proc: SwimProc,
     pub air: i32,
+}
+
+impl Swim {
+    pub fn surfaced(&self) -> bool {
+        self.proc.surfaced()
+    }
 }
 
 pub fn control(
@@ -87,7 +109,7 @@ pub fn surface(
         let (in_area, height) = probe(sea.as_deref(), player.pos.x, player.pos.z);
         water.in_area = in_area;
         water.surface = height;
-        if swim.active && swim.surfaced && in_area {
+        if swim.active && swim.surfaced() && in_area {
             player.pos.y = height;
             player.speed_y = 0.0;
         }
@@ -96,7 +118,7 @@ pub fn surface(
 
 fn enter(player: &mut Player, swim: &mut Swim, water: &Water, midair: bool) {
     swim.active = true;
-    swim.surfaced = false;
+    swim.proc = SwimProc::Up;
     swim.air = AIR_MAX;
     player.speed = (player.speed * ENTRY_SPEED_SCALE).min(SWIM_MAX_SPEED);
     if midair {
@@ -105,7 +127,7 @@ fn enter(player: &mut Player, swim: &mut Swim, water: &Water, midair: bool) {
     } else {
         player.pos.y = water.surface;
         player.speed_y = 0.0;
-        swim.surfaced = true;
+        swim.proc = SwimProc::Wait;
     }
 }
 
@@ -130,7 +152,7 @@ fn keep(player: &mut Player, swim: &mut Swim, water: &Water, collision: Option<&
     } else {
         swim.air = AIR_MAX;
     }
-    if swim.surfaced {
+    if swim.surfaced() {
         player.pos.y = water.surface;
         player.speed_y = 0.0;
         return;
@@ -140,7 +162,7 @@ fn keep(player: &mut Player, swim: &mut Swim, water: &Water, collision: Option<&
     }
     player.pos.y += player.speed_y;
     if water.surface - player.pos.y < SURFACE_ARRIVE && player.speed_y >= 0.0 {
-        swim.surfaced = true;
+        swim.proc = SwimProc::Wait;
         player.pos.y = water.surface;
         player.speed_y = 0.0;
     }
@@ -148,7 +170,7 @@ fn keep(player: &mut Player, swim: &mut Swim, water: &Water, collision: Option<&
 
 fn fall_out(player: &mut Player, swim: &mut Swim) {
     swim.active = false;
-    swim.surfaced = false;
+    swim.proc = SwimProc::Up;
     swim.air = 0;
     player.speed = 0.0;
     player.speed_y = 0.0;
@@ -156,7 +178,7 @@ fn fall_out(player: &mut Player, swim: &mut Swim) {
 
 fn stand_out(player: &mut Player, swim: &mut Swim, water: &Water) {
     swim.active = false;
-    swim.surfaced = false;
+    swim.proc = SwimProc::Up;
     swim.air = 0;
     player.pos.y = water.surface;
     player.speed_y = 0.0;

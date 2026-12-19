@@ -117,7 +117,7 @@ fn respawn(
     player.speed = 0.0;
     player.speed_y = 0.0;
     swim.active = false;
-    swim.surfaced = false;
+    swim.proc = super::swim::SwimProc::Up;
     swim.air = 0;
     roll.active = false;
     roll.frame = 0.0;

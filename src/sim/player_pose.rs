@@ -103,7 +103,10 @@ pub fn control(
     if swim.active {
         // tww/src/d/actor/d_a_player_swim.inc:343,422;
         // wwhd/wwhd_src/d/actor/d_a_player_main_03.cpp:3071,3033.
-        advance(&mut pose, if swim.surfaced { "swimwait" } else { "swimp" });
+        advance(
+            &mut pose,
+            if swim.surfaced() { "swimwait" } else { "swimp" },
+        );
         return;
     }
     // tww/src/d/actor/d_a_player_main_data.inc:1620-1710, d_a_player_main.cpp:7525-7554;

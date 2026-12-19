@@ -1041,7 +1041,7 @@ pub(super) fn jump_proc(kind: JumpKind) -> Proc {
 /// falls back on when none of its own condition holds, `main.cpp:4430-4477`.
 fn named(player: &Player, probe: &Probe) -> Proc {
     if probe.swim.active {
-        return if probe.swim.surfaced {
+        return if probe.swim.surfaced() {
             Proc::SwimWait
         } else {
             Proc::SwimMove
