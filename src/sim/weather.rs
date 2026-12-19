@@ -1751,7 +1751,7 @@ pub fn thunder_move(weather: &mut Weather, frame: &Frame) {
                 weather.thunder.light_influence.color = ColorS10::rgb(0, 0, 0);
                 weather.thunder.light_influence.power = 90000.0;
                 weather.thunder.light_influence.fluctuation = 150.0;
-                // `dKy_efplight_set(&pThunder->mLightInfluence)` (`d_kankyo_rain.cpp:5925`).
+                // `dKy_efplight_set(&pThunder->mLightInfluence)` (`d_kankyo_rain.cpp:5927`).
                 let influence = weather.thunder.light_influence;
                 let idx = weather.efplight_set(influence);
                 weather.thunder.light_influence.idx = idx;
@@ -1767,7 +1767,7 @@ pub fn thunder_move(weather: &mut Weather, frame: &Frame) {
         2 | 12 => {
             add_calc(&mut weather.thunder.flash_timer, 0.0, 0.1, 0.05, 0.001);
             if weather.thunder.flash_timer <= 0.0 {
-                // `d_kankyo_rain.cpp:5969-5974`: the near strike's light is cut.
+                // `d_kankyo_rain.cpp:5952`: the near strike's light is cut.
                 if weather.thunder.state < 10 {
                     let idx = weather.thunder.light_influence.idx;
                     weather.efplight_cut(idx);
