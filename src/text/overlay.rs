@@ -131,7 +131,9 @@ pub fn render(world: &mut World, width: usize, height: usize) -> Overlay {
                         draw_item_box(&mut canvas, &mut fonts, assets, one);
                     }
                 }
-                1 | 5 | 0xE => {}
+                // Type 1 is the talk window with item-style value init
+                // (`d_mesg.cpp:2396-2401`), so it draws like any talk box.
+                5 | 0xE => {}
                 _ => {
                     if let Some(assets) = screens.and_then(|screens| screens.talk.as_ref()) {
                         draw_talk(&mut canvas, &mut fonts, assets, one);
