@@ -58,15 +58,6 @@ pub const ACTION_NAMES: [&str; 28] = [
 /// table ends the cut and declines.
 const ACTION_NONE: i32 = -1;
 
-/// The three curve tables the uniform transition's `BSpCurve` number selects and the key counts
-/// `d2DBSplinePath::Init` is given beside them, `sibling d_ev_camera.cpp:955-960`. Index zero of
-/// the key table is the plain linear ramp, which uses no table at all, and index four names no
-/// table in the reference, so the arms run only for one through three.
-const BSP_CURVE_A: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
-const BSP_CURVE_B: [f32; 7] = [0.0, 0.0, 0.4, 0.7, 0.9, 1.0, 1.0];
-const BSP_CURVE_C: [f32; 7] = [0.0, 0.0, 0.1, 0.3, 0.6, 1.0, 1.0];
-const BSP_CURVE_KEYS: [i32; 4] = [0, 4, 7, 7];
-
 /// `loadEvCamera`'s own four-key curve, `sibling d_ev_camera.cpp:2626`, and its six slots.
 const LOAD_CURVE: [f32; 6] = [0.0, 0.0, 1.0, 1.0, 0.0, 0.0];
 const LOAD_CURVE_KEYS: i32 = 4;
@@ -3104,14 +3095,12 @@ fn trans(
         w.curve = feed.int_or("BSpCurve", mode);
         w.banked = false;
         if w.curve != 0 {
-            let Some(keys) = BSP_CURVE_KEYS.get(w.curve.max(0) as usize).copied() else {
-                camera.work.ev.trans = w;
-                return true;
-            };
             // `d_ev_camera.cpp:1010`: the spline runs for `mTimer` frames; its step
             // is `(keyNum-2)/(duration-1)` (`d_spline_path.cpp:11-19`), so the extra
             // frame shortens the walk.
-            w.spline = Spline::new(keys, timer);
+            // `d_ev_camera.cpp:994,1010`: every non-zero `BSpCurve` number walks the
+            // same four-point ramp for `mTimer` frames.
+            w.spline = Spline::new(4, timer);
             w.spline.step();
         } else if let Some(points) = feed.floats("BSpPoints") {
             paths.trans = points;
