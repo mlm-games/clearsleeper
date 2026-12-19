@@ -980,6 +980,26 @@ impl WaveChan {
     }
 }
 
+impl WaveChan {
+    /// `dKy_usonami_set` (`tww/src/d/d_kankyo.cpp:3427-3442`): the open sea's crest
+    /// layer, sized once, and its flatten amount from the sea itself.
+    pub fn usonami_set(&mut self, flat: f32) {
+        if self.wave_count < 200 {
+            self.wave_spawn_dist = 20000.0;
+            self.wave_spawn_radius = 22000.0;
+            self.wave_reset = 0;
+            self.wave_scale = 300.0;
+            self.wave_scale_rand = 0.001;
+            self.wave_counter_speed_scale = 1.2;
+            self.m2f = 0;
+            self.wave_scale_bottom = 6.0;
+            self.wave_count = 300;
+            self.wave_speed = 30.0;
+        }
+        self.wave_flat_inter = flat;
+    }
+}
+
 impl Default for WaveChan {
     fn default() -> Self {
         Self::init()
@@ -4288,8 +4308,13 @@ pub fn control(
     day: Res<DayNight>,
     frame_res: Res<CurrentFrame>,
     stage: Option<Res<StageName>>,
+    sea: Option<Res<super::sea::Sea>>,
     players: Query<&Player>,
 ) {
+    // `d_a_sea.cpp:535`: the sea hands the crest channel its flatten amount every
+    // frame it draws.
+    let flat = sea.as_deref().map_or(0.0, super::sea::Sea::flat);
+    weather.wave_chan.usonami_set(flat);
     if let Some(player) = players.iter().next() {
         weather.player_pos = player.pos;
     }

@@ -142,6 +142,11 @@ impl Sea {
         self.advance_counters();
     }
 
+    /// `mFlatInter` (`d_a_sea.cpp:295-312`): how flat the swell currently is.
+    pub fn flat(&self) -> f32 {
+        self.flat
+    }
+
     pub fn height_at(&self, x: f32, z: f32) -> f32 {
         if !self.draw_contains(x, z) {
             return BASE_HEIGHT;
