@@ -210,7 +210,7 @@ pub(super) fn turn_toward(value: i16, target: i16) -> i16 {
 /// The player's own mode resources the walk tick reads. They travel as one param because
 /// a system's own arity runs out at sixteen.
 #[derive(SystemParam)]
-pub struct WalkModes<'w> {
+pub struct WalkModes<'w, 's> {
     pub swim: Res<'w, Swim>,
     pub hop: Res<'w, Hop>,
     pub roll: Res<'w, Roll>,
@@ -223,7 +223,7 @@ pub struct WalkModes<'w> {
 pub fn walk(
     intent: Res<MoveIntent>,
     camera: Res<CameraYaw>,
-    modes: WalkModes<'_>,
+    modes: WalkModes<'_, '_>,
     mut partner: ResMut<ItemPartner>,
     collision: Option<Res<Collision>>,
     water: Res<Water>,
@@ -615,7 +615,7 @@ fn swim_tick(player: &mut Player, intent: &MoveIntent, camera: &CameraYaw, lock_
     } else {
         0.0
     };
-    if !locked {
+    if lock_yaw.is_none() {
         // `setSpeedAndAngleSwim`, `swim.inc:47`: the body follows the model at its own rate.
         player.yaw = from_s16(add_calc_angle_s(
             to_s16(player.yaw),
@@ -627,7 +627,7 @@ fn swim_tick(player: &mut Player, intent: &MoveIntent, camera: &CameraYaw, lock_
     }
     // `setSpeedAndAngleSwim`, `swim.inc:73`: a locked-on swimmer may only reach the speed its
     // own turn towards the model allows.
-    let max = if locked {
+    let max = if lock_yaw.is_some() {
         let offset = from_s16(to_s16(player.yaw).wrapping_sub(to_s16(player.face)));
         SWIM_MAX_SPEED * ((offset.cos() + 1.0) * 0.25 + 0.5)
     } else {
