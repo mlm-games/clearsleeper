@@ -484,9 +484,13 @@ impl MsgBox {
 
     fn close_wait_tick(&mut self, pressed: bool) {
         self.frame = self.frame.saturating_add(1);
-        if self.hand_send && !self.auto_send && pressed {
-            self.status = MSG_BOX_CLOSING;
-            self.frame = 0;
+        if self.hand_send && !self.auto_send {
+            // `dMesg_closewaitProc` (`d_mesg.cpp:2536-2547`) only closes on A/B; the
+            // wait countdown belongs to the auto path.
+            if pressed {
+                self.status = MSG_BOX_CLOSING;
+                self.frame = 0;
+            }
             return;
         }
         // `dMesg_stopProc`'s `decWaitRest` (`tww/src/d/d_mesg.cpp:2519-2533`,
