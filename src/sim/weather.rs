@@ -1653,19 +1653,6 @@ pub fn wind_set(weather: &mut Weather, frame: &Frame) {
         };
         (vec, level)
     };
-    if frame.stage_type == STAGE_TYPE_MISC {
-        let angle_y = weather
-            .wind
-            .tact_wind_angle_y
-            .wrapping_add(stage_misc_wind(frame.stage));
-        let normal = Vec3::new(
-            scos(weather.wind.tact_wind_angle_x) * scos(angle_y),
-            ssin(weather.wind.tact_wind_angle_x),
-            scos(weather.wind.tact_wind_angle_x) * ssin(angle_y),
-        );
-        wind_vec = normal * 0.6;
-        strength = 0.6;
-    }
     if weather.wind.custom_wind_power > 0.0 {
         strength = weather.wind.custom_wind_power;
         weather.wind.wind_power = weather.wind.custom_wind_power;
