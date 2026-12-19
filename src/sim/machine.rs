@@ -65,11 +65,27 @@ pub const MILL_ROT_MAX_COUNT: usize = 2; // <- d_com_static.cpp:374-377
 /// renderer. `dStage_actorInit` still never writes `fopAcM_prm_class::scale`, so nothing about
 /// placement depends on it here and it is not stored.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
-pub struct Machine;
+pub struct Machine {
+    /// `field_0xc14` (`d_a_machine.cpp:170`): the room path id, `0xFF` for none.
+    pub path_index: u8,
+    /// `field_0xc15`/`field_0xc16` (`:173-174`): the point and its direction.
+    pub point: i8,
+    pub direction: i8,
+    /// `field_0xc1c` (`:181`): the point the machine chases.
+    pub target: Vec3,
+    /// Whether the create-time placement on the path's first point has run.
+    pub placed: bool,
+}
 
 impl Machine {
-    pub fn spawn() -> Self {
-        Self
+    pub fn spawn(parameters: u32) -> Self {
+        Self {
+            path_index: parameters as u8,
+            point: 1,
+            direction: 1,
+            target: Vec3::ZERO,
+            placed: false,
+        }
     }
 
     pub fn cull(&self) -> ([f32; 3], [f32; 3]) {
@@ -114,6 +130,46 @@ fn set_speed(actor: &mut Actor, mill: Option<&Windmill>) {
     actor.speed_f = speed_f;
 }
 
+/// `d_a_machine.cpp:196`: how close the machine must be to a path point to take the next.
+const PATH_REACH: f32 = 80.0;
+
+/// `set_next_pnt` (`d_a_machine.cpp:206-227`): step along the path, wrapping when it closes or
+/// bouncing at its ends.
+fn next_point(path: &super::path::Path, point: &mut i8, direction: &mut i8) {
+    *point = point.wrapping_add(*direction);
+    if path.closed {
+        if *point > path.points.len() as i8 - 1 {
+            *point = 0;
+        } else if *point < 0 {
+            *point = path.points.len() as i8 - 1;
+        }
+    } else if *point > path.points.len() as i8 - 1 {
+        *direction = -1;
+        *point = path.points.len() as i8 - 2;
+    } else if *point < 0 {
+        *direction = 1;
+        *point = 1;
+    }
+}
+
+/// `cLib_chasePos(cXyz* pPos, cXyz const& target, f32 step)` (`c_lib.cpp`): move `pos` toward
+/// `target` by at most `step` per axis.
+fn chase_pos(pos: &mut Vec3, target: Vec3, step: f32) {
+    for (value, goal) in [
+        (&mut pos.x, target.x),
+        (&mut pos.y, target.y),
+        (&mut pos.z, target.z),
+    ] {
+        if (*value - goal).abs() <= step {
+            *value = goal;
+        } else if *value < goal {
+            *value += step;
+        } else {
+            *value -= step;
+        }
+    }
+}
+
 /// `cLib_addCalc(f32* pValue, f32 target, f32 scale, f32 maxStep, f32 minStep)`
 /// (`c_lib.h:15`, `c_lib.cpp:21-54`). Unlike `cLib_addCalc2` (`c_lib.cpp:56-66`) this one has the
 /// `minStep` arm: when the proportional step is smaller than `minStep` it commits `minStep`
@@ -143,11 +199,13 @@ fn add_calc(value: &mut f32, target: f32, scale: f32, max_step: f32, min_step: f
 /// `daMachine_c::_execute` (`d_a_machine.cpp:282-299`), minus the omitted halves.
 pub fn control(
     windmills: Query<(Entity, &Windmill), (With<Windmill>, Without<Machine>)>,
-    mut machines: Query<(Entity, &mut Actor), With<Machine>>,
+    paths: Option<Res<super::path::StagePaths>>,
+    mut machines: Query<(Entity, &mut Actor, &mut Machine), With<Machine>>,
     mut events: ResMut<SimEvents>,
 ) {
     let mill = windmills.iter().next().map(|(_, mill)| *mill);
-    for (_, mut actor) in &mut machines {
+    for (_, mut actor, mut machine) in &mut machines {
+        let machine = &mut *machine;
         // `set_speed();` (:284)
         set_speed(&mut *actor, mill.as_ref());
         // ```
@@ -158,10 +216,31 @@ pub fn control(
         // travel direction - the minus signs are on both components.
         let to_origin = Vec3::ZERO - actor.pos;
         actor.angle[1] = walk::to_s16(to_origin.x.atan2(to_origin.z));
-        // `path_move();` (:287) - OMITTED, see the report: `dPath_GetRoomPath` is a confirmed-absent
-        // input (RULE 3b), so `CreateInit`'s `:184-186` else arm leaves `field_0xc14 == 0xFF` on
-        // every actor and `path_move`'s own guard (`:192`) returns immediately. `current.pos`
-        // therefore never changes in this sim and needs no field.
+        // `path_move();` (:287): the machine walks the room path when its parameter names one
+        // (`d_a_machine.cpp:191-227`).
+        if machine.path_index != 0xFF
+            && let Some(path) = paths
+                .as_deref()
+                .and_then(|paths| paths.get(usize::from(machine.path_index), i32::from(actor.room)))
+        {
+            if !machine.placed {
+                machine.placed = true;
+                if let Some(first) = path.points.first() {
+                    actor.pos = first.pos;
+                }
+                if let Some(second) = path.points.get(1) {
+                    machine.target = second.pos;
+                }
+            }
+            chase_pos(&mut actor.pos, machine.target, actor.speed_f);
+            if (machine.target - actor.pos).length() < PATH_REACH {
+                next_point(path, &mut machine.point, &mut machine.direction);
+                machine.target = path
+                    .points
+                    .get(machine.point.max(0) as usize)
+                    .map_or(machine.target, |point| point.pos);
+            }
+        }
         //
         // `attack(); set_body(); set_at(); set_mtx();` (:288-291) - OMITTED: `attack`'s trigger
         // predicate is unreadable in this checkout and `set_body` / `set_at` are `cCcD` registry

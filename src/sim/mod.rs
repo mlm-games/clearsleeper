@@ -1055,7 +1055,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
             .spawn((actor, ospbox::Ospbox::spawn(source.parameters)))
             .id()
     } else if machine::is_machine(&source.name) {
-        world.spawn((actor, machine::Machine::spawn())).id()
+        world
+            .spawn((actor, machine::Machine::spawn(source.parameters)))
+            .id()
     } else if drift::is_drift(&source.name) {
         world
             .spawn((actor, drift::Drift::spawn(source.parameters)))
