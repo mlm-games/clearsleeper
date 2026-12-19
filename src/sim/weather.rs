@@ -3272,9 +3272,15 @@ pub fn cloud_shadow_move(weather: &mut Weather, frame: &Frame, moya_mode: u8, mo
         let base = weather.cloud.eff[i].base_pos;
         let pos = base + weather.cloud.eff[i].pos;
         let growth = ((pos.distance(frame.eye) - 1000.0) / range) * 1.5;
-        weather.cloud.eff[i].size = growth
-            + 40.0 * ssin(weather.cloud.eff[i].anim_counter as i16)
-            + weather.cloud.eff[i].initial_size * growth;
+        // `d_kankyo_rain.cpp:2186-2198`: the wave only when a moya mode is on, and
+        // the initial size both bare and scaled by the growth.
+        let wave = if moya_mode != 0 {
+            100.0 * ssin(weather.cloud.eff[i].anim_counter as i16)
+        } else {
+            0.0
+        };
+        let initial = weather.cloud.eff[i].initial_size;
+        weather.cloud.eff[i].size = wave + (initial + initial * growth);
 
         let dist_center = pos.distance(center).max(0.0);
         let mut target = 1.0 - dist_center / 1000.0;
