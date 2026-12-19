@@ -5837,6 +5837,20 @@ impl App {
                 words
             },
         );
+        let mut tbox_bits = 0u32;
+        for (index, opened) in self
+            .sim
+            .world
+            .resource::<sim::chest::Chests>()
+            .opened
+            .iter()
+            .take(32)
+            .enumerate()
+        {
+            if *opened {
+                tbox_bits |= 1 << index;
+            }
+        }
         let facts = pause_dmap::DMapFacts {
             dungeon_item,
             player_pos,
@@ -5844,6 +5858,9 @@ impl App {
             stay_room: -1,
             stage_map: crate::assets::load_stage_map_entry(&self.stage_name),
             floors: crate::assets::load_stage_floors(&self.stage_name),
+            treasures: crate::assets::load_stage_treasures(&self.stage_name),
+            doors: crate::assets::load_stage_doors(&self.stage_name),
+            tbox_bits,
         };
         let stage = self.dmap.get_or_insert_with(pause_dmap::DMapStage::default);
         if !stage.created {

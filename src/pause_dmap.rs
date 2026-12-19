@@ -67,6 +67,12 @@ pub struct DMapFacts {
     pub stage_map: Option<ui::StageMapEntry>,
     /// The stage's `FLOR` floor heights in stream order (`assets::load_stage_floors`).
     pub floors: Vec<f32>,
+    /// The stage's `TGDR` treasure entries (`assets::load_stage_treasures`).
+    pub treasures: Vec<ui::TreasureEntry>,
+    /// The stage's `DOOR` entries (`assets::load_stage_doors`).
+    pub doors: Vec<ui::DoorEntry>,
+    /// Opened chest bits, `dComIfGs_isTbox`'s table.
+    pub tbox_bits: u32,
 }
 
 /// The ported dungeon map (`d_menu_dmap.cpp`), driven from the pause menu's MAP tab.
@@ -139,11 +145,11 @@ impl DMapStage {
             save_index: 0,
             stage_map: map_info.as_ref(),
             stay_room: facts.stay_room,
-            doors: &[],
-            treasures: &[],
+            doors: &facts.doors,
+            treasures: &facts.treasures,
             dungeon_item: facts.dungeon_item,
             visited_room: facts.visited_room,
-            tbox_bits: 0,
+            tbox_bits: facts.tbox_bits,
             collect_bits: [0; 8],
             opt_ruby: false,
         };
@@ -184,11 +190,11 @@ impl DMapStage {
             save_index: 0,
             stage_map: map_info.as_ref(),
             stay_room: facts.stay_room,
-            doors: &[],
-            treasures: &[],
+            doors: &facts.doors,
+            treasures: &facts.treasures,
             dungeon_item: facts.dungeon_item,
             visited_room: facts.visited_room,
-            tbox_bits: 0,
+            tbox_bits: facts.tbox_bits,
             collect_bits: [0; 8],
             opt_ruby: false,
         };

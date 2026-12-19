@@ -2217,6 +2217,83 @@ fn stage_floors(data: &[u8]) -> Vec<f32> {
     Vec::new()
 }
 
+fn chunk_entries(data: &[u8], tag: &[u8; 4]) -> Option<(usize, usize)> {
+    let count = read_u32(data, 0)? as usize;
+    for index in 0..count {
+        let at = 4 + index * 12;
+        if data.get(at..at + 4) != Some(tag.as_slice()) {
+            continue;
+        }
+        return Some((
+            read_u32(data, at + 4)? as usize,
+            read_u32(data, at + 8)? as usize,
+        ));
+    }
+    None
+}
+
+fn stage_dzs(stage: &str) -> Option<Vec<u8>> {
+    let root = AssetRoot::from_env().ok()?;
+    let map = root.read_archive(&stage_map(stage)).ok()?;
+    Some(map.read("dzs/stage.dzs").ok()?.to_vec())
+}
+
+fn stage_prm(data: &[u8], at: usize) -> Option<crate::ui_menu_dmap::StagePrm> {
+    Some(crate::ui_menu_dmap::StagePrm {
+        parameters: read_u32(data, at)?,
+        position: [
+            read_f32(data, at + 4)?,
+            read_f32(data, at + 8)?,
+            read_f32(data, at + 0xC)?,
+        ],
+        angle: [
+            read_i16(data, at + 0x10)?,
+            read_i16(data, at + 0x12)?,
+            read_i16(data, at + 0x14)?,
+        ],
+        set_id: read_u16(data, at + 0x16)?,
+    })
+}
+
+/// `TGDR` treasure entries (`stage_tgsc_data_class`, `d_stage.h:203-212`): an 8-byte
+/// name, the actor parameter base and a scale.
+pub fn load_stage_treasures(stage: &str) -> Vec<crate::ui_menu_dmap::TreasureEntry> {
+    let Some(data) = stage_dzs(stage) else {
+        return Vec::new();
+    };
+    let Some((entries, offset)) = chunk_entries(&data, b"TGDR") else {
+        return Vec::new();
+    };
+    (0..entries)
+        .filter_map(|entry| {
+            let at = offset + entry * 0x24;
+            Some(crate::ui_menu_dmap::TreasureEntry {
+                name: data.get(at..at + 8)?.try_into().ok()?,
+                base: stage_prm(&data, at + 8)?,
+            })
+        })
+        .collect()
+}
+
+/// `DOOR` entries, the same record shape as `TGDR`.
+pub fn load_stage_doors(stage: &str) -> Vec<crate::ui_menu_dmap::DoorEntry> {
+    let Some(data) = stage_dzs(stage) else {
+        return Vec::new();
+    };
+    let Some((entries, offset)) = chunk_entries(&data, b"DOOR") else {
+        return Vec::new();
+    };
+    (0..entries)
+        .filter_map(|entry| {
+            let at = offset + entry * 0x24;
+            Some(crate::ui_menu_dmap::DoorEntry {
+                name: data.get(at..at + 8)?.try_into().ok()?,
+                base: stage_prm(&data, at + 8)?,
+            })
+        })
+        .collect()
+}
+
 /// The stage's map origin from the `DMAP` chunk of `stage.dzs`: the first four
 /// floats of `stage_map_info_class`, which `d_menu_fmap2.cpp:432-448` reads for the
 /// sea chart grid and the dungeon map's basis.
