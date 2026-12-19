@@ -3282,14 +3282,22 @@ pub fn cloud_shadow_move(weather: &mut Weather, frame: &Frame, moya_mode: u8, mo
         let initial = weather.cloud.eff[i].initial_size;
         weather.cloud.eff[i].size = wave + (initial + initial * growth);
 
-        let dist_center = pos.distance(center).max(0.0);
-        let mut target = 1.0 - dist_center / 1000.0;
-        let mut max_alpha = match moya_mode {
+        // `d_kankyo_rain.cpp:2200-2233`: the fade is on the distance from the eye,
+        // with a full-opacity plateau, and the per-mode alpha ceiling.
+        let dist = pos.distance(frame.eye).max(0.0);
+        let mut target = 1.0_f32;
+        if dist < 1000.0 || dist > 2800.0 {
+            target = 0.0;
+        } else if dist > 2700.0 {
+            target = (2800.0 - dist) / 100.0;
+        } else if dist < 1300.0 {
+            target = 1.0 - (1300.0 - dist) / 300.0;
+        }
+        let max_alpha = match moya_mode {
             3 => 0.06,
             4 => 0.05,
             _ => 0.035,
         };
-        max_alpha *= 1.2;
         if index > moya_count - 1 {
             target = 0.0;
             if weather.cloud.eff[i].alpha < 0.001 && index == weather.cloud.count - 1 {
@@ -3299,8 +3307,8 @@ pub fn cloud_shadow_move(weather: &mut Weather, frame: &Frame, moya_mode: u8, mo
         add_calc(
             &mut weather.cloud.eff[i].alpha,
             target * max_alpha,
-            0.1,
-            0.1,
+            0.02,
+            0.005,
             0.000000001,
         );
         index += 1;
