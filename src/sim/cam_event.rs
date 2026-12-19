@@ -3108,12 +3108,15 @@ fn trans(
                 camera.work.ev.trans = w;
                 return true;
             };
-            w.spline = Spline::new(keys, timer + 1);
+            // `d_ev_camera.cpp:1010`: the spline runs for `mTimer` frames; its step
+            // is `(keyNum-2)/(duration-1)` (`d_spline_path.cpp:11-19`), so the extra
+            // frame shortens the walk.
+            w.spline = Spline::new(keys, timer);
             w.spline.step();
         } else if let Some(points) = feed.floats("BSpPoints") {
             paths.trans = points;
             w.points = paths.trans.len();
-            w.spline = Spline::new(w.points as i32, timer + 1);
+            w.spline = Spline::new(w.points as i32, timer);
             w.spline.step();
             w.curve = -1;
         }
