@@ -5,6 +5,7 @@ use glam::Vec3;
 use super::actor::Actor;
 use super::arrow;
 use super::boomerang;
+use super::chardata::CharTable;
 use super::collision::Collision;
 use super::combat::Combat;
 use super::events::{SimEvent, SimEvents};
@@ -12,7 +13,10 @@ use super::flags::ZoneActors;
 use super::ground;
 use super::hammer;
 use super::hammerhit;
+use super::health::Health;
 use super::hookshot;
+use super::inventory::{Got, slot_of};
+use super::pickup;
 use super::player::Player;
 use super::sea::Sea;
 use super::stream;
@@ -40,6 +44,25 @@ const CUT_LAST: u32 = 6;
 
 const SE_START: u32 = 0x5802;
 const SE_BREAK: u32 = 0x5816;
+
+const ITEM_COUNT: usize = 8;
+const HEART: u8 = 0x00;
+const GREEN_RUPEE: u8 = 0x01;
+const YELLOW_RUPEE: u8 = 0x03;
+const TRIPLE_HEART: u8 = 0x1E;
+const JOY_PENDANT: u8 = 0x1F;
+const SKULL_NECKLACE: u8 = 0x45;
+const BOKOBABA_SEED: u8 = 0x46;
+const GOLDEN_FEATHER: u8 = 0x47;
+const KNIGHTS_CREST: u8 = 0x48;
+const RED_JELLY: u8 = 0x49;
+const GREEN_JELLY: u8 = 0x4A;
+const BLUE_JELLY: u8 = 0x4B;
+const ITEM_SPEED_F: f32 = 10.0;
+const ITEM_SPEED_Y: f32 = 53.0;
+const ITEM_RAND_SPEED_F: f32 = 4.0;
+const ITEM_GRAVITY: f32 = -6.0;
+const SEED: u32 = 0x9E37_79B9;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum At {
@@ -87,6 +110,8 @@ pub struct Iball {
     pub grounded: bool,
     pub played_se: bool,
     pub placed: bool,
+    /// The port's stand-in for `cM_rnd` in the item burst (the sim has no global RNG).
+    pub seed: u32,
 }
 
 impl Iball {
@@ -101,6 +126,7 @@ impl Iball {
             grounded: false,
             played_se: false,
             placed: false,
+            seed: SEED,
         }
     }
 
@@ -174,6 +200,121 @@ impl Iball {
 
     fn swept_reach(&self, from: Vec3, to: Vec3, pos: Vec3, reach: f32) -> bool {
         walk::swept(from, to, self.centre(pos), RADIUS + reach)
+    }
+
+    fn rnd(&mut self) -> f32 {
+        self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        (self.seed >> 8) as f32 / 16777216.0
+    }
+
+    fn rnd_f(&mut self, range: f32) -> f32 {
+        self.rnd() * range
+    }
+
+    fn rnd_fx(&mut self, range: f32) -> f32 {
+        (self.rnd() * 2.0 - 1.0) * range
+    }
+
+    /// `daIball_c::createItem` (`d_a_ib.cpp:3658-3994`): the burst of items an
+    /// alive-ball holds, one per character-table slot.
+    fn create_item(
+        &mut self,
+        actor: &Actor,
+        table: Option<&CharTable>,
+        got: &Got,
+        health: &Health,
+        commands: &mut Commands,
+    ) {
+        let ad_id = (actor.parameters & 0xFFFF) as usize;
+        let bit_no = ((actor.parameters >> 16) & 0xFF) as i32;
+        for slot in 0..ITEM_COUNT {
+            let mut item = table
+                .and_then(|table| Some(table.get_inf(table.item(slot)?, ad_id)))
+                .unwrap_or(0xFF);
+            if limited_item(item) {
+                if matches!(bit_no, -1 | 0x1F | 0xFF) || is_item_for_ib(got, item) {
+                    item = YELLOW_RUPEE;
+                }
+            } else if non_saved_emono(item) {
+                if bit_no != 0 {
+                    item = YELLOW_RUPEE;
+                }
+            }
+            let sign = if self.rnd_fx(1.0) < 0.0 { -1.0 } else { 1.0 };
+            let speed_f = sign * ITEM_SPEED_F + self.rnd_fx(ITEM_RAND_SPEED_F);
+            let angle_y = walk::to_s16(self.rnd_f(f32::from(0x7FFF)));
+            let item = item_no_by_life(item, health);
+            let parameters = u32::from(item);
+            commands.spawn((
+                Actor {
+                    name: pickup::ITEM_ACTORS[0].to_owned(),
+                    parameters,
+                    pos: self.centre(actor.pos),
+                    angle: [0, angle_y, 0],
+                    set_id: 0,
+                    room: actor.room,
+                    ..Default::default()
+                },
+                pickup::Pickup::thrown(
+                    parameters,
+                    speed_f,
+                    ITEM_SPEED_Y + self.rnd_f(10.0),
+                    ITEM_GRAVITY,
+                ),
+            ));
+        }
+    }
+}
+
+/// `isLimitedItem` (`d_item.cpp:2811-2817`): only the blue chu jelly is limited.
+fn limited_item(item: u8) -> bool {
+    item == BLUE_JELLY
+}
+
+/// `isNonSavedEmono` (`d_item.cpp:2819-2828`).
+fn non_saved_emono(item: u8) -> bool {
+    matches!(
+        item,
+        JOY_PENDANT
+            | SKULL_NECKLACE
+            | BOKOBABA_SEED
+            | GOLDEN_FEATHER
+            | KNIGHTS_CREST
+            | RED_JELLY
+            | GREEN_JELLY
+    )
+}
+
+/// `fopAcM_isItemForIb` (`f_op_actor_mng.h:422-431`). The port's obtained bits are
+/// per inventory slot with three bits each, so the item's own bit stands for the
+/// reference's item-table index; the blue jelly's save switch is not modeled.
+fn is_item_for_ib(got: &Got, item: u8) -> bool {
+    if item == BLUE_JELLY {
+        return false;
+    }
+    let bit = match item {
+        0x26 | 0x35 => 1,
+        0x36 => 2,
+        _ => 0,
+    };
+    slot_of(item).is_some_and(|slot| got.has(slot, bit))
+}
+
+/// `getItemNoByLife` (`d_item.cpp:2859-2878`): a full-health player gets a rupee
+/// instead of a heart.
+fn item_no_by_life(item: u8, health: &Health) -> u8 {
+    let max = i32::from(health.max & 0xFC);
+    if max == 0 {
+        return item;
+    }
+    let percent = (100 * i32::from(health.units)) / max;
+    if percent != 100 {
+        return item;
+    }
+    match item {
+        HEART => GREEN_RUPEE,
+        TRIPLE_HEART => YELLOW_RUPEE,
+        other => other,
     }
 }
 
@@ -282,6 +423,9 @@ pub fn is_iball(name: &str) -> bool {
 
 pub fn control(
     watch: Watch<'_, '_>,
+    table: Option<Res<CharTable>>,
+    got: Res<Got>,
+    health: Res<Health>,
     mut zones: ResMut<ZoneActors>,
     mut events: ResMut<SimEvents>,
     mut balls: Query<(Entity, &mut Actor, &mut Iball), Without<Player>>,
@@ -307,6 +451,7 @@ pub fn control(
         ball.check_geo(actor, solid, sea);
         if struck(ball, actor, at, &watch, &player) {
             events.list.push(SimEvent::Se(SE_BREAK));
+            ball.create_item(actor, table.as_deref(), &got, &health, &mut commands);
             gone.push((entity, actor.room, actor.set_id));
         }
     }
