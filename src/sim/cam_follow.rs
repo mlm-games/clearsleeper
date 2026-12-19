@@ -1173,6 +1173,15 @@ pub fn follow(camera: &mut Camera, player: &Player, input: &FollowInput) -> bool
             } else {
                 follow.pitch_lerp += lerp * (CUSHION - follow.pitch_lerp);
             }
+        } else if input.status.check0(player_status::STTS0_UNK2000000)
+            || input.status.check1(player_status::STTS1_UNK10000)
+        {
+            // `d_camera.cpp:3430-3438`: hanging holds the latitude and uses the
+            // slow 0.95 pitch lerp.
+            latitude = before.latitude();
+            follow.pitch_target = latitude.degree();
+            follow.pitch_deg = latitude.degree();
+            follow.pitch_lerp = 0.95;
         } else {
             latitude = before.latitude();
             follow.pitch_target = latitude.degree();
