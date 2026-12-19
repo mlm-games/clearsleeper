@@ -330,13 +330,11 @@ pub fn control(
     };
     driver.live = true;
     driver.msg_no = msg_no;
-    // a different process became the newest one: the live box belongs to the old pid,
-    // so create the new one and remember which pid it is, or the old box finishing
-    // would delete the wrong process
+    // A different process is live: start its phases over. The process lifetime is the
+    // message system's (`fopMsgM_messageSet` never deletes the old process - it
+    // updates it or retires it for SCP/PB, `f_op_msg_mng.cpp:1534-1560`,
+    // `msgproc.rs:714-727`), so the driver only tracks which pid it is drawing.
     if driver.live_pid != pid {
-        if driver.live_pid != super::msgproc::FPC_M_ERROR_PROCESS_ID {
-            procs.delete(driver.live_pid);
-        }
         driver.live_pid = pid;
         driver.phase1 = 0;
         driver.phase2 = 0;
