@@ -160,6 +160,10 @@ pub struct MsgBox {
     auto_send: bool,
     hand_send: bool,
     held: bool,
+    /// A `JMSG` code that arrived while the box was busy: `dMesg_waitProc` only
+    /// rebuilds in state 0 (`d_mesg.cpp:2361-2445`), so the code waits for the next
+    /// idle rebuild instead of resetting the running message.
+    pending: Option<(u32, MsgEntry)>,
     /// Close-anime ticks to the closed state for this message's close. The
     /// timed close (tag 4 through `dMesg_stopProc`) never rewinds the talk
     /// screen's `mTimer`, which the open anime left at 13, so its
@@ -197,6 +201,7 @@ impl Default for MsgBox {
             auto_send: false,
             hand_send: false,
             held: false,
+            pending: None,
             close_target: CLOSE_FRAMES,
         }
     }
@@ -268,6 +273,10 @@ impl MsgBox {
         let Some(entry) = table.entry_at(group, index) else {
             return;
         };
+        if self.active && self.status != MSG_PREPARING {
+            self.pending = Some((code, entry));
+            return;
+        }
         // tww d_mesg.cpp:2369-2440; wwhd JSystem/JMessage/control.cpp:34-47.
         self.open((code & 0xFFFF_0000) | entry.msg_no, Some(entry));
         self.demo = true;
@@ -712,6 +721,15 @@ pub fn control(do_intent: Res<DoIntent>, pad: Res<PadButtons>, mut msg: ResMut<M
     msg.held = do_intent.0;
     if !msg.active {
         return;
+    }
+    // The wait state adopts a code armed while the box was busy (`dMesg_waitProc`,
+    // `d_mesg.cpp:2361-2445`).
+    if msg.status == MSG_PREPARING
+        && let Some((code, entry)) = msg.pending.take()
+    {
+        msg.open((code & 0xFFFF_0000) | entry.msg_no, Some(entry));
+        msg.demo = true;
+        msg.message_code = code;
     }
     // tww d_mesg.cpp:2493-2514,2536-2550; wwhd hd_screen_msg_only2.cpp:242-286.
     let pressed = pressed || (msg.is_demo() && (pad.trig.a || pad.trig.b));
