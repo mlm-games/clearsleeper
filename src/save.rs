@@ -17,7 +17,7 @@ use crate::sim::talk::Dialogue;
 use crate::sim::{
     chest::Chests,
     flags::{Charts, Collect, MemBits},
-    inventory::{Equipped, Got, ItemSelect},
+    inventory::{Equipped, Got, ItemSelect, SmallKeys},
 };
 use crate::{App, assets};
 
@@ -348,7 +348,7 @@ impl App {
                 switches: world.resource::<Switches>().words(),
                 opened,
                 dungeon: world.resource::<MemBits>().byte(),
-                keys: world.resource::<inventory::SmallKeys>().count,
+                keys: world.resource::<SmallKeys>().count,
             },
         );
         if slot != crate::sim::chest::SEA2_STAGE {
@@ -374,7 +374,7 @@ impl App {
             .insert_resource(MemBits::from_byte(saved.dungeon));
         self.sim
             .world
-            .insert_resource(inventory::SmallKeys { count: saved.keys });
+            .insert_resource(SmallKeys { count: saved.keys });
         self.sim.world.insert_resource(Chests {
             opened: saved.opened,
             sea2_opened: other.opened,
