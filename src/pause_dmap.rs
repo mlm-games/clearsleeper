@@ -57,7 +57,7 @@ impl ui::StageFloors for NoFloors {
 }
 
 /// Live facts the ported map needs, gathered from the sim by the caller.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct DMapFacts {
     pub dungeon_item: u8,
     pub player_pos: [f32; 3],
