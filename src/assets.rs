@@ -2220,6 +2220,38 @@ fn stage_floors(data: &[u8]) -> Vec<(f32, u8)> {
     Vec::new()
 }
 
+/// Everything the dungeon map and sea chart read from `stage.dzs`, loaded once per
+/// stage instead of on every frame the pause menu draws.
+#[derive(Clone, Debug, Default)]
+pub struct StageFeed {
+    pub stage_map: Option<crate::ui_menu_dmap::StageMapEntry>,
+    pub floors: Vec<(f32, u8)>,
+    pub treasures: Vec<crate::ui_menu_dmap::TreasureEntry>,
+    pub doors: Vec<crate::ui_menu_dmap::DoorEntry>,
+}
+
+pub fn stage_feed(stage: &str) -> StageFeed {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<String, StageFeed>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(cache) = cache.lock()
+        && let Some(feed) = cache.get(stage)
+    {
+        return feed.clone();
+    }
+    let feed = StageFeed {
+        stage_map: load_stage_map_entry(stage),
+        floors: load_stage_floors(stage),
+        treasures: load_stage_treasures(stage),
+        doors: load_stage_doors(stage),
+    };
+    if let Ok(mut cache) = cache.lock() {
+        cache.insert(stage.to_string(), feed.clone());
+    }
+    feed
+}
+
 fn chunk_entries(data: &[u8], tag: &[u8; 4]) -> Option<(usize, usize)> {
     let count = read_u32(data, 0)? as usize;
     for index in 0..count {

@@ -5851,15 +5851,16 @@ impl App {
                 tbox_bits |= 1 << index;
             }
         }
+        let feed = crate::assets::stage_feed(&self.stage_name);
         let facts = pause_dmap::DMapFacts {
             dungeon_item,
             player_pos,
             visited_room: visited,
             stay_room: -1,
-            stage_map: crate::assets::load_stage_map_entry(&self.stage_name),
-            floors: crate::assets::load_stage_floors(&self.stage_name),
-            treasures: crate::assets::load_stage_treasures(&self.stage_name),
-            doors: crate::assets::load_stage_doors(&self.stage_name),
+            stage_map: feed.stage_map,
+            floors: feed.floors,
+            treasures: feed.treasures,
+            doors: feed.doors,
             tbox_bits,
         };
         let stage = self.dmap.get_or_insert_with(pause_dmap::DMapStage::default);
