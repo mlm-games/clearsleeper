@@ -558,12 +558,19 @@ pub fn control(
             door.back_room
         };
         let room_disp = door_room == 0xFF || loaded.0.contains(&door_room);
+        // `fopAcM_myRoomSearchEnemy(roomNo)` (`d_a_door10.cpp:140`): the door's
+        // own room when it has one, else the stay room.
+        let watch_room = if door_room == 0xFF {
+            room
+        } else {
+            door_room as i8
+        };
         let clear = door.latching()
-            && room >= 0
+            && watch_room >= 0
             && room_disp
             && !actors
                 .iter()
-                .any(|(actor, hp)| hp.is_some() && actor.room == room);
+                .any(|(actor, hp)| hp.is_some() && actor.room == watch_room);
         if clear {
             if door.delay > 0 {
                 door.delay -= 1;
