@@ -62,6 +62,7 @@ pub mod camera;
 pub mod canon;
 pub mod canon2;
 pub mod carry;
+pub mod chardata;
 pub mod chest;
 pub mod chuchu;
 pub mod cleared;

@@ -1931,6 +1931,13 @@ pub fn load_demo_data(stage: &str, name: &str) -> Option<Vec<u8>> {
     }
 }
 
+/// `d_s_logo.cpp:934`'s `/res/ActorDat/ActorDat.bin`, the actor data table.
+pub fn load_char_table() -> Option<crate::sim::chardata::CharTable> {
+    let root = AssetRoot::from_env().ok()?;
+    let bytes = root.read("files/res/ActorDat/ActorDat.bin").ok()?;
+    crate::sim::chardata::CharTable::parse(&bytes)
+}
+
 pub fn load_stage_tables(stage: &str) -> Option<crate::dzs::StageTables> {
     match stage_tables_from_assets(stage) {
         Ok(tables) => Some(tables),

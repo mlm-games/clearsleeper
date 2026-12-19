@@ -494,6 +494,9 @@ impl App {
         // The fresh world drops the message screens bound at startup, so the
         // talk, item and demo windows would have no BLO after a load.
         crate::text::overlay::bind_message_screens(&mut self.sim.world);
+        if let Some(table) = crate::assets::load_char_table() {
+            self.sim.world.insert_resource(table);
+        }
         self.room = None;
         self.room_actors.clear();
         self.room_exits.clear();

@@ -1090,6 +1090,9 @@ impl App {
             quit: quit::Quit::default(),
         };
         text::overlay::bind_message_screens(&mut app.sim.world);
+        if let Some(table) = assets::load_char_table() {
+            app.sim.world.insert_resource(table);
+        }
         #[cfg(not(target_arch = "wasm32"))]
         {
             app.dff = std::env::var_os("CS_DFF").map(|path| j3d::present::load(path.as_ref()));
@@ -1320,6 +1323,9 @@ impl App {
         self.stage_progress.clear();
         self.sim = Sim::new(Duration::from_secs_f64(1.0 / SIM_HZ));
         text::overlay::bind_message_screens(&mut self.sim.world);
+        if let Some(table) = assets::load_char_table() {
+            self.sim.world.insert_resource(table);
+        }
         self.stage = assets::load_stage_tables(stage)
             .map(|tables| tables.with_room_actors(&assets::load_room_actors(stage)));
         // The stage's event-info table names the demo a PLYR row starts, and the new-game boot
