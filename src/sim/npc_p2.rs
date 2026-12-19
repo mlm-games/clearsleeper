@@ -1371,6 +1371,8 @@ impl NpcP2 {
             self.state = STATE_GOALPOS_TO_TALKPOS;
             return;
         }
+        // `d_a_npc_p2.cpp:891`: back on the goal row while walking away.
+        self.attn_index = 0x0;
         let remaining = abs_xz(AIM_GOAL - ctx.pos);
         self.attn_pos = if remaining < AIM_EPS {
             TALK_ATTN
@@ -1683,6 +1685,9 @@ impl NpcP2 {
     }
 
     pub fn execute(&mut self, ctx: &mut Ctx) {
+        // `d_a_npc_p2.cpp:1587`: the frame starts on the goal row; the action may
+        // replace it below.
+        self.attn_index = 0xA9;
         self.play_tex_pattern_anm();
         self.morph.play();
         self.check_order(ctx);
