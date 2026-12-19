@@ -9,8 +9,6 @@ use crate::text::msgdata::MsgLenState;
 use crate::text::msglayout::MsgLayoutState;
 use crate::ui_menu_dmap as ui;
 
-/// A stage with no floor diagram. The port has no `StageFloors` implementation of its own;
-/// the dungeon map still draws its rooms and markers with a single flat floor.
 /// The stage's `FLOR` entries as `(y, floorNo)` (`d_stage.h:296-305`). Floor
 /// numbers are the retail's biased ones (`Floor_1F` is 128, `d_map.cpp:33`).
 struct StageFloorList(Vec<(f32, u8)>);
@@ -51,24 +49,6 @@ impl ui::StageFloors for StageFloorList {
 }
 
 pub const FLOOR_1F: u8 = 128;
-
-struct NoFloors;
-
-impl ui::StageFloors for NoFloors {
-    fn floor_no(&self, _y: f32) -> u8 {
-        0
-    }
-
-    fn floor_no_for_room(&self, _room: i32, _y: f32) -> u8 {
-        0
-    }
-
-    fn top_bottom_floor(&self, highest: &mut u8, lowest: &mut u8) -> bool {
-        *highest = 0;
-        *lowest = 0;
-        false
-    }
-}
 
 /// Live facts the ported map needs, gathered from the sim by the caller.
 #[derive(Clone, Debug, Default)]
