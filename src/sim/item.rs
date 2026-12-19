@@ -226,11 +226,21 @@ fn launch(
 /// HD wwhd/wwhd_src/d/actor/d_a_player_main_04.cpp:3180-3186). Kept separate from
 /// `control` so that system stays within bevy_ecs's system-parameter limit.
 pub fn apply_selection(
-    select: Res<super::inventory::ItemSelect>,
+    mut select: ResMut<super::inventory::ItemSelect>,
     button: Res<super::intent::SelectedButton>,
     equipped: Res<super::inventory::Equipped>,
     mut held: ResMut<Held>,
 ) {
+    // `dComIfGp_setSelectItem` clears an assignment whose slot holds no item
+    // (`tww/include/d/d_com_inf_game.h:2926-2939`); bottles and one-shots empty
+    // their slots at runtime, so a stale entry would otherwise survive and persist.
+    for slot in select.slots.iter_mut() {
+        if *slot != super::inventory::NO_ITEM
+            && equipped.item(usize::from(*slot)) == super::inventory::NO_ITEM
+        {
+            *slot = super::inventory::NO_ITEM;
+        }
+    }
     let selected = select.item(usize::from(button.0), &equipped);
     if selected != super::inventory::NO_ITEM && held.item != selected {
         held.item = selected;
