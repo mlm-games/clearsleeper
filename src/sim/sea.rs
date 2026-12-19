@@ -111,9 +111,16 @@ pub struct Sea {
     anim_counter: i32,
     cur_scale: f32,
     flat: f32,
+    /// `mFlatTarget` / `mFlatInterCounter` (`d_a_sea.cpp:295-312`): the value the
+    /// flatten eases toward and the frames left of a `SetFlat`/`ClrFlat` transition.
+    flat_target: f32,
+    flat_counter: f32,
     origin: Vec2,
     culled: bool,
 }
+
+/// `d_a_sea.cpp:256-270`: a `SetFlat`/`ClrFlat` transition runs 150 frames.
+pub const FLAT_INTER_FRAMES: f32 = 150.0;
 
 impl Sea {
     pub fn new(tables: SeaTables) -> Self {
@@ -124,6 +131,8 @@ impl Sea {
             anim_counter: 0,
             cur_scale: 1.0,
             flat: 0.0,
+            flat_target: 0.0,
+            flat_counter: 0.0,
             origin: Vec2::ZERO,
             culled: true,
         }
@@ -131,7 +140,15 @@ impl Sea {
 
     pub fn execute(&mut self, x: f32, z: f32) {
         let cell = (chart_index(x), chart_index(z));
-        self.flat = flat_target(x, z, cell, &self.tables);
+        // `daSea_packet_c::CalcFlatInter` (`d_a_sea.cpp:295-312`): ease toward the
+        // target over the counter a `SetFlat`/`ClrFlat` set, else take it directly.
+        let target = flat_target(x, z, cell, &self.tables);
+        if self.flat_counter != 0.0 {
+            self.flat += (target - self.flat) / self.flat_counter;
+            self.flat_counter -= 1.0;
+        } else {
+            self.flat = target;
+        }
         self.origin = Vec2::new(x - DRAW_HALF, z - DRAW_HALF);
         self.culled = cull_flag(x, z, cell, &self.tables);
         if self.culled {
@@ -145,6 +162,18 @@ impl Sea {
     /// `mFlatInter` (`d_a_sea.cpp:295-312`): how flat the swell currently is.
     pub fn flat(&self) -> f32 {
         self.flat
+    }
+
+    /// `SetFlat` (`d_a_sea.cpp:256-262`): fully flat, eased over 150 frames.
+    pub fn set_flat(&mut self) {
+        self.flat_target = 1.0;
+        self.flat_counter = FLAT_INTER_FRAMES;
+    }
+
+    /// `ClrFlat` (`d_a_sea.cpp:264-270`): back to the swell, eased.
+    pub fn clear_flat(&mut self) {
+        self.flat_target = 0.0;
+        self.flat_counter = FLAT_INTER_FRAMES;
     }
 
     pub fn height_at(&self, x: f32, z: f32) -> f32 {
