@@ -108,7 +108,6 @@ pub struct Menu {
     pub pause: PauseState,
     /// Name typed on the new-file screen before the game starts (tww d_s_name.cpp:1312-1370).
     pub name_entry: String,
-    pub name_confirm: Rc<Cell<bool>>,
     pub name_slot: usize,
     /// The pad has moved the name cursor to the END cell (`d_s_name.cpp:1327-1342`).
     pub name_end: bool,
@@ -140,7 +139,6 @@ impl Menu {
             settings: Settings::defaults(),
             pause: PauseState::default(),
             name_entry: String::new(),
-            name_confirm: Rc::new(Cell::new(false)),
             name_slot: 0,
             name_end: false,
             fs: crate::ui_file_select::FileSelect::default(),
