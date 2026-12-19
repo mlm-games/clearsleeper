@@ -1945,8 +1945,15 @@ impl App {
             self.pending_file_action = Some(action);
             return;
         }
-        if self.menu.fs.is_select_end() == crate::ui_file_select::SELECT_END_RETURN {
-            self.menu.screen = menus::Screen::Title;
+        match self.menu.fs.is_select_end() {
+            crate::ui_file_select::SELECT_END_RETURN => self.menu.screen = menus::Screen::Title,
+            // `d_s_name.cpp:1258-1284`: a cancelled select (card removed or a failed
+            // erase/copy) closes the screen instead of parking it forever.
+            crate::ui_file_select::SELECT_END_CANCEL => {
+                self.menu.fs.close();
+                self.menu.screen = menus::Screen::Title;
+            }
+            _ => {}
         }
         self.menu
             .revision
