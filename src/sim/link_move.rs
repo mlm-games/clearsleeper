@@ -1667,13 +1667,12 @@ fn slide_land_tick(player: &mut Player, clock: &FrameCtrl, mark: f32) -> Option<
 /// push the stage takes back out of the joint traces. The lie-down itself is a frame-rate question
 /// at `crawl.inc:297-301`, so the crawl start runs its push-out once and hands over.
 fn crawl_tick(player: &mut Player, probe: &Probe, moving: bool) -> Option<(Proc, MoveGap)> {
-    if !probe.crawl_clear(player.pos, player.pos.y) {
-        return Some((Proc::CrawlEnd, MoveGap::Ready));
-    }
-    if moving && probe.slide(player.pos).is_some() {
-        return Some((Proc::CrawlEnd, MoveGap::Ready));
-    }
-    if !probe.crouch_button().unwrap_or(false) {
+    // `crawl.inc:397-420`: the crawl ends once the player can stand again *and* the
+    // button is released, or on a slide face. `crawl_clear` is `checkNotCrawlStand`:
+    // true while a roof is too low to stand.
+    if (!probe.crawl_clear(player.pos, player.pos.y) && !probe.crouch_button().unwrap_or(false))
+        || (moving && probe.slide(player.pos).is_some())
+    {
         return Some((Proc::CrawlEnd, MoveGap::Ready));
     }
     if moving && probe.stick() > STICK_GATE {
