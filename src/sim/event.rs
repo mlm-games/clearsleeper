@@ -759,7 +759,9 @@ fn int_of(value: Value) -> Option<i32> {
     match value {
         Value::Float(number) => Some(number as i32),
         Value::Int(number) => Some(number),
-        Value::Raw(number) => Some(number),
+        // `Raw` is the absent record's value (`value`'s fallbacks); retail's NULL
+        // reaches callers as nothing, never as the raw index.
+        Value::Raw(_) => None,
         Value::Text => None,
     }
 }
@@ -901,7 +903,13 @@ impl EventList {
     }
 
     pub fn value(&self, record: &DataRecord) -> Value {
-        let at = record.index.max(0) as usize;
+        // `dEvent_manager_c::getSubstance` (`d_event_manager.cpp:109-136`) rejects a
+        // record without data: a negative index or an empty substance count is NULL,
+        // not pool entry 0.
+        if record.index < 0 || record.size <= 0 {
+            return Value::Raw(record.index);
+        }
+        let at = record.index as usize;
         match record.kind {
             TYPE_FLOAT => self
                 .floats
