@@ -42,6 +42,7 @@ use super::walk;
 const PATH_TRACK: f32 = 1.0;
 const PATH_TRACK_STEP: f32 = 2.0;
 const PATH_ATTACK_DIST: f32 = 3000.0;
+const PATH_TURN: f32 = 4000.0;
 
 pub const KI_ACTORS: [&str; 2] = ["keeth", "Fkeeth"];
 
@@ -398,7 +399,9 @@ impl Ki {
                         self.point = 1;
                     }
                     self.behaviour = 1;
-                    let point = path
+                    // The reference reads `ppd` after the chain switch (`:892-925`).
+                    let current = paths.get(usize::from(self.path_curr), room).unwrap_or(path);
+                    let point = current
                         .points
                         .get(self.point.max(0) as usize)
                         .copied()
@@ -425,7 +428,11 @@ impl Ki {
         self.goal = self.target;
         self.goal_target = PATH_TRACK;
         self.goal_max = PATH_TRACK_STEP;
-        self.pos_move(actor, false);
+        // `ki_pos_move(i_this, 0)` still turns toward `mPosMove`, with
+        // `m304 * mPosMoveDist` = 4000 as the step (`d_a_ki.cpp:257-267`).
+        self.turn = PATH_TURN;
+        self.goal_ramp = 1.0;
+        self.pos_move(actor, true);
         Self::add_calc_angle_s2(&mut actor.shape_angle[1], actor.angle[1], 1, 0x2000);
         if (player - actor.pos).length() < PATH_ATTACK_DIST {
             self.curr_path_index = 0;
