@@ -195,6 +195,7 @@ pub const FLOORMASTER_MODEL_ENTRY: &str = "fm.bdl";
 pub mod andsw0;
 pub mod andsw2;
 pub mod event_cut;
+pub mod icelift;
 pub mod jpa;
 pub mod jpa_bank;
 pub mod jstudio;
@@ -1053,6 +1054,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if ospbox::is_ospbox(&source.name) {
         world
             .spawn((actor, ospbox::Ospbox::spawn(source.parameters)))
+            .id()
+    } else if icelift::is_icelift(&source.name) {
+        world
+            .spawn((actor, icelift::Icelift::spawn(source.parameters)))
             .id()
     } else if machine::is_machine(&source.name) {
         world
@@ -2384,6 +2389,9 @@ pub fn build(
                         bmdhand::control.in_set(WwSimSet::Execute),
                         agbsw0::control.in_set(WwSimSet::Execute),
                         npc_tc::control.in_set(WwSimSet::Execute),
+                        icelift::control
+                            .in_set(WwSimSet::Execute)
+                            .before(movebox::control),
                         movebox::control.in_set(WwSimSet::Execute),
                         npc_bmsw::control.in_set(WwSimSet::Execute),
                         npc_btsw::control.in_set(WwSimSet::Execute),

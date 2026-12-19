@@ -1968,6 +1968,8 @@ pub struct Platform {
     pub sink: f32,
     pub drive_x: f32,
     pub drive_z: f32,
+    /// The actor that registered the platform, so each rebuilds only its own.
+    pub source: Option<Entity>,
 }
 
 impl Platform {
@@ -2117,6 +2119,7 @@ pub fn control(
             sink: slot.state.buoy_sink,
             drive_x: slot.state.sway_drive_x,
             drive_z: slot.state.sway_drive_z,
+            source: Some(slot.entity),
         })
         .collect();
     // The other actors' platforms join the same ground list.
