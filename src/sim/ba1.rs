@@ -3146,6 +3146,9 @@ pub fn control(
             }
         }
         ba1.execute(actor, &others, &mut ctx);
+        // The talk row follows the action (`d_a_npc_ba1.cpp:187-200,941,994`): the
+        // struct keeps the state's value, the shared Actor carries it.
+        actor.attn_index = ba1.attn_dist_talk as u8;
     }
 }
 
