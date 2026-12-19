@@ -107,6 +107,15 @@ fn dist_row(index: u8) -> DistTbl {
             m_weight_divisor: 2.0,
             m_front_angle_check_bits: 0x0011,
         },
+        0xAD => DistTbl {
+            m_dist_xz_max: 400.0,
+            m_dist_xz_max_release: 400.0,
+            m_dist_xz_angle_adjust: 0.0,
+            m_delta_y_max: 300.0,
+            m_delta_y_min: -300.0,
+            m_weight_divisor: 1.0,
+            m_front_angle_check_bits: 0x0004,
+        },
         0xA7 => DistTbl {
             m_dist_xz_max: 100.0,
             m_dist_xz_max_release: 100.0,

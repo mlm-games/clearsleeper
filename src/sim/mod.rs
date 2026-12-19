@@ -553,6 +553,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
                 "Tt" => 0xAB,
                 "UkB" | "UkB2" | "UkC" | "UkC2" | "UkD" | "UkD2" => 0xA9,
                 "VmcBS" => 0xA7,
+                // `d_a_npc_auction.cpp:442-446`: `mNpcNo` 0 (the only argument any
+                // creator passes here) takes 0xAD, others 0xA9.
+                "Auction" => 0xAD,
                 _ => 5,
             }
         },
