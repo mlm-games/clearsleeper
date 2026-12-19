@@ -6,6 +6,10 @@ use super::flags::{Collect, SYMBOL_DIN};
 /// The two stage strings (`d_stage.cpp:859-860`), both `fpcNm_Ykgr_e`. The actor owns no archive -
 /// it drives the shared `ID_AK_SP_MTDRAGONKAGEROU` projection emitter (`d_a_ykgr.cpp:144`) - so both
 /// placed variants map here.
+/// `l_HIO.m24`/`m20` (`d_a_ykgr.cpp:59`): the near and far distances the rate clamps between.
+const PATH_RATE_MIN: f32 = 500.0;
+const PATH_RATE_MAX: f32 = 1500.0;
+
 pub const YKGR_ACTORS: [&str; 2] = ["YkgrON", "YkgrOFF"];
 
 /// `u8 uVar4 = fopAcM_GetParam(this) >> 0x14 & 0xF` (`d_a_ykgr.cpp:126`).
@@ -130,9 +134,21 @@ impl Ykgr {
     /// `l_HIO.m20` (1500.0f, `:59`) / `l_HIO.m24` (500.0f, `:59`) clamp of `:109-113` and the
     /// `(fVar4 - m24) / (m20 - m24)` normalisation of `:115` - has no input. The proven `0.0f`
     /// return is what `m2D0` chases at `:197`.
-    fn pos_rate(&self) -> f32 {
-        let _ = PATH_NONE;
-        0.0
+    fn pos_rate(&self, player: Vec3, path: Option<&super::path::Path>) -> f32 {
+        let Some(path) = path else {
+            return 0.0;
+        };
+        let mut closest = f32::MAX;
+        for point in &path.points {
+            let delta = player - point.pos;
+            let distance = (delta.x * delta.x + delta.z * delta.z).sqrt();
+            if distance < closest {
+                closest = distance;
+            }
+        }
+        let clamped = closest.clamp(PATH_RATE_MIN, PATH_RATE_MAX);
+        // `(fVar4 - m24) / (m20 - m24)` then `1.0f - fVar4` (`d_a_ykgr.cpp:115-117`).
+        1.0 - (clamped - PATH_RATE_MIN) / (PATH_RATE_MAX - PATH_RATE_MIN)
     }
 
     /// `f32 fVar1 = m2CC * 0.5f + m2D0 * 0.5f` then
@@ -169,11 +185,11 @@ impl Ykgr {
 
     /// `_execute` (`d_a_ykgr.cpp:194-219`): the three `cLib_addCalc2` calls (`:195-197`), the
     /// `fVar1` blend and `YkgrCB.setParam(tmp2)` (`:199-201`, particle work), then the ramp.
-    fn execute(&mut self) {
+    fn execute(&mut self, player: Vec3, path: Option<&super::path::Path>) {
         let target = self.aim_rate;
         add_calc2(&mut self.rate, target);
         add_calc2(&mut self.aim_rate, HIO_M1C);
-        let pos_rate = self.pos_rate();
+        let pos_rate = self.pos_rate(player, path);
         add_calc2(&mut self.dist, pos_rate);
         self.blend();
         self.ramp();
@@ -184,12 +200,21 @@ pub fn is_ykgr(name: &str) -> bool {
     YKGR_ACTORS.contains(&name)
 }
 
-pub fn control(mut hazes: Query<(Entity, &mut Ykgr)>, mut commands: Commands) {
-    for (entity, mut haze) in &mut hazes {
+pub fn control(
+    paths: Option<Res<super::path::StagePaths>>,
+    players: Query<&super::player::Player>,
+    mut hazes: Query<(Entity, &super::actor::Actor, &mut Ykgr)>,
+    mut commands: Commands,
+) {
+    let player = players.iter().next().map_or(Vec3::ZERO, |link| link.pos);
+    for (entity, actor, mut haze) in &mut hazes {
         if haze.refused {
             let _ = commands.entity(entity).despawn();
             continue;
         }
-        haze.execute();
+        let path = paths
+            .as_deref()
+            .and_then(|paths| paths.get(usize::from(haze.path_index), i32::from(actor.room)));
+        haze.execute(player, path);
     }
 }
