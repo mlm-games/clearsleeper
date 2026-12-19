@@ -232,7 +232,8 @@ pub fn control(
                     machine.target = second.pos;
                 }
             }
-            chase_pos(&mut actor.pos, machine.target, actor.speed_f);
+            let speed = actor.speed_f;
+            chase_pos(&mut actor.pos, machine.target, speed);
             if (machine.target - actor.pos).length() < PATH_REACH {
                 next_point(path, &mut machine.point, &mut machine.direction);
                 machine.target = path
