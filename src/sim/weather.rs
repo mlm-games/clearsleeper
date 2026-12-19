@@ -1231,6 +1231,9 @@ pub struct Weather {
 
     /// `mThunderEff` (`0xA30`), and the additive colours its flash drives.
     pub thunder: Thunder,
+    /// `g_env_light.mpEfLights` (`d_kankyo.cpp:2718-2751`): the registered effect
+    /// lights the shell's lighting pass reads.
+    pub ef_lights: [Option<LightInfluence>; EF_LIGHT_MAX],
     pub flash_color: FlashColor,
 
     /// `mWindlineCount` (`0xA28`) and `mbWindlineInitialized` (`0xA24`).
