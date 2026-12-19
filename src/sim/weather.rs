@@ -1725,6 +1725,10 @@ pub fn thunder_move(weather: &mut Weather, frame: &Frame) {
         2 | 12 => {
             add_calc(&mut weather.thunder.flash_timer, 0.0, 0.1, 0.05, 0.001);
             if weather.thunder.flash_timer <= 0.0 {
+                // `d_kankyo_rain.cpp:5969-5974`: the near strike's light is cut.
+                if weather.thunder.state < 10 {
+                    weather.thunder.light_influence.power = 0.0;
+                }
                 weather.thunder.state = 0;
                 if weather.thunder.mode == 0 {
                     weather.thunder.status = 0;
