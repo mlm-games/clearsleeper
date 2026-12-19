@@ -667,7 +667,7 @@ impl MsgBox {
         if kind == 0x01 {
             return Consume::Pause;
         }
-        if kind == CTRL_CAMERA || kind == CTRL_COLOR || (kind == 0 && len == 5) {
+        if kind == CTRL_CAMERA || kind == CTRL_COLOR || (kind == 0 && len == 5 && op == 0) {
             return Consume::Unit;
         }
         match op {
