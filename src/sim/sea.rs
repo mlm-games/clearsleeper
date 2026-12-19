@@ -169,11 +169,6 @@ impl Sea {
         self.advance_counters();
     }
 
-    /// `mFlatInter` (`d_a_sea.cpp:295-312`): how flat the swell currently is.
-    pub fn flat(&self) -> f32 {
-        self.flat
-    }
-
     /// `SetFlat` (`d_a_sea.cpp:234-240`): the boss arena owns the flatten target.
     pub fn set_flat(&mut self) {
         self.flat_forced = true;
