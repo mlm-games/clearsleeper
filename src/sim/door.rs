@@ -181,6 +181,8 @@ pub struct Door {
     pub back_switch: u8,
     pub front_check: u8,
     pub key: bool,
+    /// The key this door's current open already spent (`d_door.cpp:439`).
+    pub spent: bool,
     pub bars: i32,
     pub bars_y: f32,
     pub bars_speed: f32,
@@ -209,6 +211,7 @@ impl Door {
             back_switch: ((parameters >> BACK_SWITCH_SHIFT) & SWITCH_MASK) as u8,
             front_check: 2,
             key: false,
+            spent: false,
             bars: BAR_CLOSED,
             bars_y: 0.0,
             bars_speed: 0.0,
@@ -470,6 +473,7 @@ pub fn control(
     players: Query<&Player>,
     mut cuts: Query<&mut DoorCut>,
     mut flags: ResMut<super::flags::EventFlags>,
+    mut keys: ResMut<super::inventory::SmallKeys>,
 ) {
     let room = stay.0;
     let player = players.iter().next().map(|player| player.pos);
@@ -478,7 +482,7 @@ pub fn control(
         door.front_check = door.facing(room, player, actor.pos, actor.angle[1]);
         door.barrier = door.barrier_value(room >= 0, &switches);
         if let Ok(mut cut) = cuts.get_mut(entity) {
-            drive_cut(&mut *door, &mut cut, &mut switches, &mut flags);
+            drive_cut(&mut *door, &mut cut, &mut switches, &mut flags, &mut keys);
         }
         if !door.makes_stop() {
             advance(&mut door);
@@ -517,6 +521,7 @@ fn drive_cut(
     cut: &mut DoorCut,
     switches: &mut Switches,
     flags: &mut super::flags::EventFlags,
+    keys: &mut super::inventory::SmallKeys,
 ) {
     if !cut.armed {
         return;
@@ -524,6 +529,18 @@ fn drive_cut(
     let bit = door.bit();
     let (open, ..) = door.leaf_motion();
     let done = if cut.opening {
+        // `dDoor_key2_c::keyInit` (`d_door.cpp:439`): a locked door opens only with
+        // a key, and spends exactly one on the open (`d_a_door10.cpp:368` refuses
+        // without one).
+        if door.kind == Kind::Key && door.key_kind() != KEY_BOSS {
+            if keys.count == 0 {
+                return;
+            }
+            if !door.spent {
+                keys.count -= 1;
+                door.spent = true;
+            }
+        }
         door.bars = BAR_OPENED;
         if door.kind == Kind::Slide {
             door.action = Action::SlideOpen;
@@ -537,6 +554,7 @@ fn drive_cut(
             Kind::Shutter => door.bars_y >= BAR_HEIGHT,
         }
     } else {
+        door.spent = false;
         door.bars = BAR_CLOSED;
         if door.kind == Kind::Slide {
             door.action = Action::SlideClose;
