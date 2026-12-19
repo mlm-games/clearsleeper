@@ -119,6 +119,16 @@ impl DMapStage {
         let map_info = facts.stage_map.map(|entry| ui::StageMapInfo {
             entries: vec![entry],
         });
+        if std::env::var_os("CS_CAMDBG").is_some() {
+            use std::sync::atomic::{AtomicBool, Ordering};
+            static SHOWN: AtomicBool = AtomicBool::new(false);
+            if !SHOWN.swap(true, Ordering::Relaxed) {
+                eprintln!(
+                    "[dmapfacts] stage_map={:?} floors={:?} dungeon_item={}",
+                    facts.stage_map, facts.floors, facts.dungeon_item
+                );
+            }
+        }
         let env = ui::MapEnv {
             floors: &floors,
             player_pos: facts.player_pos,
