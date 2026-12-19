@@ -3328,6 +3328,20 @@ pub fn vrkumo_move(weather: &mut Weather, frame: &Frame) {
     if frame.stage == "M_DragB" {
         wind_pow = Vec3::new(-1.0, 0.0, 0.0);
         radius = 300.0;
+    } else if frame.stage_type == STAGE_TYPE_MISC {
+        // `d_kankyo_rain.cpp:3038-3078`: the dome clouds take the tact wind, turned
+        // by the stage's own offset. (The reference also zeroes it when the saved
+        // wind is `-1/-1`, which this port does not carry.)
+        let angle_y = weather
+            .wind
+            .tact_wind_angle_y
+            .wrapping_add(stage_misc_wind(frame.stage));
+        let normal = Vec3::new(
+            scos(weather.wind.tact_wind_angle_x) * scos(angle_y),
+            ssin(weather.wind.tact_wind_angle_x),
+            scos(weather.wind.tact_wind_angle_x) * ssin(angle_y),
+        );
+        wind_pow = normal * 0.6;
     }
     if frame.has_view {
         let sea = if frame.stage == "Siren" && frame.room == 17 {
