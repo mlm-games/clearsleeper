@@ -5857,7 +5857,7 @@ impl App {
             dungeon_item,
             player_pos,
             visited_room: visited,
-            stay_room: -1,
+            stay_room: i32::from(self.sim.world.resource::<sim::door::StayRoom>().0),
             stage_map: feed.stage_map,
             floors: feed.floors,
             treasures: feed.treasures,
