@@ -340,6 +340,8 @@ pub fn control(
         driver.phase2 = 0;
     }
     let Some(archive) = archive else {
+        // Nothing can be drawn without the message archive; do not report live.
+        driver.live = false;
         return;
     };
     let is_two = name == FPC_NM_MSG2;
