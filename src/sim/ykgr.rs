@@ -1,4 +1,5 @@
 use bevy_ecs::prelude::*;
+use glam::Vec3;
 
 use super::area::StageName;
 use super::flags::{Collect, SYMBOL_DIN};

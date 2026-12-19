@@ -34,7 +34,7 @@ impl StagePaths {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Point {
     pub pos: Vec3,
     /// `dPnt::mArg3` (`d_path.h:11`): a keese deletes itself on reaching a point whose value is 6.
