@@ -611,6 +611,9 @@ pub struct NpcP2 {
     pub started: i32,
     /// `m724`, `chkAttention`'s answer.
     pub attn: bool,
+    /// The talk-attention row this frame's action asks for, written into the
+    /// shared `Actor` by `control` (`d_a_npc_p2.cpp` sets it per action).
+    pub attn_index: u8,
     /// `mHasAttention`, raised by `checkOrder` when the talk event is accepted.
     pub has_attention: bool,
     /// `m7C1`, the wide cylinder flag the goal states raise.
@@ -689,6 +692,7 @@ impl NpcP2 {
             started: 0,
             attn: false,
             has_attention: false,
+            attn_index: 5,
             big: false,
             attn_pos: Vec3::ZERO,
             talk_attn: Vec3::ZERO,
@@ -1440,6 +1444,8 @@ impl NpcP2 {
     /// `demo_goal` (`:984-997`).
     fn demo_goal(&mut self, ctx: &mut Ctx) {
         self.big = false;
+        // `d_a_npc_p2.cpp:983`: the goal demo's talk row.
+        self.attn_index = 0xA9;
         if self.end_check(ctx, DEMO_NAMES[3]) {
             ctx.stories.set(EV_0710);
             self.state = STATE_TREASURE_WAIT;
@@ -2706,6 +2712,7 @@ pub fn control(
             }
         } else {
             npc.execute(&mut ctx);
+            actor.attn_index = npc.attn_index;
         }
         actor.pos = ctx.pos;
         actor.angle[1] = ctx.angle;
