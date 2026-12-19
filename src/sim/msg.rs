@@ -724,7 +724,8 @@ pub fn control(do_intent: Res<DoIntent>, pad: Res<PadButtons>, mut msg: ResMut<M
     }
     // The wait state adopts a code armed while the box was busy (`dMesg_waitProc`,
     // `d_mesg.cpp:2361-2445`).
-    if msg.status == MSG_PREPARING
+    // The wait state is the idle one: preparing, or a closed box still held.
+    if matches!(msg.status, MSG_PREPARING | MSG_BOX_CLOSED)
         && let Some((code, entry)) = msg.pending.take()
     {
         msg.open((code & 0xFFFF_0000) | entry.msg_no, Some(&entry));
