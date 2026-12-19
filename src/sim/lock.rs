@@ -80,6 +80,15 @@ const ROW: DistTbl = DistTbl {
 fn dist_row(index: u8) -> DistTbl {
     // Rows from `dAttention_c::dist_table` (`tww/src/d/d_att_dist.cpp:9`).
     match index {
+        0x5B => DistTbl {
+            m_dist_xz_max: 300.0,
+            m_dist_xz_max_release: 300.0,
+            m_dist_xz_angle_adjust: 0.0,
+            m_delta_y_max: 300.0,
+            m_delta_y_min: -300.0,
+            m_weight_divisor: 1.0,
+            m_front_angle_check_bits: 0x0024,
+        },
         0xA7 => DistTbl {
             m_dist_xz_max: 100.0,
             m_dist_xz_max_release: 100.0,
