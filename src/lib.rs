@@ -1974,7 +1974,13 @@ impl App {
                                     .resource::<sim::flags::StoryBits>()
                                     .test(0x3510)
                             {
-                                self.open_new_slot(slot);
+                                // `d_s_name.cpp:1291-1301`: an extra file goes
+                                // through name entry too, prefilled with the card's
+                                // player name, before the opening scene.
+                                self.menu.name_entry = saved.name.clone();
+                                self.menu.name_slot = slot;
+                                self.menu.name_end = false;
+                                self.menu.screen = menus::Screen::NameEntry;
                             } else {
                                 self.menu.screen = menus::Screen::Playing;
                                 self.order_start_event();
