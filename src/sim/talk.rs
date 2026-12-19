@@ -397,7 +397,14 @@ pub fn control(
                     vanish(&mut talk, &mut stories, &mut order_flags);
                 }
             }
-        } else if health.units > 0 {
+        } else if health.units > 0
+            && !active
+                .running
+                .iter()
+                .any(|running| running.stage == super::event::Stage::Play)
+        {
+            // A running event owns the pad (`dEvt_control_c`): no new talk opens
+            // during a demo, which would otherwise replace its message box.
             let Some(player) = players.iter().next() else {
                 return;
             };
