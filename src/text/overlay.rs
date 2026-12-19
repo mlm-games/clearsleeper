@@ -25,6 +25,7 @@ struct MessageScreens {
     demo: Option<Assets>,
     talk: Option<Assets>,
     item: Option<Assets>,
+    tact: Option<Assets>,
 }
 
 pub struct Overlay {
@@ -133,7 +134,12 @@ pub fn render(world: &mut World, width: usize, height: usize) -> Overlay {
                 }
                 // Type 1 is the talk window with item-style value init
                 // (`d_mesg.cpp:2396-2401`), so it draws like any talk box.
-                5 | 0xE => {}
+                0xE => {
+                    if let Some(assets) = screens.and_then(|screens| screens.tact.as_ref()) {
+                        draw_tact(&mut canvas, &mut fonts, assets, one);
+                    }
+                }
+                5 => {}
                 _ => {
                     if let Some(assets) = screens.and_then(|screens| screens.talk.as_ref()) {
                         draw_talk(&mut canvas, &mut fonts, assets, one);
@@ -387,6 +393,36 @@ fn draw_item_box(
             f32::from(icon.now_alpha) / 255.0,
         );
     }
+    for pane in one.m0544.iter().rev().filter(|pane| pane.is_visible()) {
+        let mut text = pane.text.clone();
+        let string = text.get_string().to_vec();
+        draw_box(
+            canvas,
+            fonts,
+            &mut text,
+            &string,
+            pane.state.pane.glb_bounds(),
+            pane.state.now_alpha,
+        );
+    }
+}
+
+/// The conducting window (`dMsg_screenDataSetTact`, `d_msg.cpp`): the tact frame
+/// and the four text panes the box bound from `hukidashi_14.blo`.
+fn draw_tact(
+    canvas: &mut Canvas,
+    fonts: &mut FontBank,
+    assets: &Assets,
+    one: &super::msgbox1::Msg1Box,
+) {
+    let tag = if one.tact_alt_hidden { "m142" } else { "m141" };
+    talk_picture(
+        canvas,
+        assets,
+        tag,
+        &one.m049c,
+        Some([one.frame_black, one.frame_white]),
+    );
     for pane in one.m0544.iter().rev().filter(|pane| pane.is_visible()) {
         let mut text = pane.text.clone();
         let string = text.get_string().to_vec();
@@ -681,6 +717,7 @@ pub fn bind_message_screens(world: &mut bevy_ecs::prelude::World) {
         "hukidashi_d00.blo",
     );
     let talk = Assets::load_from(&root, "files/res/Msg/msgres.arc", None, "hukidashi_00.blo");
+    let tact = Assets::load_from(&root, "files/res/Msg/msgres.arc", None, "hukidashi_14.blo");
     let item = Assets::load_from(&root, "files/res/Msg/msgres.arc", None, "hukidashi_09.blo").map(
         |mut assets| {
             // `d_mesg.cpp:1902-1903` reads the item icon from the mounted
@@ -733,6 +770,18 @@ pub fn bind_message_screens(world: &mut bevy_ecs::prelude::World) {
                 ..driver.screen.msg1
             };
         }
+        if let Some(tact) = &tact {
+            let screen = &tact.screen;
+            // `dMsg_screenDataSetTact`: the two frames by message range, and the
+            // text panes that go with each.
+            let mut msg1 = driver.screen.msg1;
+            msg1.tact_frame = pane_setup(screen, "m142");
+            msg1.tact_text = ["t142", "r142", "k142", "b142"].map(|tag| pane_setup(screen, tag));
+            msg1.tact_frame_alt = pane_setup(screen, "m141");
+            msg1.tact_text_alt =
+                ["t141", "r141", "k141", "b141"].map(|tag| pane_setup(screen, tag));
+            driver.screen.msg1 = msg1;
+        }
         if let Some(item) = &item {
             let screen = &item.screen;
             driver.screen.msg1_item = super::msgbox1::Msg1Screen {
@@ -749,7 +798,12 @@ pub fn bind_message_screens(world: &mut bevy_ecs::prelude::World) {
             };
         }
     }
-    world.insert_resource(MessageScreens { demo, talk, item });
+    world.insert_resource(MessageScreens {
+        demo,
+        talk,
+        item,
+        tact,
+    });
 }
 
 /// The item window's ten picture panes in `dMesg_screenDataItem_c`'s order
