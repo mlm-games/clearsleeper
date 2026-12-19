@@ -684,6 +684,10 @@ impl Default for Follow {
 pub struct FollowInput<'a> {
     pub main: Vec2,
     pub status: &'a PlayerStatus,
+    /// `mViewCache.mDirection` as `bumpCheck` last left it: the last step's
+    /// post-collision direction, which `followCamera` reads before this step's
+    /// bump pass runs (`d_camera.cpp:849` after `:2843`).
+    pub direction: SGlobe,
 }
 
 /// The player's `mHeight`, which the create handler writes once and nothing else touches, so
@@ -938,7 +942,8 @@ pub fn follow(camera: &mut Camera, player: &Player, input: &FollowInput) -> bool
         follow.radius_far = radius_far;
         follow.side_lock = 0;
         follow.charge_frames = 0;
-        follow.pitch_deg = cache.direction.latitude().degree();
+        // `d_camera.cpp:3022`: the pitch seeds from the post-collision direction.
+        follow.pitch_deg = input.direction.latitude().degree();
         follow.pitch_target = follow.pitch_deg;
         follow.target = cache.center;
         follow.eye = cache.eye;

@@ -569,6 +569,7 @@ pub fn track(
         camera.set_style(cam_type, 0);
     }
     camera.ground_pass(player, solid.as_deref(), &status, PLAYER_HEIGHT);
+    let bump_direction = camera.bump.direction;
     camera.run_engine(
         player,
         room.as_deref(),
@@ -576,6 +577,7 @@ pub fn track(
             follow: FollowInput {
                 main: main.axis,
                 status: &status,
+                direction: bump_direction,
             },
             cstick: sub.axis,
             collision: solid.as_deref(),
