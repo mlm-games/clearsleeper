@@ -230,6 +230,9 @@ pub struct App {
     start_layer: i8,
     room_tick: u64,
     room_actors: Vec<Entity>,
+    /// Room actors a resource still holds: kept so the install can re-check them
+    /// instead of dropping them from tracking (`d_stage.cpp:184-231`).
+    held_room_actors: Vec<Entity>,
     save_dir: PathBuf,
     name: String,
     menu_prev: HashSet<PhysicalKey>,
@@ -1044,6 +1047,7 @@ impl App {
             start_layer: sim::transition::LAYER_NONE,
             room_tick: 0,
             room_actors: Vec::new(),
+            held_room_actors: Vec::new(),
             save_dir: save::slots_dir(),
             name: save::DEFAULT_NAME.to_string(),
             menu_prev: HashSet::new(),
@@ -1353,6 +1357,7 @@ impl App {
         self.sim.world.insert_resource(sim::door::StayRoom(-1));
         self.room_tick = 0;
         self.room_actors.clear();
+        self.held_room_actors.clear();
         let area = self.sim.world.resource::<sim::area::Area>();
         let spawn = area.spawn;
         let spawn_yaw = area.yaw;
@@ -6226,6 +6231,7 @@ impl App {
             rooms.first().map_or(-1, |room| *room as i8),
         ));
         self.room_actors.clear();
+        self.held_room_actors.clear();
         sim::transition::carry_zone_actors(
             &mut *self.sim.world.resource_mut::<sim::flags::ZoneActors>(),
             same_stage,
@@ -6370,13 +6376,18 @@ impl App {
     }
 
     fn install_room_actors(&mut self, actors: Vec<dzs::StageActor>) {
-        for entity in std::mem::take(&mut self.room_actors) {
+        let carried: Vec<Entity> = std::mem::take(&mut self.room_actors)
+            .into_iter()
+            .chain(std::mem::take(&mut self.held_room_actors))
+            .collect();
+        for entity in carried {
             let world = &mut self.sim.world;
             if world
                 .resource_entities()
                 .iter()
                 .any(|(_, held)| held == entity)
             {
+                self.held_room_actors.push(entity);
                 continue;
             }
             if world.entities().contains(entity) {
