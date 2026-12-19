@@ -2695,6 +2695,7 @@ pub fn control(
             clear_count,
             archive,
         };
+        let mut timer = timers.iter_mut().next();
         let mut ctx = Ctx {
             entity,
             parameters: actor.parameters,
@@ -2720,7 +2721,7 @@ pub fn control(
             flags: &mut world.flags,
             collision: collision.as_deref(),
             targets: &targets,
-            timer: timers.iter_mut().next().as_deref_mut(),
+            timer: timer.as_deref_mut(),
         };
         if !npc.entered {
             npc.entered = true;
