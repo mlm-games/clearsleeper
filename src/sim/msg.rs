@@ -274,7 +274,7 @@ impl MsgBox {
             return;
         };
         if self.active && self.status != MSG_PREPARING {
-            self.pending = Some((code, entry));
+            self.pending = Some((code, entry.clone()));
             return;
         }
         // tww d_mesg.cpp:2369-2440; wwhd JSystem/JMessage/control.cpp:34-47.
@@ -727,7 +727,7 @@ pub fn control(do_intent: Res<DoIntent>, pad: Res<PadButtons>, mut msg: ResMut<M
     if msg.status == MSG_PREPARING
         && let Some((code, entry)) = msg.pending.take()
     {
-        msg.open((code & 0xFFFF_0000) | entry.msg_no, Some(entry));
+        msg.open((code & 0xFFFF_0000) | entry.msg_no, Some(&entry));
         msg.demo = true;
         msg.message_code = code;
     }
