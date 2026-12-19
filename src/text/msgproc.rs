@@ -464,10 +464,17 @@ impl MsgProcs {
     pub fn spawn(&mut self, name: u16, append: MsgAppend) -> u32 {
         let pid = self.next_pid;
         self.next_pid = self.next_pid.wrapping_add(1);
+        // The process carries its message number, not only the append parameters
+        // (`f_op_msg_mng.cpp:1534-1560` stores it on the process).
+        let msg_no = match &append {
+            MsgAppend::Class(params) => params.m_msg_no,
+            _ => 0,
+        };
         self.procs.push(MsgProc {
             pid,
             name,
             append,
+            msg_no,
             ..MsgProc::default()
         });
         pid
