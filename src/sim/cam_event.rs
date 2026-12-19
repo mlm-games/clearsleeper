@@ -3191,15 +3191,14 @@ fn trans(
     done
 }
 
-/// `d2DBSplinePath::Calc` over the three built-in tables, `sibling d_ev_camera.cpp:955-957`, and
-/// over the cut's own `BSpPoints` when `index` is `-1`, `sibling d_ev_camera.cpp:1024`.
+/// The uniform transition's curve, `d_ev_camera.cpp:994`: every non-zero `BSpCurve`
+/// number walks the same four-point ramp.
+const BSP_CURVE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+
+/// `d2DBSplinePath::Calc` over the built-in ramp, `d_ev_camera.cpp:955-957`, and over the
+/// cut's own `BSpPoints` when `index` is `-1`, `d_ev_camera.cpp:1024`.
 fn curve(w: &Trans, index: i32, own: &[f32]) -> f32 {
-    let table: &[f32] = match index {
-        -1 => own,
-        1 => &BSP_CURVE_A,
-        2 => &BSP_CURVE_B,
-        _ => &BSP_CURVE_C,
-    };
+    let table: &[f32] = if index == -1 { own } else { &BSP_CURVE };
     w.spline.calc(table).unwrap_or(0.0)
 }
 
