@@ -1681,9 +1681,12 @@ impl App {
                 } else if key == PhysicalKey::Enter || key == PhysicalKey::Space {
                     let name = self.menu.name_entry.clone();
                     let slot = self.menu.name_slot;
-                    if !name.is_empty() {
-                        self.name = name;
+                    // `d_name.cpp:1098-1105`: an empty name is not accepted, rather
+                    // than silently keeping the previous file's name.
+                    if name.is_empty() {
+                        continue;
                     }
+                    self.name = name;
                     self.sim
                         .world
                         .resource_mut::<text::driver::TextDriver>()
