@@ -378,7 +378,11 @@ impl Camera {
         self.bump.floor = floor;
         self.bump.on_floor = player.pos.y - head_ground <= self.bump.chk.floor_margin;
 
-        if self.bump.on_floor {
+        // `d_camera.cpp:3156-3162`: the placement ramp resets on the floor and
+        // while swimming, but not while hanging.
+        if (self.bump.on_floor || status.check0(player_status::STTS0_SWIM))
+            && !status.check0(player_status::STTS0_UNK200)
+        {
             self.follow.ramp = -1;
             self.follow.ramp_ratio = 0.0;
         }
