@@ -37,6 +37,12 @@ use super::walk;
 
 /// `d_stage.cpp:779-780`: both names bind to `fpcNm_KI_e`, the profile of
 /// `d_a_ki.cpp:1514-1529`. The archive is `"Ki"` (`:1372`).
+/// `ki_path_move`'s own tuning (`d_a_ki.cpp:934-940`): the track speed and the
+/// distance that breaks the keese off to attack.
+const PATH_TRACK: f32 = 1.0;
+const PATH_TRACK_STEP: f32 = 2.0;
+const PATH_ATTACK_DIST: f32 = 3000.0;
+
 pub const KI_ACTORS: [&str; 2] = ["keeth", "Fkeeth"];
 
 /// `ki_class::Action_e` (`d_a_ki.h:15-23`) with every numeric value.
@@ -138,6 +144,19 @@ pub struct Ki {
     action: u8,
     /// `mBehaviorType` (`d_a_ki.h:36`), an `s8` in retail.
     behaviour: i8,
+    /// `mKiPathIndex` (`d_a_ki.cpp:1382`): the room path the actor asks for.
+    pub path_index: u8,
+    /// `mCurrKiPathIndex` (`:1414`): nonzero while the path drives the keese.
+    pub curr_path_index: u8,
+    /// The path currently followed, which `dPath::m_nextID` can move on.
+    pub path_curr: u16,
+    /// `m2D6`/`m2D7`: the point and direction along the path.
+    pub point: i8,
+    pub direction: i8,
+    /// `mPosMove` (`:919-925`): the point the keese flies to.
+    pub target: Vec3,
+    /// The port's stand-in for `cM_rnd` in the path's jitter.
+    pub seed: u32,
     /// `mParameters` (`d_a_ki.h:29`), the `u8` action seed.
     parameters: u8,
     /// `m2CF` (`d_a_ki.h:32`), the raw standby switch number.
@@ -200,6 +219,7 @@ impl Ki {
     /// refusal is carried on the component and dropped on the first tick rather than being hidden
     /// in the return type, per RULE 6b.
     pub fn spawn(parameters: u32, pos: Vec3) -> Self {
+        let path_index = (parameters >> 16) as u8;
         let raw = parameters as u8;
         let parameters = if raw == PARAM_NONE { 0 } else { raw };
         let whole = u32::from(parameters);
@@ -210,6 +230,13 @@ impl Ki {
             action: parameters,
             // `fopAcM_ct` (`:1370`) leaves `mBehaviorType` at 0.
             behaviour: 0,
+            path_index,
+            curr_path_index: 0,
+            path_curr: u16::from(path_index),
+            point: 1,
+            direction: 1,
+            target: Vec3::ZERO,
+            seed: 0x1234_5678,
             parameters,
             switch_raw,
             // `if (i_this->m2CF != 0xFF) i_this->m2D4 = i_this->m2CF + 1;` (`:1418-1420`)
@@ -330,6 +357,80 @@ impl Ki {
                 let _ = (delta.x * delta.x + delta.z * delta.z).sqrt() < self.reach;
             }
             _ => {}
+        }
+    }
+
+    fn rnd_fx(&mut self, range: f32) -> f32 {
+        self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        let unit = (self.seed >> 8) as f32 / 16777216.0;
+        (unit * 2.0 - 1.0) * range
+    }
+
+    /// `ki_path_move` (`d_a_ki.cpp:876-953`): the keese walks its room path point
+    /// by point, chaining to `m_nextID` at the end, and breaks off to attack the
+    /// player when close.
+    fn path_move(
+        &mut self,
+        actor: &mut Actor,
+        player: Vec3,
+        paths: Option<&super::path::StagePaths>,
+    ) {
+        let Some(paths) = paths else {
+            return;
+        };
+        let room = i32::from(actor.room);
+        if let Some(path) = paths.get(usize::from(self.path_curr), room) {
+            match self.behaviour {
+                0 => {
+                    self.point = self.point.wrapping_add(self.direction);
+                    if self.point >= path.points.len() as i8 {
+                        if path.closed {
+                            self.point = 0;
+                        } else {
+                            self.direction = -1;
+                            self.point = path.points.len() as i8 - 2;
+                        }
+                        if path.next_id != 0xFFFF {
+                            self.path_curr = path.next_id;
+                        }
+                    } else if self.point < 0 {
+                        self.direction = 1;
+                        self.point = 1;
+                    }
+                    self.behaviour = 1;
+                    let point = path
+                        .points
+                        .get(self.point.max(0) as usize)
+                        .copied()
+                        .unwrap_or_default();
+                    let jitter =
+                        Vec3::new(self.rnd_fx(150.0), self.rnd_fx(150.0), self.rnd_fx(150.0));
+                    self.target = point.pos + jitter;
+                }
+                1 => {
+                    if (self.target - actor.pos).length() < 200.0 {
+                        self.behaviour = 0;
+                        if path
+                            .points
+                            .get(self.point.max(0) as usize)
+                            .is_some_and(|point| point.arg3 == 6)
+                        {
+                            self.burning = true;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.goal = self.target;
+        self.goal_target = PATH_TRACK;
+        self.goal_max = PATH_TRACK_STEP;
+        self.pos_move(actor, false);
+        Self::add_calc_angle_s2(&mut actor.shape_angle[1], actor.angle[1], 1, 0x2000);
+        if (player - actor.pos).length() < PATH_ATTACK_DIST {
+            self.curr_path_index = 0;
+            self.action = ACT_ATTACK_MOVE_INDEX;
+            self.behaviour = 0;
         }
     }
 
@@ -539,6 +640,7 @@ impl Ki {
         roster: &[(u8, i8)],
         hp: i32,
         se: &mut Vec<u32>,
+        paths: Option<&super::path::StagePaths>,
     ) -> bool {
         // `if (i_this->m2D4 != 0) { if (isSwitch(m2D4 - 1, room)) { m2D4 = 0;
         // speedF = l_kiHIO.m28; ... } else { ...; return TRUE; } }` (`:973-984`). `m2D4 - 1` is
@@ -585,18 +687,27 @@ impl Ki {
             se.push(SE_DAMAGE);
         }
         self.seen_hp = hp;
-        // The action dispatch (`:1020-1036`). `mCurrKiPathIndex != 0` (`ki_path_move`) is
-        // unreachable: `create` only sets it when a path resolved (`:1414`).
-        match self.action {
-            ACT_WAIT_MOVE => self.wait_move(actor.pos, player),
-            ACT_FLY_MOVE => self.fly_move(actor, player),
-            ACT_FIRE_SET_MOVE => self.fire_set_move(actor),
-            ACT_ATTACK_MOVE | ACT_ATTACK_MOVE_INDEX => {
-                self.attack_move(actor, player, Self::fighting(roster), se)
+        // The action dispatch (`:1020-1036`): the path runs after the attack move
+        // and before the rest. Damage and failure keep the box so a hit always lands.
+        if self.curr_path_index != 0
+            && !matches!(
+                self.action,
+                ACT_ATTACK_MOVE | ACT_DAMAGE_MOVE | ACT_FAIL_MOVE
+            )
+        {
+            self.path_move(actor, player, paths);
+        } else {
+            match self.action {
+                ACT_WAIT_MOVE => self.wait_move(actor.pos, player),
+                ACT_FLY_MOVE => self.fly_move(actor, player),
+                ACT_FIRE_SET_MOVE => self.fire_set_move(actor),
+                ACT_ATTACK_MOVE | ACT_ATTACK_MOVE_INDEX => {
+                    self.attack_move(actor, player, Self::fighting(roster), se)
+                }
+                ACT_DAMAGE_MOVE => self.damage_move(hp > 0),
+                ACT_FAIL_MOVE => return true,
+                _ => {}
             }
-            ACT_DAMAGE_MOVE => self.damage_move(hp > 0),
-            ACT_FAIL_MOVE => return true,
-            _ => {}
         }
         // `if (i_this->mDamageType != 0) { ...; if (mAction != ACT_FAIL_MOVE_e) { particle;
         // fopAcM_seStart(&actor, JA_SE_OBJ_TORCH_BURNING, 0); } }` (`:1040-1046`).
@@ -624,6 +735,7 @@ pub fn is_ki(name: &str) -> bool {
 
 pub fn control(
     collision: Option<Res<Collision>>,
+    paths: Option<Res<super::path::StagePaths>>,
     switches: Res<Switches>,
     players: Query<&Player>,
     mut health: ResMut<Health>,
@@ -651,8 +763,17 @@ pub fn control(
         // `daKi_Create` returned `cPhs_ERROR_e` during Create, so `f_pc_create_req.cpp:106-108`
         // cancelled the process before Execute ever ran.
         if ki.refused {
-            spent.push(entity);
-            continue;
+            // `d_a_ki.cpp:1409-1415`: the path decides whether the keese exists.
+            let resolved = paths
+                .as_deref()
+                .and_then(|paths| paths.get(usize::from(ki.path_index), i32::from(actor.room)))
+                .is_some();
+            if !resolved {
+                spent.push(entity);
+                continue;
+            }
+            ki.refused = false;
+            ki.curr_path_index = ki.path_index.wrapping_add(1);
         }
         if ki.execute(
             actor,
@@ -662,6 +783,7 @@ pub fn control(
             &roster,
             hit_points.0,
             &mut se,
+            paths.as_deref(),
         ) {
             spent.push(entity);
             continue;

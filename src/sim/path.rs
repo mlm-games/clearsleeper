@@ -34,12 +34,19 @@ impl StagePaths {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Point {
+    pub pos: Vec3,
+    /// `dPnt::mArg3` (`d_path.h:11`): a keese deletes itself on reaching a point whose value is 6.
+    pub arg3: u8,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Path {
     /// `dPath::m_closed & 1` (`d_path.h:25`).
     pub closed: bool,
     pub next_id: u16,
-    pub points: Vec<Vec3>,
+    pub points: Vec<Point>,
 }
 
 impl RoomPaths {
@@ -65,12 +72,15 @@ impl RoomPaths {
                     if slot >= point_count {
                         return None;
                     }
-                    let base = points_at + slot * POINT_LEN + 4;
-                    Some(Vec3::new(
-                        read_f32(bytes, base)?,
-                        read_f32(bytes, base + 4)?,
-                        read_f32(bytes, base + 8)?,
-                    ))
+                    let base = points_at + slot * POINT_LEN;
+                    Some(Point {
+                        arg3: *bytes.get(base + 3)?,
+                        pos: Vec3::new(
+                            read_f32(bytes, base + 4)?,
+                            read_f32(bytes, base + 8)?,
+                            read_f32(bytes, base + 12)?,
+                        ),
+                    })
                 })
                 .collect();
             paths.push(Path {
