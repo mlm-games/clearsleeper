@@ -1956,6 +1956,11 @@ impl Movebox {
     }
 }
 
+/// Platforms actors outside `Movebox` register for the ground check: their own
+/// systems rebuild the list every frame and this one reads it after the boxes.
+#[derive(Resource, Debug, Default, Clone)]
+pub struct ExtraPlatforms(pub Vec<Platform>);
+
 #[derive(Clone, Copy)]
 pub struct Platform {
     pub pos: Vec3,
@@ -2075,6 +2080,7 @@ fn ride_player((actor, _): (Entity, Face), slots: &[Slot], platforms: &mut [Plat
 
 pub fn control(
     mut watch: Watch<'_, '_>,
+    extra: Res<ExtraPlatforms>,
     mut switches: ResMut<Switches>,
     mut events: ResMut<SimEvents>,
     mut boxes: Query<(Entity, &mut Actor, &mut Movebox), Without<Player>>,
@@ -2113,6 +2119,8 @@ pub fn control(
             drive_z: slot.state.sway_drive_z,
         })
         .collect();
+    // The other actors' platforms join the same ground list.
+    platforms.extend(extra.0.iter().copied());
     let mut spawns: Vec<Spawn> = Vec::new();
     let mut broken: Vec<Entity> = Vec::new();
     let mut vanished: Vec<Entity> = Vec::new();

@@ -1913,6 +1913,8 @@ pub fn build(
     sim.world
         .insert_resource(crate::text::msgbox1::Msg1Box::default());
     sim.world.insert_resource(talk::Dialogue::default());
+    sim.world
+        .insert_resource(movebox::ExtraPlatforms::default());
     sim.world.insert_resource(flags::EventFlags::default());
     sim.world.insert_resource(flags::Collect::default());
     sim.world.insert_resource(flags::MemBits::default());
