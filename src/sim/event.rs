@@ -592,7 +592,13 @@ impl ActiveEvent {
         if list.event(index).is_none() {
             return false;
         }
-        self.running.retain(|running| running.index != index);
+        // `dEvt_control_c::order` keeps a running event's state: an ordered event
+        // stays ordered, and a playing one restarts only through `startProc`
+        // (`d_event.cpp:37-79`). Resetting the run here would drop its staff progress
+        // and the one-frame `requested` hold.
+        if self.running.iter().any(|running| running.index == index) {
+            return true;
+        }
         let position = self
             .running
             .partition_point(|running| running.index < index);
