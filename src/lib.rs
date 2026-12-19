@@ -2291,7 +2291,7 @@ impl App {
         let equipped = *self.sim.world.resource::<sim::inventory::Equipped>();
         let facts = hud_widgets::HudFacts {
             rupees,
-            keys: 0,
+            keys: i32::from(self.sim.world.resource::<sim::inventory::SmallKeys>().count),
             events,
             equip: (0..sim::inventory::SLOT_COUNT)
                 .map(|slot| equipped.item(slot))

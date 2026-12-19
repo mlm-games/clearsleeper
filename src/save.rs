@@ -140,6 +140,9 @@ pub struct StageProgress {
     pub switches: [u32; 4],
     pub opened: [bool; 32],
     pub dungeon: u8,
+    /// `dSv_memBit_c::mKeyNum` (`tww/include/d/d_save.h:675`); older saves default it.
+    #[serde(default)]
+    pub keys: u8,
 }
 
 impl SaveGame {
@@ -345,6 +348,7 @@ impl App {
                 switches: world.resource::<Switches>().words(),
                 opened,
                 dungeon: world.resource::<MemBits>().byte(),
+                keys: world.resource::<inventory::SmallKeys>().count,
             },
         );
         if slot != crate::sim::chest::SEA2_STAGE {
@@ -368,6 +372,9 @@ impl App {
         self.sim
             .world
             .insert_resource(MemBits::from_byte(saved.dungeon));
+        self.sim
+            .world
+            .insert_resource(inventory::SmallKeys { count: saved.keys });
         self.sim.world.insert_resource(Chests {
             opened: saved.opened,
             sea2_opened: other.opened,

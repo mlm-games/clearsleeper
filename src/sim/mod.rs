@@ -1961,6 +1961,7 @@ pub fn build(
     sim.world.insert_resource(event::ItemGets::default());
     sim.world.insert_resource(inventory::Equipped::default());
     sim.world.insert_resource(inventory::ItemSelect::default());
+    sim.world.insert_resource(inventory::SmallKeys::default());
     sim.world.insert_resource(inventory::Got::default());
     sim.world.insert_resource(clock::Clock::default());
     sim.world.insert_resource(schedule::Schedule::from_header(

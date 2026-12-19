@@ -73,6 +73,14 @@ impl Default for ItemSelect {
     }
 }
 
+/// The current stage's small keys - `dSv_memBit_c::mKeyNum` (`tww/include/d/d_save.h:675`).
+#[derive(
+    Resource, Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize,
+)]
+pub struct SmallKeys {
+    pub count: u8,
+}
+
 impl ItemSelect {
     pub fn assign(&mut self, button: usize, slot: u8) {
         if let Some(entry) = self.slots.get_mut(button) {
