@@ -11,14 +11,18 @@ use crate::ui_menu_dmap as ui;
 
 /// A stage with no floor diagram. The port has no `StageFloors` implementation of its own;
 /// the dungeon map still draws its rooms and markers with a single flat floor.
-struct StageFloorList(Vec<f32>);
+/// The stage's `FLOR` entries as `(y, floorNo)` (`d_stage.h:296-305`). Floor
+/// numbers are the retail's biased ones (`Floor_1F` is 128, `d_map.cpp:33`).
+struct StageFloorList(Vec<(f32, u8)>);
 
 impl ui::StageFloors for StageFloorList {
     fn floor_no(&self, y: f32) -> u8 {
-        let mut no = 0u8;
-        for (index, floor) in self.0.iter().enumerate() {
-            if y + 1.0 >= *floor {
-                no = index as u8;
+        // The entry whose interval holds y (`dMap_GetFloorInfoDtP`, `d_map.cpp:556-588`),
+        // with `Floor_1F` as the default when the table is empty (`:655-661`).
+        let mut no = FLOOR_1F;
+        for (floor, entry) in self.0.iter() {
+            if y >= *floor {
+                no = *entry;
             }
         }
         no
@@ -30,13 +34,23 @@ impl ui::StageFloors for StageFloorList {
 
     fn top_bottom_floor(&self, highest: &mut u8, lowest: &mut u8) -> bool {
         if self.0.is_empty() {
+            *highest = FLOOR_1F;
+            *lowest = FLOOR_1F;
             return false;
         }
-        *lowest = 0;
-        *highest = (self.0.len() - 1) as u8;
-        true
+        let mut high = 0u8;
+        let mut low = u8::MAX;
+        for (_, floor) in &self.0 {
+            high = high.max(*floor);
+            low = low.min(*floor);
+        }
+        *highest = high;
+        *lowest = low;
+        false
     }
 }
+
+pub const FLOOR_1F: u8 = 128;
 
 struct NoFloors;
 
