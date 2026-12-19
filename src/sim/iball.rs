@@ -242,7 +242,7 @@ impl Iball {
             }
             let sign = if self.rnd_fx(1.0) < 0.0 { -1.0 } else { 1.0 };
             let speed_f = sign * ITEM_SPEED_F + self.rnd_fx(ITEM_RAND_SPEED_F);
-            let angle_y = walk::to_s16(self.rnd_f(f32::from(0x7FFF)));
+            let angle_y = walk::to_s16(self.rnd_f(0x7FFF as f32));
             let item = item_no_by_life(item, health);
             let parameters = u32::from(item);
             commands.spawn((
