@@ -6375,6 +6375,10 @@ impl App {
                 area.bounds_max = default.bounds_max;
             }
         }
+        self.sim.world.insert_resource(sim::path::StagePaths {
+            stage: crate::assets::load_stage_paths(&self.stage_name),
+            rooms: set.paths,
+        });
         self.room = set.mesh;
         self.room_exits = set.exits;
         self.room_tick = frame;

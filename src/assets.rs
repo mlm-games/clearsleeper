@@ -2157,6 +2157,10 @@ pub struct RoomSet {
     /// resolves a scene number through when the caller passes a room. A room file without the
     /// chunk contributes nothing, which is the null table the reference returns on (`:248-250`).
     pub exits: Vec<(u8, Vec<crate::dzs::StageExit>)>,
+    /// Each room's `RPAT`/`RPPN` path table, keyed by room number:
+    /// `dComIfGp_roomControl_getStatusRoomDt(room_no)->getPath2Inf()`
+    /// (`d_path.cpp:29-32`).
+    pub paths: Vec<(u8, crate::sim::path::RoomPaths)>,
 }
 
 pub fn load_room_set(
@@ -2349,6 +2353,13 @@ pub fn load_stage_doors(stage: &str) -> Vec<crate::ui_menu_dmap::DoorEntry> {
         .collect()
 }
 
+/// The stage file's own `RPAT`/`RPPN` table (`dStage_rpatInfoInit`, `d_stage.cpp`).
+pub fn load_stage_paths(stage: &str) -> crate::sim::path::RoomPaths {
+    stage_dzs(stage)
+        .and_then(|data| crate::sim::path::RoomPaths::parse(&data))
+        .unwrap_or_default()
+}
+
 /// The stage's map origin from the `DMAP` chunk of `stage.dzs`: the first four
 /// floats of `stage_map_info_class`, which `d_menu_fmap2.cpp:432-448` reads for the
 /// sea chart grid and the dungeon map's basis.
@@ -2443,6 +2454,7 @@ fn room_set_from_assets(
     let mut demo_archive: Option<String> = None;
     let mut particle_no: Option<u8> = None;
     let mut exits: Vec<(u8, Vec<crate::dzs::StageExit>)> = Vec::new();
+    let mut paths: Vec<(u8, crate::sim::path::RoomPaths)> = Vec::new();
     for &room in rooms {
         let relative = room_path(tables.name(), room);
         let path = root.path(&relative);
@@ -2525,6 +2537,11 @@ fn room_set_from_assets(
                 if particle_no.is_none() {
                     particle_no = room_particle_no(data);
                 }
+                if let Some(parsed) = crate::sim::path::RoomPaths::parse(data)
+                    && !parsed.paths.is_empty()
+                {
+                    paths.push((room, parsed));
+                }
                 match crate::dzs::room_exits(data) {
                     Ok(parsed) => {
                         if !parsed.is_empty() {
@@ -2551,6 +2568,7 @@ fn room_set_from_assets(
         demo_archive,
         particle_no,
         exits,
+        paths,
     })
 }
 

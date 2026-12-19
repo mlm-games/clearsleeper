@@ -295,6 +295,7 @@ pub mod omensmk;
 pub mod otble;
 pub mod part_btk;
 pub mod particle;
+pub mod path;
 pub mod pause;
 pub mod pbco;
 pub mod pbka;
@@ -1925,6 +1926,7 @@ pub fn build(
     sim.world.insert_resource(link_move::MoveState::default());
     sim.world.insert_resource(door::StayRoom::default());
     sim.world.insert_resource(door::LoadedRooms::default());
+    sim.world.insert_resource(path::StagePaths::default());
     sim.world.insert_resource(toripost::Statics::default());
     sim.world.insert_resource(majuu_flag::Statics::default());
     sim.world.insert_resource(goal_flag::Statics::default());
