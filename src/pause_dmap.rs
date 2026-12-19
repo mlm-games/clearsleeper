@@ -88,7 +88,7 @@ pub struct DMapFacts {
     /// The stage's `DMAP` map origin (`assets::load_stage_map_entry`).
     pub stage_map: Option<ui::StageMapEntry>,
     /// The stage's `FLOR` floor heights in stream order (`assets::load_stage_floors`).
-    pub floors: Vec<f32>,
+    pub floors: Vec<(f32, u8, [i8; 14])>,
     /// The stage's `TGDR` treasure entries (`assets::load_stage_treasures`).
     pub treasures: Vec<ui::TreasureEntry>,
     /// The stage's `DOOR` entries (`assets::load_stage_doors`).

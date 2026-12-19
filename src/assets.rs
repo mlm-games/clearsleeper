@@ -2203,7 +2203,8 @@ fn stage_floors(data: &[u8]) -> Vec<(f32, u8, [i8; 14])> {
         .filter_map(|entry| {
             let base = offset + entry * 0x14;
             let bytes = data.get(base..base + 4)?;
-            let rooms: [i8; 14] = data.get(base + 5..base + 0x13)?.try_into().ok()?;
+            let rooms: [u8; 14] = data.get(base + 5..base + 0x13)?.try_into().ok()?;
+            let rooms = rooms.map(|room| room as i8);
             Some((
                 f32::from_be_bytes(bytes.try_into().ok()?),
                 data.get(base + 4).copied()?,
