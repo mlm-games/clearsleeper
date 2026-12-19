@@ -421,16 +421,18 @@ impl MsgBox {
         if pressed && self.draw_type != 2 && !self.wait_armed {
             self.shortcut = true;
         }
-        let shortcut = self.shortcut
-            || self.auto_send
-            || self.hand_send
-            || (self.draw_type == 1 && !self.wait_armed);
         // `TSequenceProcessor::process` (`tww/src/JSystem/JMessage/processor.cpp:284-323`)
         // driven by `do_isReady` (`tww/src/d/d_mesg.cpp:293-323`): one
         // decrement of `mWaitRest` per update at most, taken in the same update
         // the character or wait tag that loaded it was consumed, and the tag
-        // arm clears only when the processor next reports ready.
+        // arm clears only when the processor next reports ready. The shortcut is
+        // re-read every iteration, so a wait tag consumed in this update ends the
+        // loop even for draw type 1.
         loop {
+            let shortcut = self.shortcut
+                || self.auto_send
+                || self.hand_send
+                || (self.draw_type == 1 && !self.wait_armed);
             if !shortcut && self.wait_timer > 0 {
                 self.wait_timer -= 1;
                 break;
