@@ -312,7 +312,7 @@ impl MsgBox {
         // The box can already be destroyed (`MSG_DESTROYED` clears `active`, `:709`) before
         // the demo's next update asks: the close still belongs to the demo, and dropping it
         // would leave the timeline suspended forever.
-        if !self.demo || self.status != MSG_BOX_CLOSED {
+        if self.status != MSG_BOX_CLOSED {
             return false;
         }
         self.active = false;
