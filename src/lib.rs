@@ -6400,7 +6400,10 @@ impl App {
             .collect();
         self.room_actors = actors
             .iter()
-            .filter(|source| !zones.is_done(source.room, source.set_id))
+            .filter(|source| {
+                !zones.is_done(source.room, source.set_id)
+                    && sim::create_ok(&self.sim.world, source)
+            })
             .map(|source| {
                 let adopted = loose.iter().position(|entity| {
                     self.sim

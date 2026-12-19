@@ -449,6 +449,38 @@ pub enum WwSimSet {
     After,
 }
 
+/// The per-record create conditions every spawn source shares: `fopAcM_create`
+/// runs the same `_create` path for stage and room records (`f_op_actor_mng.cpp:154-168`).
+pub(crate) fn create_ok(world: &World, source: &crate::dzs::StageActor) -> bool {
+    let stage = world
+        .get_resource::<area::StageName>()
+        .map(|stage| stage.0.clone())
+        .unwrap_or_default();
+    let collect = *world.resource::<flags::Collect>();
+    let stories = *world.resource::<flags::StoryBits>();
+    let day = world.resource::<daynight::DayNight>().is_day();
+    if bird::is_bird(&source.name) && !bird::spawn_ok(source.parameters, &collect, &stories, day) {
+        return false;
+    }
+    if medli::is_medli(&source.name)
+        && !medli::create_ok(stories, &stage, collect.test(0, medli::COLLECT_MEDLI_ITEM))
+    {
+        return false;
+    }
+    if makar::is_makar(&source.name)
+        && !makar::Makar::stage_ok(
+            source.parameters,
+            world.resource::<inventory::Equipped>(),
+            world.resource::<flags::Collect>(),
+            world.resource::<flags::StoryBits>(),
+            &stage,
+        )
+    {
+        return false;
+    }
+    true
+}
+
 pub(crate) fn spawn_actors(world: &mut World, tables: &crate::dzs::StageTables) {
     let stage = tables.name().to_owned();
     let mut spawned: Vec<Entity> = Vec::new();
@@ -463,34 +495,7 @@ pub(crate) fn spawn_actors(world: &mut World, tables: &crate::dzs::StageTables) 
         if zones.is_done(source.room, source.set_id) {
             continue;
         }
-        // `daNpc_Bm1_c::_create` fails with `cPhs_ERROR_e` for a type byte out of range, for a
-        // spawn condition that refuses and for a per-type init that refuses
-        // (`d_a_npc_bm1.cpp:4060-4104`), and a failed `_create` leaves no actor behind.
-        if bird::is_bird(&source.name)
-            && !bird::spawn_ok(source.parameters, &collect, &stories, day)
-        {
-            continue;
-        }
-        if medli::is_medli(&source.name)
-            && !medli::create_ok(
-                world.resource::<flags::StoryBits>(),
-                &stage,
-                world
-                    .resource::<flags::Collect>()
-                    .test(0, medli::COLLECT_MEDLI_ITEM),
-            )
-        {
-            continue;
-        }
-        if makar::is_makar(&source.name)
-            && !makar::Makar::stage_ok(
-                source.parameters,
-                world.resource::<inventory::Equipped>(),
-                world.resource::<flags::Collect>(),
-                world.resource::<flags::StoryBits>(),
-                &stage,
-            )
-        {
+        if !create_ok(world, source) {
             continue;
         }
         spawned.push(spawn_actor(world, source));
