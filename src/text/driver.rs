@@ -280,6 +280,7 @@ pub fn control(
     mut one: ResMut<Msg1Box>,
     mut two: ResMut<Msg2Box>,
     mut fonts: ResMut<FontBank>,
+    tact: Option<Res<crate::sim::tact::Tact>>,
 ) {
     load_fonts(&mut fonts);
     // tww d_mesg.cpp:2493-2514 and wwhd hd_screen_msg_only2.cpp:242-286 read the
@@ -465,6 +466,10 @@ pub fn control(
     );
     let mut env = Msg1Env::default();
     env.demo_msg_flag = flags.demo_msg_flag_check();
+    if let Some(tact) = tact.as_deref() {
+        env.tact.melody_num = tact.melody();
+        env.tact.beat = tact.beat();
+    }
     let mut ctx = Msg1Ctx {
         hio: &driver.msg1_hio,
         env: &mut env,
