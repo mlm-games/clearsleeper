@@ -233,7 +233,7 @@ pub fn control(
     *asked = do_intent.0;
     let archive = archives.as_deref();
     let player = players.iter().next().copied();
-    for (actor, mut paper) in &mut papers {
+    for (mut actor, mut paper) in &mut papers {
         let msg_no = Paper::msg_no(actor.parameters);
         if !paper.entered {
             paper.create_init();
@@ -247,6 +247,8 @@ pub fn control(
             MODE_GET_MSG => paper.mode_talk1(&procs),
             _ => paper.mode_talk2(&mut procs, &mut box_),
         }
+        // `d_a_obj_paper.cpp:153`: the talk row is the type's own.
+        actor.attn_index = attr(paper.kind).talk_dist as u8;
     }
 }
 
