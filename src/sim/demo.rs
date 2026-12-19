@@ -2808,61 +2808,6 @@ impl DemoManager {
         self.mode = MODE_NONE;
         self.player_id = 0;
     }
-
-    /// `update()` - `d_demo.cpp:756-769`. `false` is the reference's "no file mounted" answer and
-    /// nothing else; a mounted file whose timeline stops forwarding moves the mode to [`MODE_END`]
-    /// and still answers `true`. A timeline the mount site did not get to start through
-    /// [`DemoManager::start`] runs its mount step here, compacted with the first update the way
-    /// retail's first `update` follows `create`.
-    pub fn update(&mut self, stage: &mut DemoStage<'_>) -> bool {
-        if self.cur_file.is_none() {
-            return false;
-        }
-        let mut advanced = false;
-        let mut failed = None;
-        {
-            let Some(timeline) = self.timeline.as_mut() else {
-                return true;
-            };
-            if stage.messages.take_demo_close() {
-                timeline.resume_message();
-            }
-            if self.started {
-                advanced = timeline.forward(stage);
-            } else {
-                self.started = true;
-                match timeline.mount(stage) {
-                    Ok(()) => advanced = timeline.forward(stage),
-                    // The reference's failed `create` (`d_demo.cpp:723-727`).
-                    Err(gap) => failed = Some(gap),
-                }
-            }
-            if advanced {
-                self.frame += 1;
-                if !timeline.suspended() {
-                    self.frame_no_msg += 1;
-                }
-            }
-            self.command_gaps.extend(timeline.take_gaps());
-        }
-        if let Some(gap) = failed {
-            let name = self.cur_file.take().unwrap_or_default();
-            self.timeline = None;
-            self.origin = None;
-            self.started = false;
-            self.mode = MODE_NONE;
-            self.player_id = 0;
-            self.last_mount = Some(DemoMount {
-                name,
-                outcome: Err(gap),
-            });
-            return true;
-        }
-        if !advanced {
-            self.mode = MODE_END;
-        }
-        true
-    }
 }
 
 /// The per-step actor snapshot [`DemoStage`] works against - `fopAcM_searchFromName` reads the
