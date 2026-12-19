@@ -6412,6 +6412,7 @@ impl App {
                                 && actor.pos == glam::Vec3::from_array(source.pos)
                                 && actor.angle == source.angle
                                 && actor.set_id == source.set_id
+                                && actor.room == source.room
                         })
                 });
                 match adopted {
