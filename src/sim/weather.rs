@@ -1377,6 +1377,7 @@ impl Default for Weather {
             wave_chan: WaveChan::init(),
             wave_infl: [None; WAVE_INFL_MAX],
             thunder: Thunder::default(),
+            ef_lights: [None; EF_LIGHT_MAX],
             flash_color: FlashColor::default(),
             windline_count: 0,
             windline_initialized: false,
@@ -1428,7 +1429,41 @@ impl Default for Weather {
     }
 }
 
+/// `g_env_light.mpEfLights`'s size (`d_kankyo.cpp:2718-2751`).
+pub const EF_LIGHT_MAX: usize = 10;
+
 impl Weather {
+    /// `dKy_efplight_set` (`d_kankyo.cpp:2718-2740`): register an effect light and
+    /// answer its one-based index (`mIdx`, zero when there was no slot).
+    pub fn efplight_set(&mut self, influence: LightInfluence) -> i32 {
+        if self
+            .ef_lights
+            .iter()
+            .flatten()
+            .any(|held| held.pos == influence.pos && held.color == influence.color)
+        {
+            return influence.idx;
+        }
+        let Some(slot) = self.ef_lights.iter().position(Option::is_none) else {
+            return 0;
+        };
+        self.ef_lights[slot] = Some(LightInfluence {
+            idx: slot as i32 + 1,
+            ..influence
+        });
+        slot as i32 + 1
+    }
+
+    /// `dKy_efplight_cut` (`d_kankyo.cpp:2742-2751`): drop the light at its index.
+    pub fn efplight_cut(&mut self, idx: i32) {
+        if idx <= 0 {
+            return;
+        }
+        if let Some(slot) = self.ef_lights.get_mut(idx as usize - 1) {
+            *slot = None;
+        }
+    }
+
     /// `dKyw_get_wind_vec` (`d_kankyo_wether.cpp:1088-1090`).
     pub fn wind_vec(&self) -> Vec3 {
         self.wind.wind_vec
@@ -1713,6 +1748,10 @@ pub fn thunder_move(weather: &mut Weather, frame: &Frame) {
                 weather.thunder.light_influence.color = ColorS10::rgb(0, 0, 0);
                 weather.thunder.light_influence.power = 90000.0;
                 weather.thunder.light_influence.fluctuation = 150.0;
+                // `dKy_efplight_set(&pThunder->mLightInfluence)` (`d_kankyo_rain.cpp:5925`).
+                let influence = weather.thunder.light_influence;
+                let idx = weather.efplight_set(influence);
+                weather.thunder.light_influence.idx = idx;
                 weather.thunder.state += 1;
             }
         }
@@ -1727,7 +1766,9 @@ pub fn thunder_move(weather: &mut Weather, frame: &Frame) {
             if weather.thunder.flash_timer <= 0.0 {
                 // `d_kankyo_rain.cpp:5969-5974`: the near strike's light is cut.
                 if weather.thunder.state < 10 {
-                    weather.thunder.light_influence.power = 0.0;
+                    let idx = weather.thunder.light_influence.idx;
+                    weather.efplight_cut(idx);
+                    weather.thunder.light_influence.idx = 0;
                 }
                 weather.thunder.state = 0;
                 if weather.thunder.mode == 0 {
