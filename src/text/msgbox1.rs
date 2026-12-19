@@ -516,6 +516,9 @@ pub struct Msg1Box {
     pub m1144: i32,
     pub m1164: u32,
     pub m1168: u8,
+    /// `dComIfGp_getMelodyNum()` at set time, which picks the note layout
+    /// (`d_msg.cpp:818`).
+    pub tact_melody: u8,
     pub m1169: u8,
     pub m116a: u8,
     pub m116b: u8,
@@ -631,6 +634,7 @@ impl Default for Msg1Box {
             m1144: 0,
             m1164: 0,
             m1168: 0,
+            tact_melody: 0,
             m1169: 0,
             m116a: 0,
             m116b: 0,
@@ -1180,6 +1184,7 @@ impl Msg1Box {
         self.text_common_setup(hio);
         self.text_ruby_setup(hio);
         self.m1168 = env.tact.beat;
+        self.tact_melody = env.tact.melody_num;
         self.m1144 = 0;
         self.buffer_size = MSG1_TACT_BUFFER_SIZE;
     }

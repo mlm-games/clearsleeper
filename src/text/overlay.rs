@@ -26,6 +26,13 @@ struct MessageScreens {
     talk: Option<Assets>,
     item: Option<Assets>,
     tact: Option<Assets>,
+    /// The conducting note layouts, one per melody (`d_msg.cpp:51-62,818`).
+    tact_notes: Vec<TactNotes>,
+}
+
+struct TactNotes {
+    assets: Assets,
+    beats: u8,
 }
 
 pub struct Overlay {
@@ -136,7 +143,8 @@ pub fn render(world: &mut World, width: usize, height: usize) -> Overlay {
                 // (`d_mesg.cpp:2396-2401`), so it draws like any talk box.
                 0xE => {
                     if let Some(assets) = screens.and_then(|screens| screens.tact.as_ref()) {
-                        draw_tact(&mut canvas, &mut fonts, assets, one);
+                        let notes = screens.map_or(&[][..], |screens| &screens.tact_notes[..]);
+                        draw_tact(&mut canvas, &mut fonts, assets, notes, one);
                     }
                 }
                 5 => {}
@@ -413,6 +421,7 @@ fn draw_tact(
     canvas: &mut Canvas,
     fonts: &mut FontBank,
     assets: &Assets,
+    notes: &[TactNotes],
     one: &super::msgbox1::Msg1Box,
 ) {
     let tag = if one.tact_alt_hidden { "m142" } else { "m141" };
@@ -435,6 +444,47 @@ fn draw_tact(
             pane.state.now_alpha,
         );
     }
+    // The beat notes of the conducting demo (`d_msg.cpp:806-824`): the beat's
+    // arrow, note and back panes from the melody's own layout.
+    let Some(notes) = one
+        .screen2_set
+        .then(|| notes.get(usize::from(one.tact_melody)))
+        .flatten()
+    else {
+        return;
+    };
+    let fade = f32::from(one.m0544[0].now_alpha) / 255.0;
+    for beat in 0..usize::from(notes.beats) {
+        for prefix in ["ar", "wn", "bs"] {
+            let tag = format!("{prefix}{:02}", beat + 1);
+            draw_note(canvas, notes, &tag, fade);
+        }
+        if one.tact_melody >= 5 {
+            let tag = format!("i0{}{}", beat + 1, 1);
+            draw_note(canvas, notes, &tag, fade);
+        }
+    }
+}
+
+fn draw_note(canvas: &mut Canvas, notes: &TactNotes, tag: &str, fade: f32) {
+    let Some(node) = notes.assets.screen.find(tag) else {
+        return;
+    };
+    let Some(image) = node
+        .texture
+        .as_deref()
+        .and_then(|name| notes.assets.texture(name))
+    else {
+        return;
+    };
+    let opacity = fade * f32::from(node.alpha) / 255.0;
+    crate::panes::blit_texture(
+        canvas,
+        image,
+        [node.bounds.x, node.bounds.y, node.bounds.w, node.bounds.h],
+        [255, 255, 255, 255],
+        opacity,
+    );
 }
 
 fn draw_demo(
@@ -718,6 +768,26 @@ pub fn bind_message_screens(world: &mut bevy_ecs::prelude::World) {
     );
     let talk = Assets::load_from(&root, "files/res/Msg/msgres.arc", None, "hukidashi_00.blo");
     let tact = Assets::load_from(&root, "files/res/Msg/msgres.arc", None, "hukidashi_14.blo");
+    // `mLayout`/`mBeatNum` (`d_msg.cpp:51-62`): one layout per melody.
+    const TACT_LAYOUTS: [(&str, u8); 8] = [
+        ("hukidashi_14_1.blo", 3),
+        ("hukidashi_14_1.blo", 4),
+        ("hukidashi_14_3.blo", 4),
+        ("hukidashi_14_5.blo", 6),
+        ("hukidashi_14_6.blo", 6),
+        ("hukidashi_14_6.blo", 3),
+        ("hukidashi_14_0_1.blo", 3),
+        ("hukidashi_14_0_2.blo", 4),
+    ];
+    let tact_notes: Vec<TactNotes> = TACT_LAYOUTS
+        .iter()
+        .filter_map(|(label, beats)| {
+            Some(TactNotes {
+                assets: Assets::load_from(&root, "files/res/Msg/msgres.arc", None, label)?,
+                beats: *beats,
+            })
+        })
+        .collect();
     let item = Assets::load_from(&root, "files/res/Msg/msgres.arc", None, "hukidashi_09.blo").map(
         |mut assets| {
             // `d_mesg.cpp:1902-1903` reads the item icon from the mounted
@@ -803,6 +873,7 @@ pub fn bind_message_screens(world: &mut bevy_ecs::prelude::World) {
         talk,
         item,
         tact,
+        tact_notes,
     });
 }
 
