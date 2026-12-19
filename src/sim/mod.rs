@@ -463,7 +463,7 @@ pub(crate) fn create_ok(world: &World, source: &crate::dzs::StageActor) -> bool 
         return false;
     }
     if medli::is_medli(&source.name)
-        && !medli::create_ok(stories, &stage, collect.test(0, medli::COLLECT_MEDLI_ITEM))
+        && !medli::create_ok(&stories, &stage, collect.test(0, medli::COLLECT_MEDLI_ITEM))
     {
         return false;
     }

@@ -618,6 +618,13 @@ impl ActiveEvent {
 
     /// `dComIfGp_event_checkHind` (`d_com_inf_game.h:3484`): any running event's
     /// hind bits answer for the flag.
+    /// Whether any running event is in its playing stage.
+    pub fn is_playing(&self) -> bool {
+        self.running
+            .iter()
+            .any(|running| running.stage == Stage::Play)
+    }
+
     pub fn check_hind(&self, flag: u16) -> bool {
         self.running.iter().any(|running| running.hind & flag != 0)
     }

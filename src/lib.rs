@@ -6418,12 +6418,16 @@ impl App {
                 Some(entity.id())
             })
             .collect();
-        self.room_actors = actors
+        let candidates: Vec<dzs::StageActor> = actors
             .iter()
             .filter(|source| {
                 !zones.is_done(source.room, source.set_id)
                     && sim::create_ok(&self.sim.world, source)
             })
+            .cloned()
+            .collect();
+        self.room_actors = candidates
+            .iter()
             .map(|source| {
                 let adopted = loose.iter().position(|entity| {
                     self.sim
