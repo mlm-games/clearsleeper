@@ -834,7 +834,12 @@ fn seed(cache: &mut ViewCache, player: &Player, center_height: f32, facing: SAng
 ///   `d_camera.cpp:3536-3550` need states and a wind feed this port does not have.
 /// - `d_camera.cpp:3513-3520`: the ground probe along the placement, left to the collision pass.
 pub fn follow(camera: &mut Camera, player: &Player, input: &FollowInput) -> bool {
-    if camera.engine() != Some(CamEngine::Follow) {
+    // `cam_engine` routes both follow styles here (`cam_engine.rs:577`); the
+    // `Follow2` style (`cam_style.rs:819`) must run the same engine.
+    if !matches!(
+        camera.engine(),
+        Some(CamEngine::Follow | CamEngine::Follow2)
+    ) {
         return false;
     }
 
