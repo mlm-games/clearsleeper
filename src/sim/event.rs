@@ -1229,6 +1229,12 @@ pub fn control(
                 &mut io.place_name,
             );
         }
+        // `d_event_data.cpp:816-828`: the PLAY cut removes the demo once its
+        // timeline has ended and there is no next stage to wipe to.
+        if io.demo.mode() == demo::MODE_END {
+            io.demo.remove(&mut q.actors);
+            msg.cancel_demo();
+        }
     }
     for running in active.running.iter_mut() {
         if running.stage != Stage::Play {
