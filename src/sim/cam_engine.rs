@@ -1092,7 +1092,9 @@ fn subject_settled(
     let rotated = rotate_y(rotate_x(offset, ang_x), ang_y);
     cache.center = if work.source == 1 {
         let mut globe = SGlobe::from_xyz(rotated);
-        globe.set_latitude(facing + globe.longitude());
+        // `cSGlobe::U()` is the azimuth (`c_angle.h:175-178`), so this is the
+        // longitude, matching the placement arm's own port (`d_camera.cpp:4945-4949`).
+        globe.set_longitude(facing + globe.longitude());
         player.pos + Vec3::new(0.0, PLAYER_HEIGHT, 0.0) + globe.to_xyz()
     } else {
         cam_follow::relational_pos(player, facing, rotated)
