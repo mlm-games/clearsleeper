@@ -4151,14 +4151,17 @@ impl FileSelect {
             let slot = usize::from(self.select_num);
             card.erase_slot(slot);
             card.set_checksum_game_data(slot);
+            // `d_file_select.cpp:1917-1921`: the erase clears the copy target too.
+            card.set_copy_to_pos(0xFF);
             card.save();
             self.proc = proc_data_erase_wait;
         } else if self.op == OP_COPY {
             let from = usize::from(self.flag_3924);
             let to = usize::from(self.flag_3926);
+            // `d_file_select.cpp:1924-1938` copies the game data and the picture
+            // data; the owl hint state is not part of a copied file.
             if let Some(save) = card.slots[from].clone() {
                 card.set_memory_to_card(to, save);
-                card.owl_link[to] = card.owl_link[from];
             }
             card.set_checksum_game_data(to);
             card.set_copy_to_pos(self.flag_3926);
