@@ -571,6 +571,10 @@ pub fn control(
             && !actors
                 .iter()
                 .any(|(actor, hp)| hp.is_some() && actor.room == watch_room);
+        // `d_a_door10.cpp:145-160`: every failed pass re-arms the countdown.
+        if door.latching() && !clear {
+            door.delay = door.reopen_delay();
+        }
         if clear {
             if door.delay > 0 {
                 door.delay -= 1;
