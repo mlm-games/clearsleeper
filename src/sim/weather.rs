@@ -1232,7 +1232,9 @@ pub struct Weather {
     /// `mThunderEff` (`0xA30`), and the additive colours its flash drives.
     pub thunder: Thunder,
     /// `g_env_light.mpEfLights` (`d_kankyo.cpp:2718-2751`): the registered effect
-    /// lights the shell's lighting pass reads.
+    /// lights. The shell's lighting pass does not take point lights yet - its
+    /// shading lives in the external renderer crates, which have no light-influence
+    /// input - so these are registered and cut but not yet rendered.
     pub ef_lights: [Option<LightInfluence>; EF_LIGHT_MAX],
     pub flash_color: FlashColor,
 
