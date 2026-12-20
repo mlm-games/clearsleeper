@@ -309,6 +309,7 @@ pub mod player;
 pub mod player_pose;
 pub mod player_status;
 pub mod pscnchg;
+pub mod pt;
 pub mod puppet_ganon;
 pub mod pushable;
 pub mod qdghd;
@@ -1139,6 +1140,11 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if knob00::is_knob00(&source.name) {
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
         world.spawn((actor, v)).id()
+    } else if pt::is_pt(&source.name) {
+        let v = pt::Pt::spawn(source.parameters, source.angle[0]);
+        world
+            .spawn((actor, v, combat::HitPoints(2), enemy::Hurt::default()))
+            .id()
     } else if ki::is_ki(&source.name) {
         let v = ki::Ki::spawn(source.parameters, actor.pos);
         world
@@ -2638,7 +2644,9 @@ pub fn build(
                         msdansb::control.in_set(WwSimSet::Execute),
                         ritem::control.in_set(WwSimSet::Execute),
                         qtkhd::control.in_set(WwSimSet::Execute),
-                        touseki::control.in_set(WwSimSet::Execute),
+                        (touseki::control, pt::control)
+                            .chain()
+                            .in_set(WwSimSet::Execute),
                     )
                         .chain(),
                     (
