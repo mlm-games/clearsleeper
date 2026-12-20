@@ -265,7 +265,7 @@ pub fn is_tntrap(name: &str) -> bool {
 
 pub fn control(
     mut traps: Query<(Entity, &mut Actor, &mut Trap), Without<Player>>,
-    players: Query<&Actor, With<Player>>,
+    players: Query<&Actor, (With<Player>, Without<Trap>)>,
     mut stories: ResMut<StoryBits>,
     mut switches: ResMut<Switches>,
     collect: Res<Collect>,

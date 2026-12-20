@@ -337,7 +337,7 @@ pub fn control(
     mut palms: Query<(Entity, &mut Actor, &mut Vyasi), Without<Player>>,
     switches: Res<Switches>,
     weather: Res<Weather>,
-    fan: Query<&Actor, With<super::obj_ekskz::Ekskz>>,
+    fan: Query<&Actor, (With<super::obj_ekskz::Ekskz>, Without<Vyasi>)>,
 ) {
     let fan_actor = fan.iter().next();
     for (_entity, mut actor, mut palm) in &mut palms {
