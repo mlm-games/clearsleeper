@@ -165,6 +165,11 @@ impl Trap {
             TYPE_2 => {
                 if self.action == ACT_ON_WAIT {
                     self.action = ACT_DEMO_REGIST;
+                } else if self.action == ACT_DEMO_END && self.switch2 != SWITCH_NONE {
+                    // `demo_end_wait_act_proc` (`:507-527`) sets the second switch
+                    // on the way out; the demo itself is the documented drop, so the
+                    // switch is written when the plate reaches that action.
+                    switches.set(self.switch2);
                 }
             }
             TYPE_3 | TYPE_5 => {
@@ -177,8 +182,9 @@ impl Trap {
         result
     }
 
-    /// The action bodies (`:404-553`), answering `true` while the plate keeps
-    /// running.
+    /// The action bodies (`:404-553`). The reference's `bool` is the collision
+    /// still being set this frame (`:628-636`), not the plate's life: only
+    /// `chk_event_flg` answering `false` deletes it.
     fn run_action(
         &mut self,
         player: Option<Vec3>,
@@ -195,7 +201,8 @@ impl Trap {
                     self.action = ACT_ON_WAIT;
                     self.set_offset(player_eye, home.y);
                 }
-                self.chk_event_flg(stories, switches)
+                let _ = (stories, switches);
+                true
             }
             ACT_ON_WAIT => {
                 if let Some(pos) = player {
@@ -216,18 +223,16 @@ impl Trap {
                         }
                     }
                 }
-                self.chk_event_flg(stories, switches)
+                let _ = (stories, switches);
+                true
             }
             ACT_DEMO_REGIST | ACT_DEMO_WAIT | ACT_DEMO_WAIT2 => true,
-            ACT_DEMO_END => {
-                if self.kind == TYPE_2 && self.switch2 != SWITCH_NONE {
-                    switches.set(self.switch2);
-                }
-                false
-            }
+            ACT_DEMO_END => false,
             ACT_HIDE => {
+                // `hide_wait_act_proc` (`:528-553`): the ship's own flag brings the
+                // plate back; with no ship in the port the plate simply stays.
                 if self.switch2 != SWITCH_NONE && switches.test(self.switch2) {
-                    self.action = ACT_OFF_WAIT;
+                    self.setup_action(ACT_OFF_WAIT, player_eye, home.y);
                 }
                 false
             }
@@ -295,14 +300,15 @@ pub fn control(
                 continue;
             }
         }
-        let alive = trap.run_action(
+        let collide = trap.run_action(
             player_pos,
             player_eye,
             actor.pos,
             &mut stories,
             &mut switches,
         );
-        if !alive {
+        let _ = collide;
+        if !trap.chk_event_flg(&mut stories, &switches) {
             let _ = commands.entity(entity).despawn();
         }
     }
