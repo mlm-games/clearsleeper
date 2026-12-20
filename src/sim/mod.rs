@@ -354,6 +354,7 @@ pub mod snap;
 pub mod spcitem;
 pub mod spin;
 pub mod spotbox;
+pub mod ss;
 pub mod sss;
 pub mod ssturu;
 pub mod stage_data;
@@ -1140,6 +1141,11 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if knob00::is_knob00(&source.name) {
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
         world.spawn((actor, v)).id()
+    } else if ss::is_ss(&source.name) {
+        let v = ss::Ss::spawn(source.parameters);
+        world
+            .spawn((actor, v, combat::HitPoints(2), enemy::Hurt::default()))
+            .id()
     } else if pt::is_pt(&source.name) {
         let v = pt::Pt::spawn(source.parameters, source.angle[0]);
         world
@@ -2644,7 +2650,7 @@ pub fn build(
                         msdansb::control.in_set(WwSimSet::Execute),
                         ritem::control.in_set(WwSimSet::Execute),
                         qtkhd::control.in_set(WwSimSet::Execute),
-                        (touseki::control, pt::control)
+                        (touseki::control, pt::control, ss::control)
                             .chain()
                             .in_set(WwSimSet::Execute),
                     )
