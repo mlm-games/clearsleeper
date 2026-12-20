@@ -329,7 +329,7 @@ impl Balancelift {
             (_, std::cmp::Ordering::Greater) => MAX_LENGTH - TRAVEL,
             (_, std::cmp::Ordering::Less) => MAX_LENGTH,
         };
-        balance.update_flags |= 1 << self.side;
+        balance.update_flags |= 1u8 << self.side;
         if balance.update_flags == 3 {
             balance.weight = 0;
             balance.update_flags = 0;
