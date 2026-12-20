@@ -273,6 +273,7 @@ pub mod npc_gp1;
 pub mod npc_hi1;
 pub mod npc_ho;
 pub mod npc_jb1;
+pub mod npc_kg2;
 pub mod npc_km1;
 pub mod npc_mt;
 pub mod npc_p1;
@@ -1147,6 +1148,8 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if knob00::is_knob00(&source.name) {
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
         world.spawn((actor, v)).id()
+    } else if npc_kg2::KG2_ACTORS.contains(&source.name.as_str()) {
+        world.spawn((actor, npc_kg2::NpcKg2::spawn())).id()
     } else if bl::is_bl(&source.name) {
         let v = bl::Bl::spawn(source.parameters, source.angle[2]);
         world
@@ -1988,6 +1991,8 @@ pub fn build(
     sim.world.insert_resource(talk::Dialogue::default());
     sim.world.insert_resource(balancelift::Balance::default());
     sim.world
+        .insert_resource(npc_kg2::CanonGameResult::default());
+    sim.world
         .insert_resource(movebox::ExtraPlatforms::default());
     sim.world.insert_resource(movebox::RideEvents::default());
     sim.world.insert_resource(flags::EventFlags::default());
@@ -2693,6 +2698,7 @@ pub fn build(
                             nz::control,
                             ph::control,
                             pw::control,
+                            npc_kg2::control,
                             klft::control,
                         )
                             .chain()
