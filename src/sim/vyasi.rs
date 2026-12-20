@@ -108,7 +108,7 @@ impl Vyasi {
         self.state = state;
         self.normal_counter = 0;
         self.wind_scale = 1.0;
-        actor.angle[1] = actor.angle[1].wrapping_add(-0x8000);
+        actor.shape_angle[1] = actor.shape_angle[1].wrapping_add(-0x8000);
     }
 
     fn process_init(&mut self, state: u8) -> bool {

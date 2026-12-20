@@ -363,7 +363,7 @@ fn take_lifts(actor: &Actor, rock: &mut Magrock, targets: &super::flame::FlameTa
         }
         rock.lift_target = ask.pos;
         rock.lift_requested = true;
-        rock.before_lift_requested = ask.big_lift;
+        rock.before_lift_requested = ask.before;
     }
 }
 

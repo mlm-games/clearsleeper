@@ -84,14 +84,16 @@ pub const ATTR: [Attr; 4] = [
     },
 ];
 
-/// `M_attr_base` (`:19-27`): the shared rotation and lift rows.
-const ROTATION: i16 = 0x800;
-const LARGE_ROTATION: i16 = 0x1000;
-const LIFT_RADIUS: f32 = 145.0;
-const LIFT_BOTTOM: f32 = -1.0;
-const LIFT_TOP: f32 = 1500.0;
-const LIFT_OFFSET: f32 = 0.0;
-const LIFT_EXTRA: f32 = 0.0;
+/// `M_attr_base` (`d_a_obj_flame.cpp:19-21`), the shared rows:
+/// kiInterval, largeRotation, rotation, liftRadius, liftBottom, liftTop,
+/// liftOffset, liftExtra, then the reverb byte.
+const ROTATION: i16 = 400;
+const LARGE_ROTATION: i16 = 400;
+const LIFT_RADIUS: f32 = 200.0;
+const LIFT_BOTTOM: f32 = -100.0;
+const LIFT_TOP: f32 = 1000.0;
+const LIFT_OFFSET: f32 = 100.0;
+const LIFT_EXTRA: f32 = 270.0;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Flame {
@@ -310,7 +312,7 @@ impl Flame {
             }
             _ => {}
         }
-        if self.mode >= MODE_L_BEFORE {
+        if matches!(self.mode, MODE_WAIT2 | MODE_L_BEFORE | MODE_L_U | MODE_U) {
             self.lift(actor, targets);
         }
     }
@@ -318,7 +320,7 @@ impl Flame {
     /// The lift the flame's own `fopAcIt_Judge` performs (`:695-698`): the
     /// column asks every slab inside its lift box to rise to the point over it.
     fn lift(&mut self, actor: &Actor, targets: &mut FlameTargets) {
-        let radius = LIFT_RADIUS * self.attr().radius;
+        let radius = 145.0 * self.attr().radius + LIFT_RADIUS;
         let lower = actor.eye.y < actor.pos.y;
         let bottom = (if lower { actor.eye.y } else { actor.pos.y }) + LIFT_BOTTOM;
         let top = (if lower { actor.pos.y } else { actor.eye.y }) + LIFT_TOP;
@@ -343,16 +345,11 @@ impl Flame {
         if pos.y > actor.pos.y + max_height {
             pos.y = actor.pos.y + max_height;
         }
-        if self.mode != MODE_WAIT2 && self.mode != MODE_L_BEFORE {
-            targets.lift(pos, radius, bottom, top, self.kind == 1);
-        }
+        // `:402-406`: the two opening modes ask the slab to rise first, the two
+        // raised modes carry it.
+        let before = matches!(self.mode, MODE_WAIT2 | MODE_L_BEFORE);
+        targets.lift(pos, radius, bottom, top, before);
         self.lift_asked = true;
-    }
-
-    /// The vertical extent the sim's own lift test reads, `set_mtx`'s cull box
-    /// (`:219-225`) reduced to its positive height.
-    pub fn lift_top(&self) -> f32 {
-        1500.0 * self.height
     }
 }
 
@@ -370,17 +367,18 @@ pub struct FlameLift {
     pub radius: f32,
     pub bottom: f32,
     pub top: f32,
-    pub big_lift: bool,
+    /// `true` for `BeforeLiftRequest`, the two opening modes.
+    pub before: bool,
 }
 
 impl FlameTargets {
-    fn lift(&mut self, pos: Vec3, radius: f32, bottom: f32, top: f32, big_lift: bool) {
+    fn lift(&mut self, pos: Vec3, radius: f32, bottom: f32, top: f32, before: bool) {
         self.asks.push(FlameLift {
             pos,
             radius,
             bottom,
             top,
-            big_lift,
+            before,
         });
     }
 }
