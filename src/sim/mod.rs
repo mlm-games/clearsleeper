@@ -1445,7 +1445,8 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if atttag::is_atttag(&source.name) {
         world.spawn((actor, atttag::Atttag::spawn())).id()
     } else if kytag01::is_kytag01(&source.name) {
-        world.spawn((actor, kytag01::Kytag01::spawn())).id()
+        let tag = kytag01::Kytag01::spawn(&actor);
+        world.spawn((actor, tag)).id()
     } else if swtdoor::is_swtdoor(&source.name) {
         let door = swtdoor::Swtdoor::spawn(source.parameters);
         world.spawn((actor, door)).id()

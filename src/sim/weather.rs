@@ -1000,6 +1000,30 @@ impl WaveChan {
     }
 }
 
+impl WaveChan {
+    /// `wave_make` (`tww/src/d/actor/d_a_kytag01.cpp:46-91`): a wave tag builds the
+    /// crest channel for its stage, with the two per-stage overrides.
+    pub fn wave_make(&mut self, stage: &str) {
+        if self.wave_count != 0 {
+            return;
+        }
+        self.usonami_set(0.0);
+        if stage == "MajyuE" {
+            self.wave_spawn_dist = 25000.0;
+            self.wave_spawn_radius = 27000.0;
+            self.wave_scale_bottom = 8.0;
+        }
+        if stage == "M_NewD2" {
+            self.wave_spawn_dist = 35000.0;
+            self.wave_spawn_radius = 37000.0;
+            self.wave_scale_bottom = 8.0;
+            self.wave_counter_speed_scale = 1.5;
+            self.wave_scale = 500.0;
+            self.wave_speed = 55.0;
+        }
+    }
+}
+
 impl Default for WaveChan {
     fn default() -> Self {
         Self::init()
