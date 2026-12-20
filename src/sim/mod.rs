@@ -35,6 +35,7 @@ pub mod bgn3;
 pub mod bird;
 pub mod bita;
 pub mod bitem;
+pub mod bl;
 pub mod bmdhand;
 pub mod bodies;
 pub mod boko;
@@ -1142,6 +1143,11 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if knob00::is_knob00(&source.name) {
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
         world.spawn((actor, v)).id()
+    } else if bl::is_bl(&source.name) {
+        let v = bl::Bl::spawn(source.parameters, source.angle[2]);
+        world
+            .spawn((actor, v, combat::HitPoints(2), enemy::Hurt::default()))
+            .id()
     } else if oq::is_oq(&source.name) {
         let v = oq::Oq::spawn(source.parameters);
         world
@@ -2656,7 +2662,13 @@ pub fn build(
                         msdansb::control.in_set(WwSimSet::Execute),
                         ritem::control.in_set(WwSimSet::Execute),
                         qtkhd::control.in_set(WwSimSet::Execute),
-                        (touseki::control, pt::control, ss::control, oq::control)
+                        (
+                            touseki::control,
+                            pt::control,
+                            ss::control,
+                            oq::control,
+                            bl::control,
+                        )
                             .chain()
                             .in_set(WwSimSet::Execute),
                     )
