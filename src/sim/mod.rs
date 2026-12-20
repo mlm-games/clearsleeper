@@ -1060,10 +1060,15 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if icelift::is_icelift(&source.name) {
         let background = icelift::Icelift::archive_name(source.parameters)
             .and_then(crate::assets::load_actor_collision);
+        let tris = background
+            .as_ref()
+            .map(|background| background.triangles().collect())
+            .unwrap_or_default();
         world
             .spawn((
                 actor,
                 icelift::Icelift::spawn(source.parameters, background.as_ref()),
+                collision::MovingBg { tris },
             ))
             .id()
     } else if machine::is_machine(&source.name) {
@@ -2789,6 +2794,9 @@ pub fn build(
                     link_move::control.in_set(WwSimSet::Execute),
                     player_pose::control.in_set(WwSimSet::Execute),
                     anim_clock::advance.in_set(WwSimSet::Execute),
+                    collision::splice_moving
+                        .in_set(WwSimSet::Execute)
+                        .before(walk::walk),
                     walk::walk.in_set(WwSimSet::Execute),
                     swim::surface.in_set(WwSimSet::Execute),
                 )

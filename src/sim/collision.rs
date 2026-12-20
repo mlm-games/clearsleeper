@@ -133,6 +133,44 @@ pub struct Collision {
     /// (`c_bg_w.cpp:730-737`) resolves it: the grandparent group's room, `0xFF` when there is
     /// none. `dBgS::GetRoomId` (`d_bg_s.cpp:278-297`) hands this to `dStage_changeScene`.
     room_id: Vec<u8>,
+    /// How much of the geometry is static: a per-frame moving-background
+    /// splice truncates back to these counts.
+    static_verts: usize,
+    static_tris: usize,
+}
+
+/// An actor's own background, carried with it and spliced into the stage
+/// collision each frame at its current transform.
+#[derive(Component, Debug, Clone, Default)]
+pub struct MovingBg {
+    pub tris: Vec<[Vec3; 3]>,
+}
+
+/// Puts every live actor background into the stage collision before the frame's
+/// queries run.
+pub fn splice_moving(
+    actors: Query<(&super::actor::Actor, &MovingBg)>,
+    mut collision: Option<ResMut<Collision>>,
+) {
+    let Some(collision) = collision.as_mut() else {
+        return;
+    };
+    let mut moving: Vec<[Vec3; 3]> = Vec::new();
+    for (actor, bg) in &actors {
+        let (sin, cos) = super::walk::from_s16(actor.angle[1]).sin_cos();
+        for tri in &bg.tris {
+            let mut out = [Vec3::ZERO; 3];
+            for (slot, corner) in out.iter_mut().zip(tri.iter()) {
+                *slot = Vec3::new(
+                    actor.pos.x + corner.x * cos + corner.z * sin,
+                    actor.pos.y + corner.y,
+                    actor.pos.z - corner.x * sin + corner.z * cos,
+                );
+            }
+            moving.push(out);
+        }
+    }
+    collision.set_moving(&moving);
 }
 
 #[derive(Debug, Clone)]
@@ -758,6 +796,8 @@ impl Collision {
             ));
         }
 
+        let static_verts = verts.len();
+        let static_tris = tris.len();
         Ok(Self {
             verts,
             tris,
@@ -765,6 +805,8 @@ impl Collision {
             codes,
             room_read,
             room_id,
+            static_verts,
+            static_tris,
         })
     }
 
@@ -806,6 +848,8 @@ impl Collision {
         self.codes.extend(other.codes);
         self.room_read.extend(other.room_read);
         self.room_id.extend(other.room_id);
+        self.static_verts = self.verts.len();
+        self.static_tris = self.tris.len();
         self.verts.extend(other.verts);
         Ok(())
     }
@@ -822,6 +866,50 @@ impl Collision {
             max = max.max(xz);
         }
         (min, max)
+    }
+
+    /// The static triangles, for an actor that owns its own background copy.
+    pub fn triangles(&self) -> impl Iterator<Item = [Vec3; 3]> + '_ {
+        self.tris[..self.static_tris]
+            .iter()
+            .map(move |tri| self.corners(tri))
+    }
+
+    /// Replace the per-frame moving background sitting on top of the static
+    /// geometry: the last frame's triangles are dropped first, then each one is
+    /// added with its plane and neutral polygon codes.
+    pub fn set_moving(&mut self, triangles: &[[Vec3; 3]]) {
+        self.verts.truncate(self.static_verts);
+        self.tris.truncate(self.static_tris);
+        self.planes.truncate(self.static_tris);
+        self.codes.truncate(self.static_tris);
+        self.room_read.truncate(self.static_tris);
+        self.room_id.truncate(self.static_tris);
+        for triangle in triangles {
+            let edge1 = triangle[1] - triangle[0];
+            let edge2 = triangle[2] - triangle[0];
+            let Some(normal) = edge1.cross(edge2).try_normalize() else {
+                continue;
+            };
+            let base = self.verts.len() as u16;
+            self.verts.extend_from_slice(triangle);
+            self.tris.push([base, base + 1, base + 2]);
+            self.planes.push(Plane {
+                normal,
+                d: normal.dot(triangle[0]),
+            });
+            self.codes.push(PolyCodes {
+                exit: 0x3F,
+                wall: WallCode::from_raw(0),
+                special: SpecialCode::from_raw(0),
+                attribute: attribute_from_direct(0),
+                attribute_direct: 0,
+                ground: GroundCode::from_raw(0),
+                hook_stick: false,
+            });
+            self.room_read.push(0xFF);
+            self.room_id.push(0xFF);
+        }
     }
 
     /// The box the triangles span: an actor that turns its own background into
