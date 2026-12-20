@@ -238,7 +238,11 @@ impl Ss {
             if y < ground_y + self.hands[hand].sink {
                 y = ground_y + self.hands[hand].sink;
             }
-            let wave = wave_scale * super::walk::from_s16((phase as i16).wrapping_add((index as i16).wrapping_mul(frequency as i16))).sin();
+            let wave = wave_scale
+                * super::walk::from_s16(
+                    (phase as i16).wrapping_add((index as i16).wrapping_mul(frequency as i16)),
+                )
+                .sin();
             let mut delta = Vec3::new(
                 self.hands[hand].segments[index].pos.x - previous.x + wave,
                 y - previous.y,
@@ -273,7 +277,9 @@ impl Ss {
             let speed_z = self.hands[hand].speed.z;
             super::walk::add_calc(&mut self.hands[hand].speed.z, 0.0, 1.0, 0.4, 0.4);
             let _ = speed_z;
-            self.hands[hand].angle_y = self.hands[hand].angle_y.wrapping_add(self.hands[hand].rotation);
+            self.hands[hand].angle_y = self.hands[hand]
+                .angle_y
+                .wrapping_add(self.hands[hand].rotation);
             self.hands[hand].rotation =
                 super::walk::add_calc_angle_s(self.hands[hand].rotation, 0, 1, 30, 30);
             self.hands[hand].ground_timer -= 1.0;
@@ -366,7 +372,11 @@ fn core_move(
     health: &mut Health,
     events: &mut SimEvents,
 ) {
-    let range = if ss.kind == 3 { HAND_RANGE_TYPE3 } else { HAND_RANGE };
+    let range = if ss.kind == 3 {
+        HAND_RANGE_TYPE3
+    } else {
+        HAND_RANGE
+    };
     match ss.mode {
         0 => {
             ss.mode += 1;
