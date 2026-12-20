@@ -196,6 +196,7 @@ pub const FLOORMASTER_MODEL_ENTRY: &str = "fm.bdl";
 pub mod andsw0;
 pub mod andsw2;
 pub mod event_cut;
+pub mod hjump;
 pub mod icelift;
 pub mod jpa;
 pub mod jpa_bank;
@@ -1162,6 +1163,11 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world
             .spawn((actor, v, combat::HitPoints(2), enemy::Hurt::default()))
             .id()
+    } else if hjump::is_hjump(&source.name) {
+        let background = crate::assets::load_actor_collision("Hjump");
+        let kind = (source.parameters & 0xF).min(1) as u8;
+        let v = hjump::Hjump::spawn(kind, background.as_ref());
+        world.spawn((actor, v)).id()
     } else if mswing::is_msw(&source.name) {
         let v = mswing::Mswing::spawn(&actor);
         world.spawn((actor, v)).id()
@@ -2718,6 +2724,7 @@ pub fn build(
                             npc_kg1::control,
                             mgboard::control,
                             mswing::control,
+                            hjump::control,
                             klft::control,
                         )
                             .chain()
