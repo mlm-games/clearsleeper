@@ -1518,7 +1518,7 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if seatag::is_seatag(&source.name) {
         world.spawn((actor, seatag::Seatag::spawn())).id()
     } else if magma::is_magma(&source.name) {
-        world.spawn((actor, magma::Magma::spawn())).id()
+        world.spawn((actor, magma::MagmaTag::spawn())).id()
     } else if woodbox::is_wood_box(&source.name) {
         world.spawn((actor, woodbox::WoodBox::spawn())).id()
     } else if tama::is_tama(&source.name) {
@@ -2025,6 +2025,8 @@ pub fn build(
     sim.world.insert_resource(talk::Dialogue::default());
     sim.world
         .insert_resource(mgboard::MgBoard::spawn(0x5EA_FA17));
+
+    sim.world.insert_resource(magma::Magma::default());
     sim.world.insert_resource(balancelift::Balance::default());
     sim.world
         .insert_resource(npc_kg2::CanonGameResult::default());
