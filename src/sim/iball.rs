@@ -181,7 +181,9 @@ impl Iball {
                 })
                 .map(|hit| hit.height);
             if let Some(lava_y) = lava {
-                let floor = ground::surface(solid, actor.pos).unwrap_or(f32::NEG_INFINITY);
+                let floor = solid
+                    .ground_at(actor.pos.x, actor.pos.z)
+                    .unwrap_or(f32::NEG_INFINITY);
                 let depth = lava_y - floor;
                 if (depth < 20.0 && lava_y > actor.pos.y)
                     || (depth >= 20.0 && lava_y > actor.pos.y + 20.0)
