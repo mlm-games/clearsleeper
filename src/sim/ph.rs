@@ -146,7 +146,7 @@ pub fn control(
     mut events: ResMut<SimEvents>,
     mut hats: Query<(&mut Actor, &mut Ph, &HitPoints), Without<Player>>,
     players: Query<&Player>,
-    ships: Query<(&Ship, &Actor)>,
+    ships: Query<(&Ship, &Actor), Without<Ph>>,
 ) {
     let ship = ships.iter().next().map(|(ship, actor)| (*ship, actor.pos));
     let Some(player) = players.iter().next().copied() else {
