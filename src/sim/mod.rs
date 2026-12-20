@@ -1058,8 +1058,13 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
             .spawn((actor, ospbox::Ospbox::spawn(source.parameters)))
             .id()
     } else if icelift::is_icelift(&source.name) {
+        let background = icelift::Icelift::archive_name(source.parameters)
+            .and_then(crate::assets::load_actor_collision);
         world
-            .spawn((actor, icelift::Icelift::spawn(source.parameters)))
+            .spawn((
+                actor,
+                icelift::Icelift::spawn(source.parameters, background.as_ref()),
+            ))
             .id()
     } else if machine::is_machine(&source.name) {
         world

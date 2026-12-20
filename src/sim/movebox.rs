@@ -1970,11 +1970,14 @@ pub struct Platform {
     pub drive_z: f32,
     /// The actor that registered the platform, so each rebuilds only its own.
     pub source: Option<Entity>,
+    /// Half extents of the top face, what `covers` tests.
+    pub half_x: f32,
+    pub half_z: f32,
 }
 
 impl Platform {
     fn covers(&self, x: f32, z: f32) -> bool {
-        (x - self.pos.x).abs() < 150.0 && (z - self.pos.z).abs() < 150.0
+        (x - self.pos.x).abs() < self.half_x && (z - self.pos.z).abs() < self.half_z
     }
 
     fn is_afloat(&self) -> bool {
@@ -2120,6 +2123,8 @@ pub fn control(
             drive_x: slot.state.sway_drive_x,
             drive_z: slot.state.sway_drive_z,
             source: Some(slot.entity),
+            half_x: 150.0,
+            half_z: 150.0,
         })
         .collect();
     // The other actors' platforms join the same ground list.

@@ -2353,6 +2353,25 @@ pub fn load_stage_doors(stage: &str) -> Vec<crate::ui_menu_dmap::DoorEntry> {
         .collect()
 }
 
+/// An object archive's own `dzb`, the background an actor builds for itself
+/// (`dBgW_NewSet` in each actor's create).
+pub fn load_actor_collision(archive_name: &str) -> Option<crate::sim::collision::Collision> {
+    let root = AssetRoot::from_env().ok()?;
+    let archive = root
+        .read_archive(&format!("files/res/Object/{archive_name}.arc"))
+        .ok()?;
+    let mut picked = None;
+    for name in archive.entries() {
+        if name.ends_with(".dzb") {
+            picked = Some(name);
+            break;
+        }
+    }
+    let name = picked?;
+    let data = archive.read(&name).ok()?;
+    crate::sim::collision::Collision::parse(data).ok()
+}
+
 /// The stage file's own `RPAT`/`RPPN` table (`dStage_rpatInfoInit`, `d_stage.cpp`).
 pub fn load_stage_paths(stage: &str) -> crate::sim::path::RoomPaths {
     stage_dzs(stage)

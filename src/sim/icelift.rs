@@ -49,12 +49,31 @@ pub struct Icelift {
     pub refused: bool,
     /// Whether the path placement has run.
     pub placed: bool,
+    /// The model's top over the actor origin and its half extents, from the
+    /// actor archive's own `dzb`.
+    pub top: f32,
+    pub half_x: f32,
+    pub half_z: f32,
 }
 
 impl Icelift {
     /// `_create`'s parameter decode (`d_a_icelift.cpp:131-146`).
-    pub fn spawn(parameters: u32) -> Self {
+    /// The archive pair `m_arcname` (`d_a_icelift.cpp:17`).
+    pub fn archive_name(parameters: u32) -> Option<&'static str> {
+        match parameters & 0xF {
+            0 => Some("Ylsic"),
+            1 => Some("Yllic"),
+            _ => None,
+        }
+    }
+
+    pub fn spawn(parameters: u32, background: Option<&super::collision::Collision>) -> Self {
         let kind = (parameters & 0xF) as u8;
+        let (top, half_x, half_z) = background
+            .and_then(super::collision::Collision::bounds)
+            .map_or((0.0, 75.0, 75.0), |(min, max)| {
+                (max.y, (max.x - min.x) * 0.5, (max.z - min.z) * 0.5)
+            });
         Self {
             kind,
             path_id: ((parameters >> 4) & 0xFF) as u8,
@@ -67,6 +86,9 @@ impl Icelift {
             move_speed: 0.0,
             refused: kind >= 2,
             placed: false,
+            top,
+            half_x,
+            half_z,
         }
     }
 
@@ -173,12 +195,15 @@ pub fn control(
         // This frame's slab surface, replaced by entity so the list stays shared.
         extra.0.retain(|platform| platform.source != Some(entity));
         extra.0.push(Platform {
-            pos: actor.pos,
+            // The slab's top, not its centre.
+            pos: actor.pos + Vec3::Y * lift.top,
             afloat: true,
             sink: 0.0,
             drive_x: 0.0,
             drive_z: 0.0,
             source: Some(entity),
+            half_x: lift.half_x,
+            half_z: lift.half_z,
         });
     }
 }
