@@ -848,9 +848,9 @@ impl Collision {
         self.codes.extend(other.codes);
         self.room_read.extend(other.room_read);
         self.room_id.extend(other.room_id);
+        self.verts.extend(other.verts);
         self.static_verts = self.verts.len();
         self.static_tris = self.tris.len();
-        self.verts.extend(other.verts);
         Ok(())
     }
 
