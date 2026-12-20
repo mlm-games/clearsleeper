@@ -313,7 +313,7 @@ fn dousa(pw: &mut Pw, actor: &mut Actor, player: &Player, solid: Option<&Collisi
         }
         15 => {
             pw.timers[0] = pw.rnd_f(120.0) as i16 + 120;
-            pw.aim = pw.aim.wrapping_add(pw.rnd_fx(0x4000) as i16);
+            pw.aim = pw.aim.wrapping_add(pw.rnd_fx(16384.0) as i16);
             pw.mode = 0x10;
         }
         16 => {
