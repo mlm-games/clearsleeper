@@ -191,7 +191,7 @@ impl Firewall {
         let Some((cut, _)) = active.staff_cut(list, STAFF) else {
             return false;
         };
-        active.cut_name(cut).is_some_and(|name| name == CUT_BURN_UP)
+        list.cut_name(cut).is_some_and(|name| name == CUT_BURN_UP)
     }
 
     /// `burn_wait_act_proc` (`:517-549`): the switch extinguishes the wall, and
