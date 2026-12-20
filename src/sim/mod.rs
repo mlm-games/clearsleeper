@@ -251,6 +251,7 @@ pub mod merchant;
 pub mod mflft;
 pub mod mgboard;
 pub mod mjdoor;
+pub mod mkanoke;
 pub mod mkiek;
 pub mod mmusic;
 pub mod molgera;
@@ -1163,6 +1164,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world
             .spawn((actor, v, combat::HitPoints(2), enemy::Hurt::default()))
             .id()
+    } else if mkanoke::is_kanoke(&source.name) {
+        let v = mkanoke::Kanoke::spawn(source.parameters);
+        world.spawn((actor, v)).id()
     } else if hjump::is_hjump(&source.name) {
         let background = crate::assets::load_actor_collision("Hjump");
         let kind = (source.parameters & 0xF).min(1) as u8;
@@ -2725,6 +2729,7 @@ pub fn build(
                             mgboard::control,
                             mswing::control,
                             hjump::control,
+                            mkanoke::control,
                             klft::control,
                         )
                             .chain()
