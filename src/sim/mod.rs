@@ -209,6 +209,7 @@ pub mod kanban;
 pub mod kantera;
 pub mod ki;
 pub mod kita;
+pub mod klft;
 pub mod kmon;
 pub mod kn;
 pub mod koisi;
@@ -1151,6 +1152,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world
             .spawn((actor, v, combat::HitPoints(2), enemy::Hurt::default()))
             .id()
+    } else if klft::is_klft(&source.name) {
+        let v = klft::Klft::spawn(source.parameters, source.angle[2]);
+        world.spawn((actor, v)).id()
     } else if pw::is_pw(&source.name) {
         let v = pw::Pw::spawn(source.parameters);
         world
@@ -2689,6 +2693,7 @@ pub fn build(
                             nz::control,
                             ph::control,
                             pw::control,
+                            klft::control,
                         )
                             .chain()
                             .in_set(WwSimSet::Execute),
