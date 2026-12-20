@@ -826,7 +826,7 @@ impl Collision {
 
     /// The box the triangles span: an actor that turns its own background into
     /// a platform reads its footprint and top from here.
-    pub fn bounds(&self) -> Option<(Vec3, Vec3)> {
+    pub fn model_bounds(&self) -> Option<(Vec3, Vec3)> {
         let mut min = Vec3::splat(f32::MAX);
         let mut max = Vec3::splat(f32::MIN);
         for tri in &self.tris {

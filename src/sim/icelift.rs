@@ -70,7 +70,7 @@ impl Icelift {
     pub fn spawn(parameters: u32, background: Option<&super::collision::Collision>) -> Self {
         let kind = (parameters & 0xF) as u8;
         let (top, half_x, half_z) = background
-            .and_then(super::collision::Collision::bounds)
+            .and_then(super::collision::Collision::model_bounds)
             .map_or((0.0, 75.0, 75.0), |(min, max)| {
                 (max.y, (max.x - min.x) * 0.5, (max.z - min.z) * 0.5)
             });
