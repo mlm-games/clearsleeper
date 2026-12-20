@@ -444,11 +444,11 @@ pub fn control(
             ST_TALK => talk1(npc, actor, &mut ctx),
             _ => {}
         }
-        event_order(npc, entity, &ctx);
+        event_order(npc, entity, &mut ctx);
     }
 }
 
-fn event_order(npc: &mut NpcAj1, entity: Entity, ctx: &Ctx<'_>) {
+fn event_order(npc: &mut NpcAj1, entity: Entity, ctx: &mut Ctx<'_>) {
     if npc.order == 1 || npc.order == 2 {
         if npc.order == 1
             && let Some(index) = ctx.event_index
