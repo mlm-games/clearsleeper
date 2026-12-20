@@ -2794,10 +2794,9 @@ pub fn build(
                     link_move::control.in_set(WwSimSet::Execute),
                     player_pose::control.in_set(WwSimSet::Execute),
                     anim_clock::advance.in_set(WwSimSet::Execute),
-                    collision::splice_moving
-                        .in_set(WwSimSet::Execute)
-                        .before(walk::walk),
-                    walk::walk.in_set(WwSimSet::Execute),
+                    (collision::splice_moving, walk::walk)
+                        .chain()
+                        .in_set(WwSimSet::Execute),
                     swim::surface.in_set(WwSimSet::Execute),
                 )
                     .chain(),
