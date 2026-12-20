@@ -1943,6 +1943,7 @@ pub fn build(
     sim.world.insert_resource(balancelift::Balance::default());
     sim.world
         .insert_resource(movebox::ExtraPlatforms::default());
+    sim.world.insert_resource(movebox::RideEvents::default());
     sim.world.insert_resource(flags::EventFlags::default());
     sim.world.insert_resource(flags::Collect::default());
     sim.world.insert_resource(flags::MemBits::default());

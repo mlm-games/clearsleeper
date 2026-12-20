@@ -1956,10 +1956,18 @@ impl Movebox {
     }
 }
 
+/// Riders standing on a platform this frame, per source actor: the dispatch a
+/// ride callback gets in the reference (`dBgW::CallRideCallback`).
+#[derive(Resource, Debug, Default, Clone)]
+pub struct RideEvents(pub Vec<(Entity, Vec3)>);
+
 /// Platforms actors outside `Movebox` register for the ground check: their own
 /// systems rebuild the list every frame and this one reads it after the boxes.
 #[derive(Resource, Debug, Default, Clone)]
 pub struct ExtraPlatforms(pub Vec<Platform>);
+
+/// How far above a platform's top the rider's feet may be and still count.
+pub const PLATFORM_RIDE_SNAP: f32 = 10.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Platform {
@@ -2086,6 +2094,7 @@ fn ride_player((actor, _): (Entity, Face), slots: &[Slot], platforms: &mut [Plat
 pub fn control(
     mut watch: Watch<'_, '_>,
     extra: Res<ExtraPlatforms>,
+    mut rides: ResMut<RideEvents>,
     mut switches: ResMut<Switches>,
     mut events: ResMut<SimEvents>,
     mut boxes: Query<(Entity, &mut Actor, &mut Movebox), Without<Player>>,
@@ -2191,6 +2200,19 @@ pub fn control(
         && let Some(rider) = pushpull.standing(player_pos)
     {
         ride_player(rider, &slots, &mut platforms, player_pos);
+    }
+    // The extra platforms answer their owning actors: a rider standing on one
+    // is published for that actor's own logic this frame.
+    rides.0.clear();
+    for platform in &platforms {
+        let Some(source) = platform.source else {
+            continue;
+        };
+        let covers = (player_pos.x - platform.pos.x).abs() < platform.half_x
+            && (player_pos.z - platform.pos.z).abs() < platform.half_z;
+        if covers && player_pos.y <= platform.pos.y + PLATFORM_RIDE_SNAP {
+            rides.0.push((source, player_pos));
+        }
     }
     if pending {
         commands.insert_resource(PushPulls::new());
