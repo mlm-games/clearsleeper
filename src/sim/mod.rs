@@ -1557,7 +1557,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         let tag = kytag05::Kytag05::spawn(world.resource::<flags::Collect>());
         world.spawn((actor, tag)).id()
     } else if kytag03::is_kytag03(&source.name) {
-        world.spawn((actor, kytag03::Kytag03::spawn())).id()
+        world
+            .spawn((actor, kytag03::Kytag03::spawn(source.parameters)))
+            .id()
     } else if tpota::is_tpota(&source.name) {
         world.spawn((actor, tpota::Tpota::spawn())).id()
     } else if ktaruo::is_ktaruo(&source.name) {
