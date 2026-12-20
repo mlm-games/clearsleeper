@@ -4298,6 +4298,15 @@ pub fn wether_move_draw2(weather: &mut Weather, frame: &Frame) {
 /// The colour-pattern handoff `exeKankyo` (`d_kankyo.cpp:2000-2087`) runs before it steps the
 /// weather: the gathered values become the applied ones. The ratio pair at `0xC14` is left out
 /// because the gather half lives in the stage palette tables rather than in this structure.
+/// `dKy_change_colpat` (`tww/src/d/d_kankyo.cpp:3339-3345`): request a colour pattern;
+/// a pattern different from the applied one restarts the blend.
+pub fn change_colpat(weather: &Weather, light: &mut EnvLight, pattern: u8) {
+    light.colpat_curr_gather = pattern;
+    if weather.colpat_curr != pattern {
+        light.colpat_blend_gather = 0.0;
+    }
+}
+
 pub fn color_pattern_handoff(weather: &mut Weather, light: &mut EnvLight) {
     weather.colpat_mode = light.colpat_mode_gather;
     if light.colpat_mode_gather != 0 {

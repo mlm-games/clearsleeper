@@ -1189,7 +1189,7 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         let tag = kytag06::Kytag06::spawn(world.resource::<flags::Collect>());
         world.spawn((actor, tag)).id()
     } else if kytag04::is_kytag04(&source.name) {
-        let tag = kytag04::Kytag04::spawn(source.angle);
+        let tag = kytag04::Kytag04::spawn(source.parameters, source.angle);
         world.spawn((actor, tag)).id()
     } else if ladder::is_ladder(&source.name) {
         let climb = ladder::Ladder::spawn(source.parameters);
