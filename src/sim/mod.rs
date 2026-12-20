@@ -115,6 +115,7 @@ pub mod ff;
 pub mod fgmahou;
 pub mod figure;
 pub mod fire;
+pub mod firewall;
 pub mod flags;
 pub mod flame;
 pub mod floormaster;
@@ -1531,6 +1532,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world
             .spawn((actor, vyasi::Vyasi::spawn(source.parameters)))
             .id()
+    } else if firewall::is_firewall(&source.name) {
+        world
+            .spawn((actor, firewall::Firewall::spawn(source.parameters)))
+            .id()
     } else if flame::is_flame(&source.name) {
         world
             .spawn((actor, flame::Flame::spawn(source.parameters)))
@@ -2432,6 +2437,7 @@ pub fn build(
                             magma::control.in_set(WwSimSet::Execute),
                             flame::control.in_set(WwSimSet::Execute),
                             vyasi::control.in_set(WwSimSet::Execute),
+                            firewall::control.in_set(WwSimSet::Execute),
                             tntrap::control.in_set(WwSimSet::Execute),
                             magrock::control.in_set(WwSimSet::Execute),
                             daiocta::control.in_set(WwSimSet::Execute),
