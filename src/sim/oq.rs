@@ -242,7 +242,8 @@ fn line_check(actor: &Actor, dest: Vec3, solid: Option<&Collision>) -> bool {
 
 /// `search_y_check` (`:437-444`): the head turn.
 fn search_y_check(oq: &mut Oq, actor: &mut Actor, max_step: i16) {
-    actor.angle[1] = walk::add_calc_angle_s(actor.angle[1], oq.target_angle_y, 1, max_step, max_step);
+    actor.angle[1] =
+        walk::add_calc_angle_s(actor.angle[1], oq.target_angle_y, 1, max_step, max_step);
     actor.shape_angle[1] =
         walk::add_calc_angle_s(actor.shape_angle[1], actor.angle[1], 1, max_step, max_step);
 }
@@ -269,7 +270,13 @@ fn moguru_check(oq: &mut Oq, actor: &Actor, player: &Player) -> bool {
 }
 
 /// `action_dousa` (`:487-664`): emerge, idle, dive.
-fn dousa(oq: &mut Oq, actor: &mut Actor, player: &Player, solid: Option<&Collision>, sea: Option<&Sea>) {
+fn dousa(
+    oq: &mut Oq,
+    actor: &mut Actor,
+    player: &Player,
+    solid: Option<&Collision>,
+    sea: Option<&Sea>,
+) {
     match oq.mode {
         0 => {
             oq.timers[4] = 300;
@@ -278,7 +285,11 @@ fn dousa(oq: &mut Oq, actor: &mut Actor, player: &Player, solid: Option<&Collisi
             oq.mode += 1;
         }
         1 => {
-            let range = if oq.kind == 0 && oq.sub == 0 { 2000.0 } else { 5000.0 };
+            let range = if oq.kind == 0 && oq.sub == 0 {
+                2000.0
+            } else {
+                5000.0
+            };
             let in_range = (player.pos - actor.pos).length() < range;
             if oq.timers[4] == 0 || in_range {
                 oq.made_splash = false;
@@ -324,7 +335,13 @@ fn dousa(oq: &mut Oq, actor: &mut Actor, player: &Player, solid: Option<&Collisi
 }
 
 /// `action_kougeki` (`:664-850`): the jump and the bite.
-fn kougeki(oq: &mut Oq, actor: &mut Actor, player: &Player, solid: Option<&Collision>, sea: Option<&Sea>) {
+fn kougeki(
+    oq: &mut Oq,
+    actor: &mut Actor,
+    player: &Player,
+    solid: Option<&Collision>,
+    sea: Option<&Sea>,
+) {
     match oq.mode {
         0x14 => {
             search_y_check(oq, actor, 0x1000);
@@ -438,8 +455,7 @@ fn tama(oq: &mut Oq, actor: &mut Actor, solid: Option<&Collision>, sea: Option<&
     let (sin, cos) = walk::from_s16(actor.angle[1]).sin_cos();
     dest.x += 80.0 * sin;
     dest.z += 80.0 * cos;
-    if super::ground::grounded(solid, actor.pos) || line_check(actor, dest, solid)
-    {
+    if super::ground::grounded(solid, actor.pos) || line_check(actor, dest, solid) {
         oq.draw_offset_y = -2.0;
     }
 }
