@@ -26,8 +26,13 @@ use crate::text::driver::TextFlags;
 use crate::text::msgbox::Msg2Box;
 use crate::text::msgbox1::Msg1Box;
 use crate::text::msgget::MsgArchive;
-use crate::text::msgproc::{FPC_M_ERROR_PROCESS_ID, FPC_NM_MSG, FPC_NM_MSG2, MsgGameInfo, MsgProcs, fop_msgm_message_set};
-use crate::text::{STATUS_BOX_CLOSED, STATUS_MSG_CONTINUES, STATUS_MSG_DESTROYED, STATUS_MSG_DISPLAYED, STATUS_MSG_ENDS};
+use crate::text::msgproc::{
+    FPC_M_ERROR_PROCESS_ID, FPC_NM_MSG, FPC_NM_MSG2, MsgGameInfo, MsgProcs, fop_msgm_message_set,
+};
+use crate::text::{
+    STATUS_BOX_CLOSED, STATUS_MSG_CONTINUES, STATUS_MSG_DESTROYED, STATUS_MSG_DISPLAYED,
+    STATUS_MSG_ENDS,
+};
 
 pub const KG1_ACTORS: [&str; 1] = ["Kg1"];
 
@@ -320,7 +325,8 @@ pub fn control(
     let Some(player) = msg.players.iter().next().copied() else {
         return;
     };
-    let event_idx: [Option<usize>; 3] = std::array::from_fn(|index| list.event_index(EVENT_NAMES[index]));
+    let event_idx: [Option<usize>; 3] =
+        std::array::from_fn(|index| list.event_index(EVENT_NAMES[index]));
     let demo_accept = active
         .running_front()
         .is_some_and(|(_, stage)| stage == EventStage::Play);
@@ -369,7 +375,11 @@ fn event_order(kg1: &mut NpcKg1, ctx: &Ctx<'_>) {
     let target = match kg1.order {
         ORDER_TALK | ORDER_WAIT => {
             if kg1.order == ORDER_WAIT
-                && let Some(index) = ctx.list.events.iter().position(|event| event.name.starts_with("TALK"))
+                && let Some(index) = ctx
+                    .list
+                    .events
+                    .iter()
+                    .position(|event| event.name.starts_with("TALK"))
                 && ctx.active.stage_of(index).is_none()
             {
                 ctx.active.order(ctx.list, index, ctx.entity);
@@ -429,7 +439,11 @@ fn wait_action(kg1: &mut NpcKg1, ctx: &mut Ctx<'_>) {
         0 => {
             kg1.cam = false;
             kg1.clr_seq_flag();
-            kg1.order = if kg1.has_attention { ORDER_TALK } else { ORDER_NONE };
+            kg1.order = if kg1.has_attention {
+                ORDER_TALK
+            } else {
+                ORDER_NONE
+            };
             if !kg1.talking {
                 return;
             }
