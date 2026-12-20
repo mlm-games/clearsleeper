@@ -116,6 +116,7 @@ pub mod fgmahou;
 pub mod figure;
 pub mod fire;
 pub mod flags;
+pub mod flame;
 pub mod floormaster;
 pub mod frame;
 pub mod ganon_form3;
@@ -1520,6 +1521,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world.spawn((actor, seatag::Seatag::spawn())).id()
     } else if magma::is_magma(&source.name) {
         world.spawn((actor, magma::MagmaTag::spawn())).id()
+    } else if flame::is_flame(&source.name) {
+        world
+            .spawn((actor, flame::Flame::spawn(source.parameters)))
+            .id()
     } else if magrock::is_magrock(&source.name) {
         let background = crate::assets::load_actor_collision("Kyjim");
         let v = magrock::Magrock::spawn(source.parameters, background.as_ref());
@@ -2032,6 +2037,7 @@ pub fn build(
         .insert_resource(mgboard::MgBoard::spawn(0x5EA_FA17));
 
     sim.world.insert_resource(magma::Magma::default());
+    sim.world.insert_resource(flame::FlameTargets::default());
     sim.world.insert_resource(balancelift::Balance::default());
     sim.world
         .insert_resource(npc_kg2::CanonGameResult::default());
@@ -2413,6 +2419,7 @@ pub fn build(
                         acorn_leaf::control.in_set(WwSimSet::Execute),
                         molgera::control.in_set(WwSimSet::Execute),
                         magma::control.in_set(WwSimSet::Execute),
+                        flame::control.in_set(WwSimSet::Execute),
                         magrock::control.in_set(WwSimSet::Execute),
                         daiocta::control.in_set(WwSimSet::Execute),
                         buoybarrel::control.in_set(WwSimSet::Execute),

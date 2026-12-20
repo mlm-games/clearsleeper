@@ -349,12 +349,31 @@ pub fn is_magrock(name: &str) -> bool {
     MAGROCK_ACTORS.contains(&name)
 }
 
+/// `liftup_magmarock` (`d_a_obj_flame.cpp:368-408`): the slab inside the flame's
+/// lift box takes the flame's point as its carry target.
+fn take_lifts(actor: &Actor, rock: &mut Magrock, targets: &super::flame::FlameTargets) {
+    for ask in &targets.asks {
+        let flat = Vec3::new(ask.pos.x, 0.0, ask.pos.z);
+        let here = Vec3::new(actor.pos.x, 0.0, actor.pos.z);
+        if flat.distance(here) >= ask.radius {
+            continue;
+        }
+        if actor.pos.y <= ask.bottom || actor.pos.y >= ask.top {
+            continue;
+        }
+        rock.lift_target = ask.pos;
+        rock.lift_requested = true;
+        rock.before_lift_requested = ask.big_lift;
+    }
+}
+
 pub fn control(
     mut rocks: Query<(Entity, &mut Actor, &mut Magrock), Without<Player>>,
     mut extra: ResMut<ExtraPlatforms>,
     rides: Res<RideEvents>,
     magma: Option<Res<Magma>>,
     _stories: Res<StoryBits>,
+    targets: Option<Res<super::flame::FlameTargets>>,
     mut commands: Commands,
 ) {
     for (entity, mut actor, mut rock) in &mut rocks {
@@ -363,6 +382,9 @@ pub fn control(
         if !rock.entered {
             rock.entered = true;
             rock.create_init(actor.pos, actor.parameters);
+        }
+        if let Some(targets) = targets.as_deref() {
+            take_lifts(actor, rock, targets);
         }
         let lifted = rock.lift_requested;
         rock.calc_ground_quat(actor.pos, magma.as_deref());
