@@ -280,6 +280,7 @@ pub mod npc_pf1;
 pub mod npc_tc;
 pub mod npc_tt;
 pub mod npc_uk;
+pub mod nz;
 pub mod obj_akabe;
 pub mod obj_correct;
 pub mod obj_ekskz;
@@ -1147,6 +1148,11 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         let v = bl::Bl::spawn(source.parameters, source.angle[2]);
         world
             .spawn((actor, v, combat::HitPoints(2), enemy::Hurt::default()))
+            .id()
+    } else if nz::is_nz(&source.name) {
+        let v = nz::Nz::spawn(source.parameters);
+        world
+            .spawn((actor, v, combat::HitPoints(1), enemy::Hurt::default()))
             .id()
     } else if oq::is_oq(&source.name) {
         let v = oq::Oq::spawn(source.parameters);
@@ -2668,6 +2674,7 @@ pub fn build(
                             ss::control,
                             oq::control,
                             bl::control,
+                            nz::control,
                         )
                             .chain()
                             .in_set(WwSimSet::Execute),
