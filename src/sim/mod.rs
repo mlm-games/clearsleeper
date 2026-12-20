@@ -242,6 +242,7 @@ pub mod lwood;
 pub mod machine;
 pub mod magic_armor;
 pub mod magma;
+pub mod magrock;
 pub mod makar;
 pub mod marlon;
 pub mod mbdoor;
@@ -1519,6 +1520,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world.spawn((actor, seatag::Seatag::spawn())).id()
     } else if magma::is_magma(&source.name) {
         world.spawn((actor, magma::MagmaTag::spawn())).id()
+    } else if magrock::is_magrock(&source.name) {
+        let background = crate::assets::load_actor_collision("Kyjim");
+        let v = magrock::Magrock::spawn(source.parameters, background.as_ref());
+        world.spawn((actor, v)).id()
     } else if woodbox::is_wood_box(&source.name) {
         world.spawn((actor, woodbox::WoodBox::spawn())).id()
     } else if tama::is_tama(&source.name) {
@@ -2408,6 +2413,7 @@ pub fn build(
                         acorn_leaf::control.in_set(WwSimSet::Execute),
                         molgera::control.in_set(WwSimSet::Execute),
                         magma::control.in_set(WwSimSet::Execute),
+                        magrock::control.in_set(WwSimSet::Execute),
                         daiocta::control.in_set(WwSimSet::Execute),
                         buoybarrel::control.in_set(WwSimSet::Execute),
                         sie_flag::control.in_set(WwSimSet::Execute),
