@@ -274,6 +274,7 @@ pub mod npc_btsw2;
 pub mod npc_co1;
 pub mod npc_ds1;
 pub mod npc_fa1;
+pub mod npc_gk1;
 pub mod npc_gp1;
 pub mod npc_hi1;
 pub mod npc_ho;
@@ -1156,6 +1157,8 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if knob00::is_knob00(&source.name) {
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
         world.spawn((actor, v)).id()
+    } else if npc_gk1::GK1_ACTORS.contains(&source.name.as_str()) {
+        world.spawn((actor, npc_gk1::NpcGk1::spawn())).id()
     } else if npc_kp1::KP1_ACTORS.contains(&source.name.as_str()) {
         world.spawn((actor, npc_kp1::NpcKp1::spawn())).id()
     } else if npc_kg1::KG1_ACTORS.contains(&source.name.as_str()) {
@@ -2730,6 +2733,7 @@ pub fn build(
                             npc_kg2::control,
                             npc_kg1::control,
                             npc_kp1::control,
+                            npc_gk1::control,
                             mgboard::control,
                             mswing::control,
                             hjump::control,
