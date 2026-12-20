@@ -366,12 +366,12 @@ pub fn control(
             text: &mut text,
         };
         wait_action(kg1, &mut ctx);
-        event_order(kg1, &ctx);
+        event_order(kg1, &mut ctx);
         let _ = pressed;
     }
 }
 
-fn event_order(kg1: &mut NpcKg1, ctx: &Ctx<'_>) {
+fn event_order(kg1: &mut NpcKg1, ctx: &mut Ctx<'_>) {
     let target = match kg1.order {
         ORDER_TALK | ORDER_WAIT => {
             if kg1.order == ORDER_WAIT
