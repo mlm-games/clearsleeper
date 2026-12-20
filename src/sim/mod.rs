@@ -397,6 +397,7 @@ pub mod tori_flag;
 pub mod tornado;
 pub mod tpota;
 pub mod transition;
+pub mod trap;
 pub mod trapdoor;
 pub mod tsubo;
 pub mod turu;
@@ -1070,6 +1071,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
                 icelift::Icelift::spawn(source.parameters, background.as_ref()),
                 collision::MovingBg { tris },
             ))
+            .id()
+    } else if trap::is_trap(&source.name) {
+        world
+            .spawn((actor, trap::Trap::spawn(source.parameters)))
             .id()
     } else if machine::is_machine(&source.name) {
         world
@@ -2790,7 +2795,9 @@ pub fn build(
                     hys::control.in_set(WwSimSet::Execute),
                     ygcwp::control.in_set(WwSimSet::Execute),
                     ygawa::control.in_set(WwSimSet::Execute),
-                    collision::remember_move_from.in_set(WwSimSet::Execute),
+                    (trap::control, collision::remember_move_from)
+                        .chain()
+                        .in_set(WwSimSet::Execute),
                     link_move::control.in_set(WwSimSet::Execute),
                     player_pose::control.in_set(WwSimSet::Execute),
                     anim_clock::advance.in_set(WwSimSet::Execute),
