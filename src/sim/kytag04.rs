@@ -1,7 +1,7 @@
 use bevy_ecs::prelude::*;
 
-use super::env_light::EnvLight;
 use super::flags::Switches;
+use super::kytag00::EnvLight;
 use super::weather::{Weather, change_colpat};
 
 pub const KYTAG04_ACTORS: [&str; 1] = ["kytag4"];
