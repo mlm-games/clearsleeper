@@ -740,6 +740,9 @@ struct Slide {
 struct Probe<'a> {
     camera: &'a CameraYaw,
     collision: Option<&'a Collision>,
+    /// Actor platform tops (`movebox::ExtraPlatforms`), which the ground check
+    /// treats as floors beside the stage collision.
+    platforms: Option<&'a [super::movebox::Platform]>,
     pad: Option<&'a PadButtons>,
     swim: &'a Swim,
     jump: &'a Jump,
@@ -835,9 +838,21 @@ impl Probe<'_> {
     /// `bg_s_acch.h:137`: the ground under a column, which is `-G_CM3D_F_INF` when the stage has
     /// none there.
     fn ground(&self, x: f32, z: f32) -> f32 {
-        self.collision
+        let mut floor = self
+            .collision
             .and_then(|collision| collision.ground_at(x, z))
-            .unwrap_or(f32::NEG_INFINITY)
+            .unwrap_or(f32::NEG_INFINITY);
+        if let Some(platforms) = self.platforms {
+            for platform in platforms {
+                if (x - platform.pos.x).abs() < platform.half_x
+                    && (z - platform.pos.z).abs() < platform.half_z
+                    && platform.pos.y > floor
+                {
+                    floor = platform.pos.y;
+                }
+            }
+        }
+        floor
     }
 
     /// `mAcch.ChkGroundHit` beside `GetTriPla(...)->GetNP()->y`, `hang.inc:42-47`: the ground under
@@ -902,6 +917,8 @@ pub struct Modes<'w> {
 #[derive(SystemParam)]
 pub struct Extras<'w> {
     pub from: Option<Res<'w, MoveFrom>>,
+    /// Rideable platform tops registered by actors this frame.
+    pub platforms: Option<Res<'w, super::movebox::ExtraPlatforms>>,
     pub collision: Option<Res<'w, Collision>>,
     pub pad: Option<Res<'w, PadButtons>>,
     pub polys: Option<Res<'w, PushPulls>>,
@@ -2925,6 +2942,10 @@ pub fn control(
     let mut probe = Probe {
         camera: &camera,
         collision: solid,
+        platforms: extras
+            .platforms
+            .as_deref()
+            .map(|platforms| &platforms.0[..]),
         pad: extras.pad.as_deref(),
         swim: &swim,
         jump: &jump,
@@ -2950,7 +2971,14 @@ pub fn control(
     proc.advance();
     // `mAcch.ChkGroundHit`, `main.cpp:11411`: the ground is asked for on every tick, and the
     // landing is the tick that answers it after a tick that did not.
-    let grounded_now = grounded(solid, player.pos);
+    let grounded_now = grounded(solid, player.pos)
+        || probe.platforms.is_some_and(|platforms| {
+            platforms.iter().any(|platform| {
+                (player.pos.x - platform.pos.x).abs() < platform.half_x
+                    && (player.pos.z - platform.pos.z).abs() < platform.half_z
+                    && player.pos.y <= platform.pos.y
+            })
+        });
     let landed = proc.airborne && grounded_now;
     proc.airborne = !grounded_now;
     if !probe.dead
