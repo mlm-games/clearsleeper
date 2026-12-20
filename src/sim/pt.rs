@@ -259,7 +259,7 @@ fn next_pos_set(
             || (pt.enable_spawn_switch != 0xFF && !switches.test(pt.enable_spawn_switch))
             || (pt.disable_respawn_switch != 0xFF && switches.test(pt.disable_respawn_switch))
         {
-            angle_y = angle_y.wrapping_add(0x8000);
+            angle_y = angle_y.wrapping_add(-0x8000);
         }
     }
     let rotate = |local: Vec3| -> Vec3 {
@@ -453,7 +453,7 @@ fn bat(pt: &mut Pt, actor: &mut Actor, solid: Option<&Collision>) -> bool {
             pt.timers[0] = 0x96;
             pt.mode = 1;
             let angle = walk::to_s16((actor.pos.x - 0.0).atan2(actor.pos.z - 0.0));
-            pt.knock_angle = angle.wrapping_add(0x8000);
+            pt.knock_angle = angle.wrapping_add(-0x8000);
             let (sin, cos) = walk::from_s16(pt.knock_angle).sin_cos();
             actor.speed = Vec3::new(0.0, 70.0, 0.0) + Vec3::new(sin, 0.0, cos) * 100.0;
         }
