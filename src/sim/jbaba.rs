@@ -92,6 +92,9 @@ pub struct Baba {
     /// `fopAcM_seStart(JA_SE_CM_BV_BASE_POPUP)` at `:246` is a Create-time effect and `spawn`
     /// cannot reach `SimEvents`.
     pending_popup: bool,
+    /// The pop found the player still on the bud: the launch the reference's
+    /// vomit proc would perform.
+    launch: bool,
 }
 
 impl Baba {
@@ -121,6 +124,7 @@ impl Baba {
                 Mode::Idle
             },
             frames_until_jump: 0,
+            launch: false,
             entered: false,
             pending_popup: kind == Kind::PopsUp,
         }
@@ -193,11 +197,16 @@ impl Baba {
     /// reference's own table rows, not a running arm.
     /// `mFramesUntilJump == 1` therefore has no reader in this port; the countdown itself is
     /// transcribed by `execute`.
-    fn mode_wait_jump(&mut self, status: &PlayerStatus, events: &mut SimEvents) {
-        if !status.check0(STTS0_UNK80000000) {
+    fn mode_wait_jump(&mut self, pos: Vec3, player: &Player, events: &mut SimEvents) {
+        if self.frames_until_jump != 0 {
             return;
         }
         events.list.push(SimEvent::Se(SE_JFLOWER_OUT));
+        // The reference hands the launch to the player's vomit proc
+        // (`onForceVomitJump`, `:91-94`); that proc is not in this port, so the
+        // pop launches directly with the HIO speed
+        // (`daPy_HIO_vomit_c0::m.field_0x1C`, `d_a_player_HIO_data.inc:312`).
+        self.launch = self.co_hit(pos, player);
         self.mode = Mode::Idle;
     }
 
@@ -210,7 +219,7 @@ impl Baba {
     fn step(&mut self, pos: Vec3, player: &Player, status: &PlayerStatus, events: &mut SimEvents) {
         match self.mode {
             Mode::Idle => self.mode_idle(pos, player, status, events),
-            Mode::WaitJump => self.mode_wait_jump(status, events),
+            Mode::WaitJump => self.mode_wait_jump(pos, player, events),
             Mode::Spawn => self.mode_spawn(),
         }
     }
@@ -255,17 +264,25 @@ pub fn is_jbaba(name: &str) -> bool {
     JBABA_ACTORS.contains(&name)
 }
 
+/// `daPy_HIO_vomit_c0::m.field_0x1C` (`d_a_player_HIO_data.inc:312`): the jump
+/// speed the vomit process gives.
+const VOMIT_LAUNCH: f32 = 64.5;
+
 pub fn control(
     status: Res<PlayerStatus>,
     flags: Res<EventFlags>,
     mut events: ResMut<SimEvents>,
-    players: Query<&Player>,
+    mut players: Query<&mut Player>,
     mut buds: Query<(&Actor, &mut Baba)>,
 ) {
-    let Some(player) = players.iter().next().copied() else {
+    let Some(mut player) = players.iter_mut().next() else {
         return;
     };
     for (actor, mut bud) in &mut buds {
         bud.execute(actor.pos, &player, &status, &flags, &mut events);
+        if bud.launch {
+            bud.launch = false;
+            player.speed_y = VOMIT_LAUNCH;
+        }
     }
 }
