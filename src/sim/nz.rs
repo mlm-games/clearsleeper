@@ -18,6 +18,7 @@ use bevy_ecs::prelude::*;
 use glam::Vec3;
 
 use super::actor::Actor;
+use super::bomb::Bomb;
 use super::collision::Collision;
 use super::combat::HitPoints;
 use super::events::{SimEvent, SimEvents};
@@ -95,6 +96,10 @@ pub struct Nz {
     pub wall_bits: u8,
     /// The port's stand-in for `cM_rnd`.
     pub seed: u32,
+    /// The bomb or item the rat holds (`mHeldID`, `:2C4`).
+    pub held: Option<Entity>,
+    /// Frames left before the held bomb is lit and dropped.
+    pub carry_timer: i16,
     /// Whether the create-time placement has run.
     pub placed: bool,
 }
@@ -128,6 +133,8 @@ impl Nz {
             seen_hp: 1,
             wall_bits: 0,
             seed: 0x0BAD_F00D,
+            held: None,
+            carry_timer: 0,
             placed: false,
         }
     }
@@ -176,7 +183,8 @@ pub fn control(
     solid: Option<Res<Collision>>,
     mut health: ResMut<Health>,
     mut events: ResMut<SimEvents>,
-    mut rats: Query<(Entity, &mut Actor, &mut Nz, &HitPoints), Without<Player>>,
+    mut rats: Query<(Entity, &mut Actor, &mut Nz, &HitPoints), (Without<Player>, Without<Bomb>)>,
+    mut bombs: Query<(Entity, &mut Bomb, &mut Actor), (With<Bomb>, Without<Nz>)>,
     players: Query<&Player>,
     mut commands: Commands,
 ) {
@@ -241,6 +249,38 @@ pub fn control(
         {
             actor.pos.y = floor;
             actor.speed.y = 0.0;
+        }
+        // The bomb carries with the rat (`nz4_move`/`nz6_move`): found, held,
+        // lit and dropped. The reference walks it back into the rat hole first;
+        // the hole actor is not in this sim, so the timer stands for that trip.
+        if let Some(held) = nz.held {
+            match bombs.get_mut(held) {
+                Ok((_, mut bomb, mut bomb_actor)) => {
+                    bomb_actor.pos = actor.pos + Vec3::new(0.0, 60.0, 0.0);
+                    bomb.carried = true;
+                    bomb.no_gravity = true;
+                    if nz.carry_timer > 0 {
+                        nz.carry_timer -= 1;
+                    } else {
+                        bomb.fuse();
+                        bomb.release();
+                        nz.held = None;
+                    }
+                }
+                Err(_) => nz.held = None,
+            }
+        } else {
+            let mut best: Option<(Entity, f32)> = None;
+            for (entity, _, bomb_actor) in &mut bombs {
+                let distance = (bomb_actor.pos - actor.pos).length();
+                if distance < 200.0 && best.is_none_or(|(_, closest)| distance < closest) {
+                    best = Some((entity, distance));
+                }
+            }
+            if let Some((entity, _)) = best {
+                nz.held = Some(entity);
+                nz.carry_timer = 120;
+            }
         }
         // The body's contact hurts the player on the local hit-once timer.
         if nz.hit_timer == 0 && (player.pos - actor.pos).length() < 40.0 {
