@@ -321,13 +321,11 @@ impl Balancelift {
         // for the partner scale, and `*mpUpdateFlags |= 1` (`:190`) with the `== 3` reset (`:201-204`)
         // are the pair's handshake, unreachable with one lifter, so the counter only ever grows.
         let target = match (self.side, balance.weight.cmp(&0)) {
-            (0, std::cmp::Ordering::Equal) | (1, std::cmp::Ordering::Equal) => {
-                MAX_LENGTH - 0.5 * TRAVEL
-            }
             (0, std::cmp::Ordering::Greater) => MAX_LENGTH,
             (0, std::cmp::Ordering::Less) => MAX_LENGTH - TRAVEL,
-            (_, std::cmp::Ordering::Greater) => MAX_LENGTH - TRAVEL,
-            (_, std::cmp::Ordering::Less) => MAX_LENGTH,
+            (1, std::cmp::Ordering::Greater) => MAX_LENGTH - TRAVEL,
+            (1, std::cmp::Ordering::Less) => MAX_LENGTH,
+            _ => MAX_LENGTH - 0.5 * TRAVEL,
         };
         balance.update_flags |= 1u8 << self.side;
         if balance.update_flags == 3 {
