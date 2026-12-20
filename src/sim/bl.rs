@@ -20,6 +20,7 @@ use bevy_ecs::prelude::*;
 use glam::Vec3;
 
 use super::actor::Actor;
+use super::carry::Carry;
 use super::collision::Collision;
 use super::combat::HitPoints;
 use super::ground;
@@ -78,6 +79,9 @@ pub struct Bl {
     pub flight_timer: i16,
     /// The last `HitPoints` value seen.
     pub seen_hp: i32,
+    /// `m306` while the skull form runs (`action_normal_skull`, `:1589-1694`): `0x64` waiting
+    /// to be carried, `0x65` carried, `0x66` thrown, `0x68` spent, `0` for the flying forms.
+    pub skull_mode: u16,
     /// Whether the create-time setup has run.
     pub placed: bool,
 }
@@ -112,6 +116,7 @@ impl Bl {
             aim: 0,
             flight_timer: 0,
             seen_hp: 2,
+            skull_mode: if kind & 0x80 != 0 { SKULL_WAIT } else { 0 },
             placed: false,
         }
     }
@@ -125,7 +130,8 @@ pub fn control(
     solid: Option<Res<Collision>>,
     paths: Option<Res<StagePaths>>,
     mut health: ResMut<Health>,
-    mut bubbles: Query<(&mut Actor, &mut Bl, &HitPoints), Without<Player>>,
+    carry: Res<Carry>,
+    mut bubbles: Query<(Entity, &mut Actor, &mut Bl, &HitPoints), Without<Player>>,
     players: Query<&Player>,
     mut commands: Commands,
 ) {
@@ -133,7 +139,7 @@ pub fn control(
         return;
     };
     let solid = solid.as_deref();
-    for (mut actor, mut bl, hit_points) in &mut bubbles {
+    for (entity, mut actor, mut bl, hit_points) in &mut bubbles {
         let bl = &mut *bl;
         let actor = &mut *actor;
         if !bl.placed {
@@ -165,12 +171,16 @@ pub fn control(
         }
         bl.seen_hp = hit_points.0;
 
-        match bl.state {
-            ACT_DOUSA => dousa(bl, actor, &player, solid, paths.as_deref()),
-            ACT_KOUGEKI => kougeki(bl, actor, &player, solid),
-            ACT_SAGARIMASU => sagarimasu(bl, actor),
-            ACT_ITAI => itai(bl, actor, solid),
-            _ => {}
+        if bl.skull_mode != 0 {
+            skull(bl, actor, &player, &carry, entity);
+        } else {
+            match bl.state {
+                ACT_DOUSA => dousa(bl, actor, &player, solid, paths.as_deref()),
+                ACT_KOUGEKI => kougeki(bl, actor, &player, solid),
+                ACT_SAGARIMASU => sagarimasu(bl, actor),
+                ACT_ITAI => itai(bl, actor, solid),
+                _ => {}
+            }
         }
 
         // The shared motion (`daBL_Execute` `:1725-1750`).
@@ -329,6 +339,58 @@ fn kougeki(bl: &mut Bl, actor: &mut Actor, player: &Player, _solid: Option<&Coll
     actor.shape_angle[1] =
         walk::add_calc_angle_s(actor.shape_angle[1], actor.angle[1], 1, 0x400, 0x400);
     bl.hover_hover(actor, player);
+}
+
+/// `action_normal_skull` (`d_a_bl.cpp:1589-1694`): the skull form is carried,
+/// thrown and spent.
+const SKULL_WAIT: u16 = 0x64;
+const SKULL_CARRIED: u16 = 0x65;
+const SKULL_THROWN: u16 = 0x66;
+const SKULL_SPENT: u16 = 0x68;
+
+fn skull(
+    bl: &mut Bl,
+    actor: &mut Actor,
+    player: &Player,
+    carry: &Carry,
+    entity: bevy_ecs::entity::Entity,
+) {
+    match bl.skull_mode {
+        SKULL_WAIT => {
+            actor.gravity = -3.0;
+            if carry.held == Some(entity) {
+                actor.gravity = 0.0;
+                bl.skull_mode = SKULL_CARRIED;
+            }
+        }
+        SKULL_CARRIED => {
+            actor.pos = player.pos + Vec3::new(0.0, 80.0, 0.0);
+            actor.speed = Vec3::ZERO;
+            if carry.held != Some(entity) {
+                bl.skull_mode = SKULL_THROWN;
+                if actor.speed_f > 0.0 {
+                    actor.speed.y = 25.0;
+                    actor.speed_f = 35.0;
+                } else {
+                    actor.speed = Vec3::ZERO;
+                    actor.gravity = -3.0;
+                    bl.skull_mode = SKULL_WAIT;
+                }
+            }
+        }
+        SKULL_THROWN => {
+            actor.speed.y = (actor.speed.y + actor.gravity).max(-55.0);
+            actor.pos += actor.speed;
+            if actor.speed.y < 0.0 && actor.pos.y <= 0.0 {
+                actor.speed = Vec3::ZERO;
+                bl.skull_mode = SKULL_SPENT;
+            }
+        }
+        SKULL_SPENT => {
+            bl.skull_mode = SKULL_SPENT;
+        }
+        _ => {}
+    }
 }
 
 /// `action_sagarimasu` (`:1199-1241`): the recoil after a hit.
