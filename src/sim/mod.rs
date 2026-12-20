@@ -304,6 +304,7 @@ pub mod pause;
 pub mod pbco;
 pub mod pbka;
 pub mod pedestal;
+pub mod ph;
 pub mod phantom_ganon;
 pub mod pickup;
 pub mod pirateship;
@@ -1148,6 +1149,11 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         let v = bl::Bl::spawn(source.parameters, source.angle[2]);
         world
             .spawn((actor, v, combat::HitPoints(2), enemy::Hurt::default()))
+            .id()
+    } else if ph::is_ph(&source.name) {
+        let v = ph::Ph::spawn(source.parameters, glam::Vec3::from_array(source.scale));
+        world
+            .spawn((actor, v, combat::HitPoints(1), enemy::Hurt::default()))
             .id()
     } else if nz::is_nz(&source.name) {
         let v = nz::Nz::spawn(source.parameters);
@@ -2675,6 +2681,7 @@ pub fn build(
                             oq::control,
                             bl::control,
                             nz::control,
+                            ph::control,
                         )
                             .chain()
                             .in_set(WwSimSet::Execute),
