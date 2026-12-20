@@ -152,7 +152,7 @@ fn flat(value: Vec3) -> f32 {
 }
 
 fn distance_angle(a: i16, b: i16) -> u16 {
-    walk::to_s16(b.wrapping_sub(a)).unsigned_abs()
+    b.wrapping_sub(a).unsigned_abs()
 }
 
 fn chase(value: f32, target: f32, step: f32) -> f32 {
@@ -482,7 +482,7 @@ fn knocked(nz: &mut Nz, actor: &mut Actor, solid: Option<&Collision>) {
             actor.shape_angle[1] = actor.angle[1];
             actor.shape_angle[0] = actor.shape_angle[0].wrapping_add(0x2500);
             actor.shape_angle[2] = actor.angle[2];
-            if solid.is_some_and(|solid| solid.grounded(actor.pos)) {
+            if ground::grounded(solid, actor.pos) {
                 actor.shape_angle = actor.angle;
                 actor.shape_angle[0] = 0;
                 actor.angle[0] = 0;
