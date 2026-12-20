@@ -344,6 +344,7 @@ pub mod scenery;
 pub mod schedule;
 pub mod scope;
 pub mod sea;
+pub mod seafight;
 pub mod seatag;
 pub mod select;
 pub mod servant;
