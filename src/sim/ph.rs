@@ -26,6 +26,7 @@ use super::combat::HitPoints;
 use super::events::{SimEvent, SimEvents};
 use super::health::Health;
 use super::player::Player;
+use super::ship::Ship;
 use super::walk;
 
 pub const PH_ACTORS: [&str; 2] = ["p_hat", "sea_hat"];
@@ -76,6 +77,10 @@ pub struct Ph {
     pub sea_surface: Vec3,
     /// The last `HitPoints` value seen.
     pub seen_hp: i32,
+    /// `m032C` (`:320`): the placement's home point.
+    pub home: Vec3,
+    /// `m0372` (`:370`): the wait before the Seahat re-aims at a riding player.
+    pub ride_wait: i16,
     /// Whether the create-time placement has run.
     pub placed: bool,
 }
@@ -119,6 +124,8 @@ impl Ph {
             calc: 0.0,
             sea_surface: Vec3::ZERO,
             seen_hp: 1,
+            home: Vec3::ZERO,
+            ride_wait: 0,
             placed: false,
         }
     }
@@ -138,7 +145,9 @@ pub fn control(
     mut events: ResMut<SimEvents>,
     mut hats: Query<(&mut Actor, &mut Ph, &HitPoints), Without<Player>>,
     players: Query<&Player>,
+    ships: Query<(&Ship, &Actor)>,
 ) {
+    let ship = ships.iter().next().map(|(ship, actor)| (*ship, actor.pos));
     let Some(player) = players.iter().next().copied() else {
         return;
     };
@@ -151,6 +160,7 @@ pub fn control(
             ph.prop_max = 0x1000;
             actor.gravity = -3.0;
             ph.aim = actor.angle[1];
+            ph.home = actor.pos;
         }
         for wait in ph.wait.iter_mut() {
             if *wait != 0 {
@@ -167,7 +177,13 @@ pub fn control(
         ph.seen_hp = hit_points.0;
 
         match ph.state {
-            ST_FLY => fly_move(ph, actor, &player, solid, &mut events),
+            ST_FLY => {
+                if ph.kind == 1 {
+                    fly_sea(ph, actor, &player, ship, solid, sea.as_deref());
+                } else {
+                    fly_move(ph, actor, &player, solid, &mut events);
+                }
+            }
             ST_DAMAGE => damage_move(ph, actor),
             _ => {}
         }
@@ -333,6 +349,147 @@ fn fly_move(
         actor.angle[0] = 0;
     }
     let _ = solid;
+}
+
+/// `ph_fly_sea_move` (`:939-1126`): the Seahat that shadows the ship.
+#[allow(clippy::too_many_arguments)]
+fn fly_sea(
+    ph: &mut Ph,
+    actor: &mut Actor,
+    player: &Player,
+    ship: Option<(Ship, Vec3)>,
+    solid: Option<&Collision>,
+    sea: Option<&super::sea::Sea>,
+) {
+    let riding = ship.is_some_and(|(ship, _)| ship.riding);
+    let ship_pos = ship.map_or(Vec3::ZERO, |(_, pos)| pos);
+    let range_home = hani_check_home(ph, player);
+    match ph.mode {
+        0 => {
+            ph.counter = [0; 7];
+            actor.angle[2] = 0;
+            ph.prop_max = 0x1000;
+            ph.prop_accel = 0;
+            ph.aim_y = 150.0;
+            ph.mode += 1;
+        }
+        1 => {
+            if riding {
+                if ph.ride_wait > 0 {
+                    ph.ride_wait -= 1;
+                }
+                if ph.ride_wait == 0 && range_home {
+                    ph.aim_y = 150.0;
+                    ph.prop_max = 0x2000;
+                    ph.prop_accel = 0;
+                    ph.mode += 1;
+                }
+            }
+            actor.speed_f = chase_0(actor.speed_f, 1.0, 5.0);
+            actor.shape_angle[2] =
+                walk::add_calc_angle_s(actor.shape_angle[2], actor.angle[2], 1, 0x200, 0x200);
+            actor.shape_angle[0] = walk::add_calc_angle_s(actor.shape_angle[0], 0, 1, 0x200, 0x200);
+            fuwafuwa(ph);
+            ph.aim = walk::to_s16((player.pos.x - actor.pos.x).atan2(player.pos.z - actor.pos.z));
+        }
+        2 => {
+            ph.wait[0] = 0x39;
+            ph.aim = walk::to_s16((player.pos.x - actor.pos.x).atan2(player.pos.z - actor.pos.z));
+            actor.shape_angle[2] = 0;
+            ph.aim_y = 80.0;
+            ph.float = Vec3::ZERO;
+            ph.mode += 1;
+        }
+        3 => {
+            if !hani_check_home(ph, player) {
+                ph.mode = 4;
+            } else if !riding {
+                ph.ride_wait = 0x3C;
+                ph.mode = 0;
+                if (actor.pos - ship_pos).length() < 200.0 {
+                    ph.mode = 7;
+                }
+            } else if ph.wait[0] == 0 {
+                ph.ride_wait = 0x3C;
+                ph.mode = 0;
+            } else {
+                actor.speed_f = chase(actor.speed_f, 98.0, 10.0);
+            }
+        }
+        4 => {
+            ph.wait[0] = 0x1E;
+            actor.angle[2] = 0;
+            ph.aim_y = 150.0;
+            ph.prop_max = 0x1000;
+            ph.prop_accel = 0;
+            ph.mode += 1;
+        }
+        5 => {
+            actor.shape_angle[2] =
+                walk::add_calc_angle_s(actor.shape_angle[2], actor.angle[2], 1, 0x200, 0x200);
+            actor.shape_angle[0] = walk::add_calc_angle_s(actor.shape_angle[0], 0, 1, 0x200, 0x200);
+            actor.speed_f = chase_0(actor.speed_f, 1.0, 5.0);
+            ph.aim = walk::to_s16((player.pos.x - actor.pos.x).atan2(player.pos.z - actor.pos.z));
+            if ph.wait[0] == 0 {
+                ph.mode += 1;
+            }
+        }
+        6 => {
+            actor.speed_f = chase(actor.speed_f, 150.0, 1.0);
+            ph.aim = walk::to_s16((ph.home.x - actor.pos.x).atan2(ph.home.z - actor.pos.z));
+            if (ph.home - actor.pos).length() < 50.0 {
+                ph.ride_wait = 0x3C;
+                ph.mode = 0;
+            }
+        }
+        7 => {
+            ph.counter = [0; 7];
+            actor.angle[2] = 0;
+            actor.speed_f = 98.0;
+            ph.aim = walk::to_s16((ph.home.x - ship_pos.x).atan2(ph.home.z - ship_pos.z));
+            ph.mode += 1;
+        }
+        8 => {
+            actor.shape_angle[2] =
+                walk::add_calc_angle_s(actor.shape_angle[2], actor.angle[2], 1, 0x200, 0x200);
+            actor.shape_angle[0] = walk::add_calc_angle_s(actor.shape_angle[0], 0, 1, 0x200, 0x200);
+            actor.speed_f = chase_0(actor.speed_f, 1.0, 5.0);
+            if actor.speed_f < 1.0 {
+                if !hani_check_home(ph, player) {
+                    ph.mode = 4;
+                } else {
+                    ph.mode = 0;
+                    actor.speed_f = 0.0;
+                }
+            }
+        }
+        _ => {}
+    }
+    if (4..=6).contains(&ph.mode) && riding && hani_check_home(ph, player) {
+        ph.aim_y = 150.0;
+        ph.prop_max = 0x2000;
+        ph.prop_accel = 0;
+        ph.mode = 2;
+    }
+    actor.angle[1] = walk::add_calc_angle_s(actor.angle[1], ph.aim, 1, 0x500, 0x500);
+    actor.shape_angle[1] =
+        walk::add_calc_angle_s(actor.shape_angle[1], actor.angle[1], 1, 0x500, 0x500);
+    let _ = solid;
+    if sea_water(ph, actor, sea) {
+        // The hover height over the surface (`:1115-1126`).
+    }
+    let mut target_y = 500.0 + ph.sea_surface.y;
+    if ph.mode == 3 {
+        actor.shape_angle[0] = walk::add_calc_angle_s(actor.shape_angle[0], 4096, 1, 0x800, 0x800);
+        target_y = player.pos.y;
+    }
+    actor.pos.y = chase(actor.pos.y, target_y, 50.0);
+}
+
+/// `ph_hani_check` with `useHome` set: the range from the actor's home.
+fn hani_check_home(ph: &Ph, player: &Player) -> bool {
+    let delta = ph.home - player.pos;
+    flat(delta) < ph.xz_range && delta.y.abs() < ph.y_range
 }
 
 /// `ph_damage_dead_move` (`:1476-1707`): the hurt and death flight.
