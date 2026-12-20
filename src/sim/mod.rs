@@ -263,6 +263,7 @@ pub mod mtest;
 pub mod nh;
 pub mod npc_ac1;
 pub mod npc_ah;
+pub mod npc_aj1;
 pub mod npc_bmsw;
 pub mod npc_btsw;
 pub mod npc_btsw2;
@@ -1827,6 +1828,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if hami3::is_hami3(&source.name) {
         let v = hami3::Hami3::spawn(source.parameters, world.resource::<flags::Switches>());
         world.spawn((actor, v)).id()
+    } else if npc_aj1::AJ1_ACTORS.contains(&source.name.as_str()) {
+        world
+            .spawn((actor, npc_aj1::NpcAj1::spawn(source.parameters)))
+            .id()
     } else if npc_ah::is_npc_ah(&source.name) {
         let v = npc_ah::NpcAh::spawn(source.parameters);
         world.spawn((actor, v)).id()
@@ -2848,6 +2853,7 @@ pub fn build(
                 (
                     pickup::control.in_set(WwSimSet::Execute),
                     npc_ah::control.in_set(WwSimSet::Execute),
+                    npc_aj1::control.in_set(WwSimSet::Execute),
                     marlon::control.in_set(WwSimSet::Execute),
                     npc_btsw2::control.in_set(WwSimSet::Execute),
                     npc_jb1::control.in_set(WwSimSet::Execute),

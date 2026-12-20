@@ -29,8 +29,13 @@ use crate::text::driver::TextFlags;
 use crate::text::msgbox::Msg2Box;
 use crate::text::msgbox1::Msg1Box;
 use crate::text::msgget::MsgArchive;
-use crate::text::msgproc::{FPC_M_ERROR_PROCESS_ID, FPC_NM_MSG, FPC_NM_MSG2, MsgGameInfo, MsgProcs, fop_msgm_message_set};
-use crate::text::{STATUS_BOX_CLOSED, STATUS_MSG_CONTINUES, STATUS_MSG_DESTROYED, STATUS_MSG_DISPLAYED, STATUS_MSG_ENDS};
+use crate::text::msgproc::{
+    FPC_M_ERROR_PROCESS_ID, FPC_NM_MSG, FPC_NM_MSG2, MsgGameInfo, MsgProcs, fop_msgm_message_set,
+};
+use crate::text::{
+    STATUS_BOX_CLOSED, STATUS_MSG_CONTINUES, STATUS_MSG_DESTROYED, STATUS_MSG_DISPLAYED,
+    STATUS_MSG_ENDS,
+};
 
 pub const AJ1_ACTORS: [&str; 1] = ["Aj1"];
 
@@ -168,7 +173,11 @@ impl NpcAj1 {
     fn get_msg(&mut self, stories: &mut StoryBits, daynight: bool) -> u32 {
         match self.sub_type {
             0 => {
-                if stories.test(EV_0510) { 0x9C9 } else { 0x9C6 }
+                if stories.test(EV_0510) {
+                    0x9C9
+                } else {
+                    0x9C6
+                }
             }
             1 => {
                 if stories.test(EV_0E20) && !stories.test(EV_3702) {
