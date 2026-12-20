@@ -141,6 +141,7 @@ fn flat(value: Vec3) -> f32 {
 
 pub fn control(
     solid: Option<Res<Collision>>,
+    sea: Option<Res<super::sea::Sea>>,
     mut health: ResMut<Health>,
     mut events: ResMut<SimEvents>,
     mut hats: Query<(&mut Actor, &mut Ph, &HitPoints), Without<Player>>,
