@@ -51,7 +51,7 @@ pub struct Magrock {
     pub quake_speed: i16,
     pub quake_angle: i16,
     /// `mRideAngle` and the ride quaternion pair.
-    pub ride_angle: s16,
+    pub ride_angle: i16,
     pub ride_quat: Quat,
     pub ride_target_quat: Quat,
     pub ground_quat: Quat,
