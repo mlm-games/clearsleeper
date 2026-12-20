@@ -149,7 +149,7 @@ impl Trap {
 
     /// `chk_event_flg` (`:263-300`), answering `false` when the plate deletes
     /// itself.
-    fn chk_event_flg(&mut self, stories: &mut StoryBits, switches: &Switches) -> bool {
+    fn chk_event_flg(&mut self, stories: &mut StoryBits, switches: &mut Switches) -> bool {
         let mut result = true;
         match self.kind {
             TYPE_0 => {
@@ -190,8 +190,7 @@ impl Trap {
         player: Option<Vec3>,
         player_eye: f32,
         home: Vec3,
-        stories: &mut StoryBits,
-        switches: &mut Switches,
+        switches: &Switches,
     ) -> bool {
         match self.action {
             ACT_OFF_WAIT => {
@@ -201,7 +200,6 @@ impl Trap {
                     self.action = ACT_ON_WAIT;
                     self.set_offset(player_eye, home.y);
                 }
-                let _ = (stories, switches);
                 true
             }
             ACT_ON_WAIT => {
@@ -223,7 +221,6 @@ impl Trap {
                         }
                     }
                 }
-                let _ = (stories, switches);
                 true
             }
             ACT_DEMO_REGIST | ACT_DEMO_WAIT | ACT_DEMO_WAIT2 => true,
@@ -300,15 +297,9 @@ pub fn control(
                 continue;
             }
         }
-        let collide = trap.run_action(
-            player_pos,
-            player_eye,
-            actor.pos,
-            &mut stories,
-            &mut switches,
-        );
+        let collide = trap.run_action(player_pos, player_eye, actor.pos, &switches);
         let _ = collide;
-        if !trap.chk_event_flg(&mut stories, &switches) {
+        if !trap.chk_event_flg(&mut stories, &mut switches) {
             let _ = commands.entity(entity).despawn();
         }
     }
