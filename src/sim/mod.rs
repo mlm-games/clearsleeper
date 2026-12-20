@@ -293,6 +293,7 @@ pub mod objtime;
 pub mod ohatch;
 pub mod ojtree;
 pub mod omensmk;
+pub mod oq;
 pub mod otble;
 pub mod part_btk;
 pub mod particle;
@@ -1141,6 +1142,11 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if knob00::is_knob00(&source.name) {
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
         world.spawn((actor, v)).id()
+    } else if oq::is_oq(&source.name) {
+        let v = oq::Oq::spawn(source.parameters);
+        world
+            .spawn((actor, v, combat::HitPoints(1), enemy::Hurt::default()))
+            .id()
     } else if ss::is_ss(&source.name) {
         let v = ss::Ss::spawn(source.parameters);
         world
@@ -2650,7 +2656,7 @@ pub fn build(
                         msdansb::control.in_set(WwSimSet::Execute),
                         ritem::control.in_set(WwSimSet::Execute),
                         qtkhd::control.in_set(WwSimSet::Execute),
-                        (touseki::control, pt::control, ss::control)
+                        (touseki::control, pt::control, ss::control, oq::control)
                             .chain()
                             .in_set(WwSimSet::Execute),
                     )
