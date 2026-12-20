@@ -260,6 +260,7 @@ pub mod msdan2;
 pub mod msdansb;
 pub mod msdansub2;
 pub mod msg;
+pub mod mswing;
 pub mod mtest;
 pub mod nh;
 pub mod npc_ac1;
@@ -1161,6 +1162,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world
             .spawn((actor, v, combat::HitPoints(2), enemy::Hurt::default()))
             .id()
+    } else if mswing::is_msw(&source.name) {
+        let v = mswing::Mswing::spawn(&actor);
+        world.spawn((actor, v)).id()
     } else if klft::is_klft(&source.name) {
         let v = klft::Klft::spawn(source.parameters, source.angle[2]);
         world.spawn((actor, v)).id()
@@ -2713,6 +2717,7 @@ pub fn build(
                             npc_kg2::control,
                             npc_kg1::control,
                             mgboard::control,
+                            mswing::control,
                             klft::control,
                         )
                             .chain()
