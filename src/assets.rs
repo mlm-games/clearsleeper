@@ -2368,7 +2368,7 @@ pub fn load_actor_collision(archive_name: &str) -> Option<crate::sim::collision:
         }
     }
     let name = picked?;
-    let data = archive.read(&name).ok()?;
+    let data = archive.read(name).ok()?;
     crate::sim::collision::Collision::parse(data).ok()
 }
 
