@@ -203,7 +203,7 @@ impl Vyasi {
                         let sine = self.pull * ssin(self.wave_phase[index]);
                         angle[0] = (700.0 * sine) as i16;
                         angle[1] = (1700.0 * sine) as i16;
-                        angle[2] = (1700.0 * sine).wrapping_add(ANGLE_Z[index]);
+                        angle[2] = ((1700.0 * sine) as i16).wrapping_add(ANGLE_Z[index]);
                         rate = 1;
                     }
                 },
