@@ -934,7 +934,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
             .spawn((actor, swflat::Swflat::spawn(source.parameters)))
             .id()
     } else if balancelift::is_balancelift(&source.name) {
-        world.spawn((actor, balancelift::Balancelift::spawn())).id()
+        world
+            .spawn((actor, balancelift::Balancelift::spawn(source.parameters)))
+            .id()
     } else if light::is_light(&source.name) {
         world.spawn((actor, light::Light::spawn())).id()
     } else if lstair::is_lstair(&source.name) {
@@ -1918,6 +1920,7 @@ pub fn build(
     sim.world
         .insert_resource(crate::text::msgbox1::Msg1Box::default());
     sim.world.insert_resource(talk::Dialogue::default());
+    sim.world.insert_resource(balancelift::Balance::default());
     sim.world
         .insert_resource(movebox::ExtraPlatforms::default());
     sim.world.insert_resource(flags::EventFlags::default());

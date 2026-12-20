@@ -115,6 +115,14 @@ const TRAVEL: f32 = 440.0; // <- d_a_obj_balancelift.cpp:86
 const MAX_LENGTH: f32 = 1800.0; // <- d_a_obj_balancelift.cpp:87
 
 /// The spring that pulls `mLength` toward its target and the damping on it: the two literals in
+/// `mpWeight`/`mpUpdateFlags` (`d_a_obj_balancelift.cpp:255-257`): the partner's
+/// pointers name the parent's counters, so one resource stands for both scales.
+#[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Balance {
+    pub weight: i16,
+    pub update_flags: u8,
+}
+
 /// `calc_weight` that are not `l_HIO` fields.
 const LENGTH_SPRING: f32 = 0.005; // <- d_a_obj_balancelift.cpp:206
 const LENGTH_DAMPING: f32 = 0.92; // <- d_a_obj_balancelift.cpp:207
@@ -241,7 +249,14 @@ pub struct Balancelift {
     pub chain_velocity: Vec3,
     /// `mWeight` (`d_a_obj_balancelift.h:34`), the counter `mpWeight` (`:35`) aims at - which, with no
     /// partner to aim it at the parent's copy, is always this actor's own.
-    pub weight: i16,
+    /// `mSide` (`d_a_obj_balancelift.cpp:254`): 0 is the placed scale, 1 its partner.
+    pub side: u8,
+    /// Whether this entity is the runtime partner (`fopAcM_createChild`, `:250`).
+    pub child: bool,
+    /// The placed scale spawned its partner already.
+    pub paired: bool,
+    /// `fopAcM_GetParam(this) >> 16 & 0xFF` (`:242`): the room path.
+    pub path_id: u8,
     /// The port's own create latch: `CreateInit` runs once, on the first tick.
     pub entered: bool,
 }
@@ -252,7 +267,7 @@ impl Balancelift {
     /// tick, since nothing in it can fail without the heap work `_create` early-returns on (`:315-319`).
     /// The parameter word is not read at all: its path number (`:242`) only feeds a lookup that cannot
     /// answer here.
-    pub fn spawn() -> Self {
+    pub fn spawn(parameters: u32) -> Self {
         Self {
             swing_pos: Vec3::ZERO,
             swing_velocity: Vec3::ZERO,
@@ -263,7 +278,10 @@ impl Balancelift {
             chain_offset: Vec3::ZERO,
             chain_target: Vec3::ZERO,
             chain_velocity: Vec3::ZERO,
-            weight: 0,
+            side: 0,
+            child: false,
+            paired: false,
+            path_id: ((parameters >> 16) & 0xFF) as u8,
             entered: false,
         }
     }
@@ -281,7 +299,6 @@ impl Balancelift {
         // `mSide = 0` (`:254`). The `mpWeight` and `mpUpdateFlags` of `:255-257` are exactly what the
         // no-parent else arm of the other branch settles on (`:274-276`), and the length at `:258` is
         // the same number as `:278`.
-        self.weight = 0;
         self.length = MAX_LENGTH - 0.5 * TRAVEL; // <- :258, :278
         self.length_velocity = 0.0; // <- :280
         self.swing_pos = anchor;
@@ -299,17 +316,24 @@ impl Balancelift {
 
     /// `calc_weight` (`:180-218`): drive `mLength` toward the length the weight counter asks for and
     /// spring the chain back to its target, then start the moving sound.
-    fn calc_weight(&mut self, anchor: Vec3, events: &mut SimEvents) {
+    fn calc_weight(&mut self, anchor: Vec3, events: &mut SimEvents, balance: &mut Balance) {
         // The `mSide == 0` arm (`:182-190`). The side-1 arm at `:191-200` swaps the last two targets
         // for the partner scale, and `*mpUpdateFlags |= 1` (`:190`) with the `== 3` reset (`:201-204`)
         // are the pair's handshake, unreachable with one lifter, so the counter only ever grows.
-        let target = if self.weight == 0 {
-            MAX_LENGTH - 0.5 * TRAVEL
-        } else if self.weight > 0 {
-            MAX_LENGTH
-        } else {
-            MAX_LENGTH - TRAVEL
+        let target = match (self.side, balance.weight.cmp(&0)) {
+            (0, std::cmp::Ordering::Equal) | (1, std::cmp::Ordering::Equal) => {
+                MAX_LENGTH - 0.5 * TRAVEL
+            }
+            (0, std::cmp::Ordering::Greater) => MAX_LENGTH,
+            (0, std::cmp::Ordering::Less) => MAX_LENGTH - TRAVEL,
+            (_, std::cmp::Ordering::Greater) => MAX_LENGTH - TRAVEL,
+            (_, std::cmp::Ordering::Less) => MAX_LENGTH,
         };
+        balance.update_flags |= 1 << self.side;
+        if balance.update_flags == 3 {
+            balance.weight = 0;
+            balance.update_flags = 0;
+        }
         // `std::sqrtf(target * target - mChainOffset.abs2XZ())` (`:205`), which is a negative square
         // root whenever the chain has swung out further than the target reaches; retail leaves the NaN
         // in `mLength` and the sim does the same.
@@ -383,11 +407,11 @@ impl Balancelift {
     /// `daObjBlift_ride_actor_check` (`:92-114`): a push on the swing toward the rider and the
     /// rider's weight onto the counter. The `mSide == 0` arm ADDS (`:124-126`); the subtracting arm at
     /// `:127` is the partner's.
-    fn ride(&mut self, at: Vec3, weight: i16) {
+    fn ride(&mut self, at: Vec3, weight: i16, balance: &mut Balance) {
         let mut force = at - self.swing_pos; // <- :121-122
         force *= RIDE_FORCE;
         self.swing_velocity += force; // <- :123
-        self.weight += weight;
+        balance.weight += weight;
     }
 
     /// The `ChkTgHit` arm of `_execute` (`:359-393`): the three reactions that kick the scale, read off
@@ -476,13 +500,14 @@ impl Balancelift {
         actors: &Query<&Actor, Without<Balancelift>>,
         partners: &Query<&ContactBodies, Without<Balancelift>>,
         riders: &[(Vec3, i16)],
+        balance: &mut Balance,
     ) {
-        self.calc_weight(actor.pos, events); // <- :354
+        self.calc_weight(actor.pos, events, balance); // <- :354
         self.calc_quat(actor.pos); // <- :355
         self.set_mtx(actor.pos); // <- :356
         for (feet, weight) in riders {
             if self.carries(*feet) {
-                self.ride(*feet, *weight);
+                self.ride(*feet, *weight, balance);
             }
         }
         self.tg_hit(entity, actor, actors, partners, results, events); // <- :359
@@ -507,10 +532,13 @@ pub fn control(
     mut events: ResMut<SimEvents>,
     carry: Res<Carry>,
     results: Res<ContactResults>,
+    paths: Option<Res<super::path::StagePaths>>,
+    mut balance: ResMut<Balance>,
     players: Query<&Player, Without<Balancelift>>,
     actors: Query<&Actor, Without<Balancelift>>,
     partners: Query<&ContactBodies, Without<Balancelift>>,
-    mut lifts: Query<(Entity, &Actor, &mut Balancelift, &mut ContactBodies), With<Balancelift>>,
+    mut lifts: Query<(Entity, &mut Actor, &mut Balancelift, &mut ContactBodies), With<Balancelift>>,
+    mut commands: Commands,
 ) {
     let mut riders: Vec<(Vec3, i16)> = Vec::new();
     if let Some(player) = players.iter().next() {
@@ -529,19 +557,51 @@ pub fn control(
             riders.push((other.pos, weight));
         }
     }
-    for (entity, actor, mut lift, mut bodies) in &mut lifts {
+    for (entity, mut actor, mut lift, mut bodies) in &mut lifts {
         if !lift.entered {
+            // `CreateInit` (`d_a_obj_balancelift.cpp:241-302`): the path places the
+            // scale and creates its partner at the next point.
+            if !lift.child
+                && !lift.paired
+                && let Some(path) = paths
+                    .as_deref()
+                    .and_then(|paths| paths.get(usize::from(lift.path_id), i32::from(actor.room)))
+            {
+                if let Some(first) = path.points.first() {
+                    actor.pos = first.pos;
+                }
+                if let Some(second) = path.points.get(1) {
+                    lift.paired = true;
+                    let mut partner = Balancelift::spawn(actor.parameters);
+                    partner.side = 1;
+                    partner.child = true;
+                    commands.spawn((
+                        Actor {
+                            name: actor.name.clone(),
+                            parameters: actor.parameters,
+                            pos: second.pos,
+                            angle: actor.angle,
+                            set_id: actor.set_id,
+                            room: actor.room,
+                            ..Default::default()
+                        },
+                        partner,
+                        ContactBodies::default(),
+                    ));
+                }
+            }
             lift.create_init(actor.pos);
         }
         lift.execute(
             entity,
-            actor,
+            &actor,
             &mut bodies,
             &mut events,
             &results,
             &actors,
             &partners,
             &riders,
+            &mut balance,
         );
     }
 }
