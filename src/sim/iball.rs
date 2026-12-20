@@ -44,6 +44,10 @@ const CUT_LAST: u32 = 6;
 
 const SE_START: u32 = 0x5802;
 const SE_BREAK: u32 = 0x5816;
+/// `JA_SE_OBJ_FALL_MAGMA_S` (`JAZelAudio_SE.h:1816`), the lava death's sound.
+const SE_LAVA: u32 = 0x691B;
+/// `old.pos.y + 30 + mYOffset` (`d_a_ib.cpp:3344-3346`), the lava probe's height.
+const LAVA_PROBE: f32 = 70.0;
 
 const ITEM_COUNT: usize = 8;
 const HEART: u8 = 0x00;
@@ -110,6 +114,8 @@ pub struct Iball {
     pub grounded: bool,
     pub played_se: bool,
     pub placed: bool,
+    /// The lava face under the ball burned it (`d_a_ib.cpp:3340-3372`).
+    pub burned: bool,
     /// The port's stand-in for `cM_rnd` in the item burst (the sim has no global RNG).
     pub seed: u32,
 }
@@ -126,6 +132,7 @@ impl Iball {
             grounded: false,
             played_se: false,
             placed: false,
+            burned: false,
             seed: SEED,
         }
     }
@@ -161,6 +168,27 @@ impl Iball {
             && actor.pos.y < floor
         {
             actor.pos.y = floor;
+        }
+        // `d_a_ib.cpp:3340-3372`: the lava face under the ball burns it. The
+        // reference probes at `old.pos.y + 30 + mYOffset`; the port keeps no old
+        // position, so the current one stands in.
+        if let Some(solid) = solid {
+            let probe = Vec3::new(actor.pos.x, actor.pos.y + LAVA_PROBE, actor.pos.z);
+            let lava = solid
+                .ground_cross_below(probe)
+                .filter(|hit| {
+                    solid.attribute_code(hit.tri) == Some(super::ground_code::AttrCode::Lava)
+                })
+                .map(|hit| hit.height);
+            if let Some(lava_y) = lava {
+                let floor = ground::surface(solid, actor.pos).unwrap_or(f32::NEG_INFINITY);
+                let depth = lava_y - floor;
+                if (depth < 20.0 && lava_y > actor.pos.y)
+                    || (depth >= 20.0 && lava_y > actor.pos.y + 20.0)
+                {
+                    self.burned = true;
+                }
+            }
         }
         let resting = ground::grounded(solid, actor.pos);
         let landing = resting && !self.grounded;
@@ -449,6 +477,11 @@ pub fn control(
             events.list.push(SimEvent::Se(SE_START));
         }
         ball.check_geo(actor, solid, sea);
+        if ball.burned {
+            events.list.push(SimEvent::Se(SE_LAVA));
+            gone.push((entity, actor.room, actor.set_id));
+            continue;
+        }
         if struck(ball, actor, at, &watch, &player) {
             events.list.push(SimEvent::Se(SE_BREAK));
             ball.create_item(actor, table.as_deref(), &got, &health, &mut commands);
