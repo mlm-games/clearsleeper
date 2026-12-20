@@ -329,11 +329,11 @@ pub fn control(
             npc.talking = true;
         }
         wait_action(npc, &mut ctx);
-        event_order(npc, &ctx);
+        event_order(npc, &mut ctx);
     }
 }
 
-fn event_order(npc: &mut NpcKp1, ctx: &Ctx<'_>) {
+fn event_order(npc: &mut NpcKp1, ctx: &mut Ctx<'_>) {
     if npc.order == 1 || npc.order == 2 {
         if npc.order == 1
             && let Some(index) = ctx
