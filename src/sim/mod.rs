@@ -1481,7 +1481,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         let timer = objtime::Objtime::spawn(source.parameters, world.resource::<flags::Switches>());
         world.spawn((actor, timer)).id()
     } else if kytag02::is_kytag02(&source.name) {
-        world.spawn((actor, kytag02::Kytag02::spawn())).id()
+        world
+            .spawn((actor, kytag02::Kytag02::spawn(source.parameters)))
+            .id()
     } else if demokmm::is_demokmm(&source.name) {
         world.spawn((actor, demokmm::DemoKmm::spawn())).id()
     } else if komore::is_komore(&source.name) {

@@ -46,6 +46,8 @@ pub struct Path {
     /// `dPath::m_closed & 1` (`d_path.h:25`).
     pub closed: bool,
     pub next_id: u16,
+    /// `dPath::mArg0` (`d_path.h:18`): the path's default wind strength.
+    pub arg0: u8,
     pub points: Vec<Point>,
 }
 
@@ -65,6 +67,7 @@ impl RoomPaths {
             let num = usize::from(read_u16(bytes, at)?);
             let next_id = read_u16(bytes, at + 2)?;
             let closed = bytes.get(at + 5)? & 1 != 0;
+            let arg0 = *bytes.get(at + 4)?;
             let points_off = read_u32(bytes, at + 8)? as usize / POINT_LEN;
             let points = (0..num)
                 .filter_map(|point| {
@@ -86,6 +89,7 @@ impl RoomPaths {
             paths.push(Path {
                 closed,
                 next_id,
+                arg0,
                 points,
             });
         }
