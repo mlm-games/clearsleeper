@@ -471,7 +471,7 @@ fn knocked(nz: &mut Nz, actor: &mut Actor, solid: Option<&Collision>) {
     match nz.mode {
         0 => {
             nz.mode += 1;
-            actor.angle[1] = actor.angle[1].wrapping_add(0x8000);
+            actor.angle[1] = actor.angle[1].wrapping_add(-0x8000);
             nz.aim = actor.angle[1];
             actor.angle[0] = 0;
             actor.angle[2] = 0;
