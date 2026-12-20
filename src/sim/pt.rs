@@ -357,7 +357,7 @@ fn attack(
             }
         }
         2 => {
-            walk::add_calc(&mut actor.speed_f, 20.0, 1.0, 4.0);
+            walk::add_calc(&mut actor.speed_f, 20.0, 1.0, 4.0, 4.0);
             let (sin, cos) = walk::from_s16(actor.angle[1]).sin_cos();
             actor.speed.x = sin * actor.speed_f;
             actor.speed.z = cos * actor.speed_f;
