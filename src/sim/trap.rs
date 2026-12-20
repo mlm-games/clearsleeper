@@ -101,7 +101,7 @@ impl Trap {
             direction: Vec3::ZERO,
             direction_valid: false,
             next_pos: Vec3::ZERO,
-            fast_step: Vec3::ZERO,
+            fast_move: Vec3::ZERO,
             step: Vec3::ZERO,
             path_length: 0.0,
             wait_timer: 0,
