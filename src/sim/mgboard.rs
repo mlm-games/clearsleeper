@@ -46,6 +46,15 @@ pub struct MgBoard {
     pub repeat: [i16; 2],
 }
 
+/// One frame of the board with the player's stick and A button.
+pub fn control(
+    pad: Res<super::intent::PadButtons>,
+    stick: Res<super::intent::MoveIntent>,
+    mut board: ResMut<MgBoard>,
+) {
+    board.execute(glam::Vec2::new(stick.axis.x, stick.axis.y), pad.trig.a);
+}
+
 impl MgBoard {
     pub fn spawn(seed: u32) -> Self {
         let mut board = Self {
