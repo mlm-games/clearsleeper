@@ -316,6 +316,7 @@ pub mod pscnchg;
 pub mod pt;
 pub mod puppet_ganon;
 pub mod pushable;
+pub mod pw;
 pub mod qdghd;
 pub mod qtkhd;
 pub mod quake;
@@ -1149,6 +1150,11 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         let v = bl::Bl::spawn(source.parameters, source.angle[2]);
         world
             .spawn((actor, v, combat::HitPoints(2), enemy::Hurt::default()))
+            .id()
+    } else if pw::is_pw(&source.name) {
+        let v = pw::Pw::spawn(source.parameters);
+        world
+            .spawn((actor, v, combat::HitPoints(4), enemy::Hurt::default()))
             .id()
     } else if ph::is_ph(&source.name) {
         let v = ph::Ph::spawn(source.parameters, glam::Vec3::from_array(source.scale));
@@ -2682,6 +2688,7 @@ pub fn build(
                             bl::control,
                             nz::control,
                             ph::control,
+                            pw::control,
                         )
                             .chain()
                             .in_set(WwSimSet::Execute),
