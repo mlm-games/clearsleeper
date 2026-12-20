@@ -435,6 +435,7 @@ pub mod vrbox;
 pub mod vrbox2;
 pub mod vteng;
 pub mod vtil;
+pub mod vyasi;
 pub mod walk;
 pub mod wall;
 pub mod warpf;
@@ -1521,6 +1522,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world.spawn((actor, seatag::Seatag::spawn())).id()
     } else if magma::is_magma(&source.name) {
         world.spawn((actor, magma::MagmaTag::spawn())).id()
+    } else if vyasi::is_vyasi(&source.name) {
+        world
+            .spawn((actor, vyasi::Vyasi::spawn(source.parameters)))
+            .id()
     } else if flame::is_flame(&source.name) {
         world
             .spawn((actor, flame::Flame::spawn(source.parameters)))
@@ -2421,6 +2426,7 @@ pub fn build(
                             molgera::control.in_set(WwSimSet::Execute),
                             magma::control.in_set(WwSimSet::Execute),
                             flame::control.in_set(WwSimSet::Execute),
+                            vyasi::control.in_set(WwSimSet::Execute),
                             magrock::control.in_set(WwSimSet::Execute),
                             daiocta::control.in_set(WwSimSet::Execute),
                             buoybarrel::control.in_set(WwSimSet::Execute),
