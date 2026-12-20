@@ -20,6 +20,7 @@ use super::event::{ActiveEvent, EventList, Stage as EventStage};
 use super::flags::StoryBits;
 use super::intent::DoIntent;
 use super::player::Player;
+use super::walk;
 use crate::assets::MsgArchives;
 use crate::text::driver::TextFlags;
 use crate::text::msgbox::Msg2Box;
