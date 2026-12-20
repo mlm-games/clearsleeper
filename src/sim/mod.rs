@@ -413,6 +413,7 @@ pub mod tbox;
 pub mod tenmado;
 pub mod tide;
 pub mod tingle;
+pub mod tntrap;
 pub mod torch;
 pub mod tori_flag;
 pub mod tornado;
@@ -1093,6 +1094,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
                 icelift::Icelift::spawn(source.parameters, background.as_ref()),
                 collision::MovingBg { tris },
             ))
+            .id()
+    } else if tntrap::is_tntrap(&source.name) {
+        world
+            .spawn((actor, tntrap::Trap::spawn(source.parameters)))
             .id()
     } else if trap::is_trap(&source.name) {
         world
@@ -2427,6 +2432,7 @@ pub fn build(
                             magma::control.in_set(WwSimSet::Execute),
                             flame::control.in_set(WwSimSet::Execute),
                             vyasi::control.in_set(WwSimSet::Execute),
+                            tntrap::control.in_set(WwSimSet::Execute),
                             magrock::control.in_set(WwSimSet::Execute),
                             daiocta::control.in_set(WwSimSet::Execute),
                             buoybarrel::control.in_set(WwSimSet::Execute),

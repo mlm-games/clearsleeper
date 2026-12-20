@@ -152,8 +152,8 @@ impl Flame {
         }
     }
 
-    fn attr(&self) -> &'static Attr {
-        &ATTR[usize::from(self.kind).min(ATTR.len() - 1)]
+    fn attr(&self) -> Attr {
+        ATTR[usize::from(self.kind).min(ATTR.len() - 1)]
     }
 
     /// `set_switch` (`:85-97`): the second row owns its room switch, on while
