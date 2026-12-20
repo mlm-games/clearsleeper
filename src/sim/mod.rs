@@ -248,6 +248,7 @@ pub mod mdoor;
 pub mod medli;
 pub mod merchant;
 pub mod mflft;
+pub mod mgboard;
 pub mod mjdoor;
 pub mod mkiek;
 pub mod mmusic;
@@ -1995,6 +1996,8 @@ pub fn build(
     sim.world
         .insert_resource(crate::text::msgbox1::Msg1Box::default());
     sim.world.insert_resource(talk::Dialogue::default());
+    sim.world
+        .insert_resource(mgboard::MgBoard::spawn(0x5EA_FA17));
     sim.world.insert_resource(balancelift::Balance::default());
     sim.world
         .insert_resource(npc_kg2::CanonGameResult::default());
