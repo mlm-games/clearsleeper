@@ -16,10 +16,13 @@
 //! (`set_collision` `:337-370`) and the per-frame order (`_execute`
 //! `:1176-1240`).
 //!
-//! Documented substitution: the mode machine advances when the joint and color
-//! animations finish (`PlayStopJointAnimation`/`PlayStopColorAnimation`). The
-//! port has no model animation, so those completions are treated as immediate
-//! and each such transition happens one frame after its mode begins.
+//! The joint animation is modelled as a `J3DFrameCtrl` with the archive's own
+//! lengths (`vmrmz.bck` 79, `vmrty.bck` 69 frames) and the mode machine gates on
+//! its stop (`PlayStopJointAnimation` `:309-313`). The `brk` entry in the
+//! archive is not a readable J3D block, so the color stage
+//! (`PlayStopColorAnimation` `:314-318`) shares the joint stage's lifetime
+//! instead of carrying its own end frame; that is the one approximation left in
+//! this machine.
 //!
 //! Dropped, each needing a system the port lacks: the two models, their
 //! skeletal and tev-color animations, the joint callbacks and the shadows; the
@@ -123,6 +126,8 @@ pub struct FTree {
     pub ground_y: f32,
     pub crash_radius: f32,
     pub seed: u32,
+    /// The joint animation both tree models share.
+    pub joint: Joint,
 }
 
 impl FTree {
@@ -161,6 +166,13 @@ impl FTree {
             ground_y: actor.pos.y,
             crash_radius: 0.0,
             seed: (actor.pos.x.to_bits() ^ actor.pos.z.to_bits()) | 1,
+            joint: Joint {
+                bck: 0,
+                frame: 0.0,
+                end: 79.0,
+                speed: 0.0,
+                stop: true,
+            },
         }
     }
 
@@ -238,12 +250,17 @@ impl FTree {
                 true
             }
             MODE_WAIT_S => {
+                self.joint.init(1, 1.0);
                 self.model_s = 1;
                 self.model_l = 0;
                 self.unset_brought(stories);
                 true
             }
             MODE_WAIT_M => {
+                // `action_waitM_init` (`:589-605`): the closing animation starts
+                // from its last frame and runs backwards.
+                self.joint.init(0, -1.0);
+                self.joint.frame = self.joint.end - 1.0;
                 self.set_brought(stories);
                 self.model_s = 1;
                 self.model_l = 0;
@@ -256,6 +273,7 @@ impl FTree {
                 true
             }
             MODE_CHANGE_SL => {
+                self.joint.init(0, 1.0);
                 self.model_s = 1;
                 self.model_l = 0;
                 self.set_brought(stories);
@@ -278,6 +296,7 @@ impl FTree {
                 true
             }
             MODE_CHANGE_LS2 => {
+                self.joint.init(0, -0.7);
                 self.model_s = 1;
                 self.model_l = 0;
                 true
@@ -336,18 +355,26 @@ impl FTree {
             MODE_WAIT_M => self.wait_m_main(stories, fwater_timer),
             MODE_WAIT_L => self.wait_l_main(stories, rain),
             MODE_CHANGE_SL => {
-                let _ = self.process(stories, MODE_CHANGE_SL2, 0);
+                if self.joint.stop {
+                    let _ = self.process(stories, MODE_CHANGE_SL2, 0);
+                }
             }
             MODE_CHANGE_SL2 => self.change_sl2_main(stories),
             MODE_CHANGE_LS => self.change_ls_main(stories),
             MODE_CHANGE_LS2 => {
-                let _ = self.process(stories, MODE_WAIT_S, 0);
+                if self.joint.stop {
+                    let _ = self.process(stories, MODE_WAIT_S, 0);
+                }
             }
             MODE_CHANGE_SM => {
-                let _ = self.process(stories, MODE_WAIT_M, 0);
+                if self.joint.stop {
+                    let _ = self.process(stories, MODE_WAIT_M, 0);
+                }
             }
             MODE_CHANGE_MS => {
-                let _ = self.process(stories, MODE_WAIT_S, 0);
+                if self.joint.stop {
+                    let _ = self.process(stories, MODE_WAIT_S, 0);
+                }
             }
             MODE_PIKU_S => self.piku_s_main(stories),
             MODE_PIKU_M => self.piku_m_main(stories),
@@ -505,6 +532,47 @@ impl FTree {
     }
 }
 
+/// The `Vmr` joint animation, a `J3DFrameCtrl` the modes gate on
+/// (`PlayStopJointAnimation` `:309-313`). The archive's own lengths are
+/// `vmrmz.bck` 79 and `vmrty.bck` 69 frames.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Joint {
+    /// `0` is `vmrmz`, `1` is `vmrty`.
+    pub bck: u8,
+    pub frame: f32,
+    pub end: f32,
+    pub speed: f32,
+    pub stop: bool,
+}
+
+impl Joint {
+    fn init(&mut self, bck: u8, speed: f32) {
+        self.bck = bck;
+        self.end = if bck == 0 { 79.0 } else { 69.0 };
+        self.frame = 0.0;
+        self.speed = speed;
+        self.stop = false;
+    }
+
+    /// `J3DFrameCtrl::update` with `EMode_NONE`.
+    fn play(&mut self) {
+        self.stop = false;
+        if self.speed == 0.0 {
+            return;
+        }
+        self.frame += self.speed;
+        if self.speed > 0.0 && self.frame >= self.end {
+            self.frame = self.end - 0.001;
+            self.speed = 0.0;
+            self.stop = true;
+        } else if self.speed < 0.0 && self.frame <= 0.0 {
+            self.frame = 0.0;
+            self.speed = 0.0;
+            self.stop = true;
+        }
+    }
+}
+
 fn ssin(angle: i16) -> f32 {
     super::jnt_hit::ssin(angle)
 }
@@ -579,6 +647,7 @@ pub fn control(
                 }
             }
         }
+        tree.joint.play();
         tree.process_main(&mut stories, counters.fwater_timer, rain);
         // The joint easing (`:1194-1198`).
         let step: i16 = if tree.mode == MODE_PIKU_M { 1 } else { 0x1E };
