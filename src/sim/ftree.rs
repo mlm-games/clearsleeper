@@ -329,12 +329,12 @@ impl FTree {
     }
 
     /// `process_main` (`:919-951`).
-    fn process_main(&mut self, stories: &mut StoryBits, fwater_timer: i32) {
+    fn process_main(&mut self, stories: &mut StoryBits, fwater_timer: i32, rain: i32) {
         match self.mode {
             MODE_NONE => {}
             MODE_WAIT_S => self.wait_s_main(stories),
             MODE_WAIT_M => self.wait_m_main(stories, fwater_timer),
-            MODE_WAIT_L => self.wait_l_main(stories),
+            MODE_WAIT_L => self.wait_l_main(stories, rain),
             MODE_CHANGE_SL => {
                 let _ = self.process(stories, MODE_CHANGE_SL2, 0);
             }
@@ -405,10 +405,22 @@ impl FTree {
         }
     }
 
-    /// `action_waitL_main` (`:637-653`) with the port's animation substitution.
-    fn wait_l_main(&mut self, stories: &mut StoryBits) {
+    /// `action_waitL_main` (`:637-653`): rain always shakes the tree, a dry
+    /// frame shakes it at random, and the shake's end brings back the wait.
+    fn wait_l_main(&mut self, stories: &mut StoryBits, rain: i32) {
         if self.mode == MODE_WAIT_L {
-            let _ = self.process(stories, MODE_PIKU_L, -1);
+            if rain != 0 {
+                let _ = self.process(stories, MODE_PIKU_L, -1);
+            } else if self.rnd_int(30.0) == 0 {
+                let param = (100.0 + self.rnd(80.0)) as i16;
+                let _ = self.process(stories, MODE_PIKU_L, param);
+            }
+        } else if self.mode == MODE_PIKU_L
+            && rain == 0
+            && self.piku_l_max != -1
+            && self.piku_l_count >= self.piku_l_max
+        {
+            let _ = self.process(stories, MODE_WAIT_L, 0);
         }
     }
 
@@ -522,9 +534,13 @@ pub fn control(
     mut stories: ResMut<StoryBits>,
     collect: Res<Collect>,
     counters: Res<Counters>,
+    weather: Option<Res<super::weather::Weather>>,
     mut commands: Commands,
 ) {
     let player = players.iter().next().copied();
+    let rain = weather
+        .as_deref()
+        .map_or(0, super::weather::Weather::rain_check);
     for (entity, mut actor, mut tree) in &mut trees {
         let tree = &mut *tree;
         let actor = &mut *actor;
@@ -563,7 +579,7 @@ pub fn control(
                 }
             }
         }
-        tree.process_main(&mut stories, counters.fwater_timer);
+        tree.process_main(&mut stories, counters.fwater_timer, rain);
         // The joint easing (`:1194-1198`).
         let step: i16 = if tree.mode == MODE_PIKU_M { 1 } else { 0x1E };
         add_calc_angle_s2(
