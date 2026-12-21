@@ -2393,6 +2393,7 @@ pub fn load_actor_anm_frames(archive_name: &str, kind: AnmKind) -> Option<u16> {
         .ok()?;
     let name = archive
         .entries()
+        .into_iter()
         .find(|name| name.ends_with(kind.extension()))?;
     let data = archive.read(name).ok()?;
     let (magic, tag) = kind.header();
