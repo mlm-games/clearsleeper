@@ -45,7 +45,7 @@ const MODE_FIND_2ND: u8 = 6;
 const MODE_SEARCH_BDK: u8 = 7;
 
 /// `m_attr` (`:64-107`), the fields this port reads.
-const ATTR_M02: f32 = 0x14;
+const ATTR_M02: f32 = 20.0;
 const ATTR_M3C: u8 = 0x14;
 const ATTR_M3E: u8 = 0;
 /// `DEG2S_CONSTANT` (`:342`).

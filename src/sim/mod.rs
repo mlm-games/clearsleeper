@@ -1594,12 +1594,8 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world.spawn((actor, seatag::Seatag::spawn())).id()
     } else if search::is_search(&source.name) {
         let joints = crate::assets::load_actor_model("Search");
-        world
-            .spawn((
-                actor,
-                search::Search::spawn(source.parameters, &actor, joints.as_ref()),
-            ))
-            .id()
+        let light = search::Search::spawn(source.parameters, &actor, joints.as_ref());
+        world.spawn((actor, light)).id()
     } else if mozo::is_mozo(&source.name) {
         let joints = crate::assets::load_actor_model("Mozo");
         world
