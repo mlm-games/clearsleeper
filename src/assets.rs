@@ -1617,6 +1617,7 @@ pub enum AnmRef<'a> {
 pub enum AnmKind {
     Bck,
     Btp,
+    Brk,
 }
 
 impl AnmKind {
@@ -1624,6 +1625,16 @@ impl AnmKind {
         match self {
             Self::Bck => (b"J3D1bck1", b"ANK1"),
             Self::Btp => (b"J3D1btp1", b"TPT1"),
+            // A `brk` is a tev-register key, the same `TPT1` block as a `btp`.
+            Self::Brk => (b"J3D1brk1", b"TPT1"),
+        }
+    }
+
+    fn extension(self) -> &'static str {
+        match self {
+            Self::Bck => ".bck",
+            Self::Btp => ".btp",
+            Self::Brk => ".brk",
         }
     }
 }
@@ -2370,6 +2381,22 @@ pub fn load_actor_collision(archive_name: &str) -> Option<crate::sim::collision:
     let name = picked?;
     let data = archive.read(name).ok()?;
     crate::sim::collision::Collision::parse(data).ok()
+}
+
+/// The frame count of an object archive's first animation of `kind`: the length
+/// `mDoExt_*Anm::init` reads into `getFrameMax`, which actors test to know an
+/// animation has finished (`isStop`).
+pub fn load_actor_anm_frames(archive_name: &str, kind: AnmKind) -> Option<u16> {
+    let root = AssetRoot::from_env().ok()?;
+    let archive = root
+        .read_archive(&format!("files/res/Object/{archive_name}.arc"))
+        .ok()?;
+    let name = archive
+        .entries()
+        .find(|name| name.ends_with(kind.extension()))?;
+    let data = archive.read(name).ok()?;
+    let (magic, tag) = kind.header();
+    anm_block(&data, magic, tag).map(|(_, frames)| frames.max(0) as u16)
 }
 
 /// The stage file's own `RPAT`/`RPPN` table (`dStage_rpatInfoInit`, `d_stage.cpp`).

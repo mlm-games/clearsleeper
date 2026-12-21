@@ -17,6 +17,7 @@ use bevy_ecs::prelude::*;
 use glam::Vec3;
 
 use super::actor::Actor;
+use super::event::{ActiveEvent, EventList, Stage as EventStage};
 use super::flags::{Collect, StoryBits, Switches};
 use super::player::Player;
 
@@ -69,6 +70,8 @@ pub struct Trap {
     pub action: u8,
     /// `mOffsetY[0]`, the layer the plate follows in the moving rooms.
     pub offset_y: f32,
+    /// `mEventIdx`, resolved from the event name on entry.
+    pub event_index: Option<usize>,
 }
 
 impl Trap {
@@ -83,6 +86,7 @@ impl Trap {
             map_type: ((parameters >> 17) & 0x3) as u8,
             action: ACT_OFF_WAIT,
             offset_y: 0.0,
+            event_index: None,
         }
     }
 
@@ -165,11 +169,6 @@ impl Trap {
             TYPE_2 => {
                 if self.action == ACT_ON_WAIT {
                     self.action = ACT_DEMO_REGIST;
-                } else if self.action == ACT_DEMO_END && self.switch2 != SWITCH_NONE {
-                    // `demo_end_wait_act_proc` (`:507-527`) sets the second switch
-                    // on the way out; the demo itself is the documented drop, so the
-                    // switch is written when the plate reaches that action.
-                    switches.set(self.switch2);
                 }
             }
             TYPE_3 | TYPE_5 => {
@@ -237,6 +236,62 @@ impl Trap {
         }
     }
 
+    /// The demo actions (`:460-527`), answering `true` when the plate deletes.
+    ///
+    /// The cut-name steps (`"Delete"` in `demo_wait_act_proc`, `"Delete2"` in
+    /// `demo_wait2_act_proc`) belong to the demo's own script, which the port
+    /// does not run; the event reaching its end stands in for them, and the
+    /// second switch is written at the same point the reference writes it.
+    fn demo_step(
+        &mut self,
+        list: &EventList,
+        active: &mut ActiveEvent,
+        entity: Entity,
+        demo_accept: bool,
+    ) -> bool {
+        match self.action {
+            ACT_DEMO_REGIST => {
+                if self.event_index.is_none() {
+                    let name = if self.kind == TYPE_2 {
+                        "break_tntrap2"
+                    } else {
+                        "break_tntrap"
+                    };
+                    self.event_index = list.event_index(name);
+                }
+                let Some(index) = self.event_index else {
+                    return false;
+                };
+                if demo_accept {
+                    self.action = ACT_DEMO_WAIT;
+                } else if active.stage_of(index).is_none() {
+                    active.order(list, index, entity);
+                }
+                false
+            }
+            ACT_DEMO_WAIT | ACT_DEMO_WAIT2 => {
+                if let Some(index) = self.event_index
+                    && active.end_check(index)
+                {
+                    self.action = ACT_DEMO_END;
+                }
+                false
+            }
+            ACT_DEMO_END => match self.event_index {
+                Some(index) => {
+                    if active.end_check(index) {
+                        active.end(index);
+                        true
+                    } else {
+                        false
+                    }
+                }
+                None => true,
+            },
+            _ => false,
+        }
+    }
+
     /// `set_tri` (`:244-262`): the four triangles the plate tests against, at
     /// the plate's own layer.
     pub fn triangles(&self, home: Vec3, angle: [i16; 3], scale: Vec3) -> [[Vec3; 3]; 4] {
@@ -271,11 +326,16 @@ pub fn control(
     mut stories: ResMut<StoryBits>,
     mut switches: ResMut<Switches>,
     collect: Res<Collect>,
+    list: Res<EventList>,
+    mut active: ResMut<ActiveEvent>,
     mut commands: Commands,
 ) {
     let player_actor = players.iter().next();
     let player_pos = player_actor.map(|actor| actor.pos);
     let player_eye = player_actor.map_or(0.0, |actor| actor.eye.y);
+    let demo_accept = active
+        .running_front()
+        .is_some_and(|(_, stage)| stage == EventStage::Play);
     for (entity, mut actor, mut trap) in &mut traps {
         let trap = &mut *trap;
         let actor = &mut *actor;
@@ -300,6 +360,15 @@ pub fn control(
         let collide = trap.run_action(player_pos, player_eye, actor.pos, &switches);
         let _ = collide;
         if !trap.chk_event_flg(&mut stories, &mut switches) {
+            let _ = commands.entity(entity).despawn();
+            continue;
+        }
+        if trap.demo_step(&list, &mut active, entity, demo_accept) {
+            if trap.action == ACT_DEMO_END && trap.kind == TYPE_2 && trap.switch2 != SWITCH_NONE {
+                // `demo_end_wait_act_proc` (`:507-527`) sets the second switch
+                // just before it deletes the plate.
+                switches.set(trap.switch2);
+            }
             let _ = commands.entity(entity).despawn();
         }
     }

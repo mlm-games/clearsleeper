@@ -1536,8 +1536,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
             .spawn((actor, vyasi::Vyasi::spawn(source.parameters)))
             .id()
     } else if firewall::is_firewall(&source.name) {
+        let brk = crate::assets::load_actor_anm_frames("Yswdr00", crate::assets::AnmKind::Brk);
         world
-            .spawn((actor, firewall::Firewall::spawn(source.parameters)))
+            .spawn((actor, firewall::Firewall::spawn(source.parameters, brk)))
             .id()
     } else if flame::is_flame(&source.name) {
         world

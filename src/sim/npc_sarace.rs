@@ -28,7 +28,7 @@ use super::pickup::Rupees;
 use super::player::Player;
 use super::walk;
 use crate::assets::MsgArchives;
-use crate::text::driver::TextFlags;
+use crate::text::driver::{Counters, TextFlags};
 use crate::text::msgbox::Msg2Box;
 use crate::text::msgbox1::Msg1Box;
 use crate::text::msgget::MsgArchive;
@@ -88,6 +88,8 @@ pub struct NpcSarace {
     pub initial_angle: i16,
     pub eye_pos: Vec3,
     pub attention_pos: Vec3,
+    /// The message whose payout already ran, so the race reward is paid once.
+    pub paid_msg: u32,
     /// The `SARACE_EXPCAM` index and the two barrel children the talk creates.
     pub demo_index: Option<usize>,
     pub barrels: [Option<Entity>; 2],
@@ -113,6 +115,7 @@ impl NpcSarace {
             initial_angle: 0,
             eye_pos: Vec3::ZERO,
             attention_pos: Vec3::ZERO,
+            paid_msg: 0,
             demo_index: None,
             barrels: [None, None],
             arrived: false,
@@ -126,13 +129,20 @@ impl NpcSarace {
     }
 
     /// `getMsg` (`:260-285`): the arrival line, then the two opening lines.
-    fn get_msg(&mut self, stories: &mut StoryBits, race: &mut SaraceShip) -> u32 {
+    fn get_msg(
+        &mut self,
+        stories: &mut StoryBits,
+        race: &mut SaraceShip,
+        counters: &mut Counters,
+    ) -> u32 {
         if self.next_msg != 0 {
             if self.next_msg == 0xFB4 {
                 if race.race_result == 1 {
                     self.next_msg = 0xFB7;
                 } else if race.race_result == 3 {
                     self.next_msg = 0xFB1;
+                } else {
+                    counters.message_count = race.race_rupee;
                 }
             }
             let result = self.next_msg;
@@ -228,10 +238,11 @@ impl Text<'_> {
         self.proc_name().is_some()
     }
 
-    /// `dComIfGp_checkMesgSendButton` (`d_com_inf_game.h`): the send button the
-    /// player pressed on the current message.
-    pub fn send_button(&self) -> u8 {
-        self.one.mesg_send_button
+    /// `dComIfGp_checkMesgSendButton` (`d_com_inf_game.h:2865-2867`): the send
+    /// count of the current message, `m116a`, reset when the message opens and
+    /// bumped on every send (`msgbox1.rs:2318`, `:2813`).
+    pub fn send_count(&self) -> u8 {
+        self.one.m116a
     }
 
     /// The select row the player picked, read the way the chain does (`:225`).
@@ -264,6 +275,7 @@ pub struct Ctx<'a> {
     pub rupees: &'a mut Rupees,
     pub list: &'a EventList,
     pub active: &'a mut ActiveEvent,
+    pub counters: &'a mut Counters,
     pub text: &'a mut Text<'a>,
 }
 
@@ -273,6 +285,7 @@ pub struct Env<'w> {
     pub stories: ResMut<'w, StoryBits>,
     pub race: ResMut<'w, SaraceShip>,
     pub rupees: ResMut<'w, Rupees>,
+    pub counters: ResMut<'w, Counters>,
     pub archive: Option<Res<'w, MsgArchives>>,
 }
 
@@ -338,6 +351,7 @@ pub fn control(
             rupees: &mut world.rupees,
             list: &list,
             active: &mut active,
+            counters: &mut world.counters,
             text: &mut text,
         };
         if pressed && npc.has_attention && !npc.talking {
@@ -425,7 +439,7 @@ fn wait01(npc: &mut NpcSarace, ctx: &mut Ctx<'_>) {
 /// `talk01` (`:387-422`): the chain runs, then the three endings split.
 fn talk01(npc: &mut NpcSarace, ctx: &mut Ctx<'_>) {
     if npc.msg_id == NO_MSG_ID {
-        let msg = npc.get_msg(ctx.stories, ctx.race);
+        let msg = npc.get_msg(ctx.stories, ctx.race, ctx.counters);
         npc.curr_msg = msg;
         npc.msg_id = ctx.text.message_set(msg, npc.eye_pos);
         npc.msg_bound = false;
@@ -438,7 +452,8 @@ fn talk01(npc: &mut NpcSarace, ctx: &mut Ctx<'_>) {
     match ctx.text.status() {
         Some(STATUS_MSG_DISPLAYED) => {
             // `:416-421`: the race reward line pays out on the send button.
-            if npc.curr_msg == 0xFB6 && ctx.text.send_button() == 1 {
+            if npc.curr_msg == 0xFB6 && ctx.text.send_count() > 0 && npc.paid_msg != 0xFB6 {
+                npc.paid_msg = 0xFB6;
                 ctx.rupees.count += ctx.race.race_rupee.max(0) as u32;
                 let previous = ctx.stories.reg(EV_AAFF);
                 let count = if previous + 1 > RACE_REGISTER_MAX {

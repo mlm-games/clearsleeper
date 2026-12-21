@@ -13,8 +13,7 @@
 //! texture stages, the `dBgW` and the shadow; the particles and the player's
 //! voice lines; all sounds; and the point light itself, whose `dKy_plight` ring
 //! has no renderer consumer here. `mBrk.isStop` is modelled as the animation
-//! reaching its length: the archive's own frame count when it can be read,
-//! otherwise the reference's one-second (`:551-557`) appearance window.
+//! reaching its length, read from the archive's own `brk` frame count.
 
 use bevy_ecs::prelude::*;
 use glam::Vec3;
@@ -56,7 +55,8 @@ const EVENT_Z: f32 = -7000.0;
 /// `setup_burn_up`'s ring step and count (`:339-347`).
 const LIGHT_STEP: i16 = 0x3FF;
 const LIGHT_COUNT: usize = 64;
-/// The fallback appearance window when no `brk` length can be read.
+/// The fallback appearance window when the `brk` length cannot be read from
+/// the archive (no asset tree at hand).
 const APPEAR_FRAMES: f32 = 30.0;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
@@ -80,7 +80,7 @@ pub struct Firewall {
 }
 
 impl Firewall {
-    pub fn spawn(parameters: u32) -> Self {
+    pub fn spawn(parameters: u32, brk_frames: Option<u16>) -> Self {
         Self {
             entered: false,
             switch_no: (parameters & 0xFF) as u8,
@@ -89,7 +89,7 @@ impl Firewall {
             event_index: None,
             burning: false,
             brk_frame: 0.0,
-            brk_length: APPEAR_FRAMES,
+            brk_length: brk_frames.map_or(APPEAR_FRAMES, f32::from),
             light_strength: 0.0,
             lights: [Vec3::ZERO; LIGHT_COUNT],
             sound_on: false,

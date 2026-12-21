@@ -345,10 +345,14 @@ impl Flame {
         if pos.y > actor.pos.y + max_height {
             pos.y = actor.pos.y + max_height;
         }
+        // `:398`: the slab is only lifted by the small flames; the big one
+        // (`mType == 1`) lifts the windmill platform instead.
         // `:402-406`: the two opening modes ask the slab to rise first, the two
         // raised modes carry it.
-        let before = matches!(self.mode, MODE_WAIT2 | MODE_L_BEFORE);
-        targets.lift(pos, radius, bottom, top, before);
+        if self.kind != 1 {
+            let before = matches!(self.mode, MODE_WAIT2 | MODE_L_BEFORE);
+            targets.lift(pos, radius, bottom, top, before);
+        }
         self.lift_asked = true;
     }
 }

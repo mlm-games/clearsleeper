@@ -245,7 +245,7 @@ impl Vyasi {
                 );
                 let amplitude = (360.0 * power * self.wind_scale).min(220.0) as i16;
                 let mut amp = self.quake_amp[index];
-                amp = walk::add_calc_angle_s(amp, amplitude, 4, 32, 1);
+                add_calc_angle_s2(&mut amp, amplitude, 4, 32);
                 self.quake_amp[index] = amp;
                 let step =
                     (2048.0 * power * self.wind_scale + rnd_fx(&mut self.seed, 256.0)) as i16;
