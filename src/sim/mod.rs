@@ -288,6 +288,7 @@ pub mod npc_kf1;
 pub mod npc_kg1;
 pub mod npc_kg2;
 pub mod npc_km1;
+pub mod npc_ko1;
 pub mod npc_kp1;
 pub mod npc_mt;
 pub mod npc_p1;
@@ -1180,6 +1181,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if knob00::is_knob00(&source.name) {
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
         world.spawn((actor, v)).id()
+    } else if npc_ko1::KO1_ACTORS.contains(&source.name.as_str()) {
+        let npc = npc_ko1::NpcKo1::spawn(&source.name, source.parameters, &actor);
+        world.spawn((actor, npc)).id()
     } else if npc_de1::DE1_ACTORS.contains(&source.name.as_str()) {
         let npc = npc_de1::NpcDe1::spawn(&actor);
         world.spawn((actor, npc)).id()
@@ -2819,6 +2823,7 @@ pub fn build(
                                 npc_pm1::control,
                                 npc_zk1::control,
                                 npc_de1::control,
+                                npc_ko1::control,
                                 npc_gk1::control,
                                 npc_kf1::control,
                                 npc_ym1::control,
