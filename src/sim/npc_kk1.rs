@@ -4,7 +4,8 @@
 //! decode (`createInit` `:149-240`), the message choice (`getMsg_KK1_0`
 //! `:649-673`) and chain (`next_msgStatus` `:512-648`) with its select rows and
 //! the `mLookAngle` counter, the state table (`setStt` `:1463-1491`), the wait
-//! state with its path-facing row (`wait_1` `:1738-1797`), the talk state with
+//! state (`wait_1` `:1738-1797`, its path-facing row dead without the `Roten`
+//! create count), the second wait (`wait_2` `:1900-1960`), the talk state with
 //! its message-end effects (`talk_1` `:2147-2185`), the path walk
 //! (`walk_1` `:1798-1900`) and the action entry (`wait_action1` `:2186-2231`).
 //!
@@ -21,12 +22,12 @@ use glam::Vec3;
 use super::actor::Actor;
 use super::daynight::DayNight;
 use super::event::{ActiveEvent, EventList, Stage as EventStage};
-use super::flags::StoryBits;
+use super::flags::{StoryBits, Switches};
 use super::intent::DoIntent;
 use super::path::StagePaths;
 use super::player::Player;
 use super::stream::add_calc_angle_s2;
-use super::walk::to_s16;
+use super::walk::{add_calc_angle_s, to_s16};
 use crate::assets::MsgArchives;
 use crate::text::driver::TextFlags;
 use crate::text::msgbox::Msg2Box;
@@ -80,6 +81,8 @@ pub struct NpcKk1 {
     pub path_timer: i16,
     pub anm_no: i8,
     pub anm_end: bool,
+    /// `m7B8`: a message armed the partner event row.
+    pub talk_flag: bool,
     /// `m7BA`: the night line shown once.
     pub night_line: bool,
     pub msg_id: u32,
@@ -114,6 +117,7 @@ impl NpcKk1 {
             path_timer: 0,
             anm_no: 0,
             anm_end: false,
+            talk_flag: false,
             night_line: false,
             msg_id: NO_MSG_ID,
             curr_msg: 0xFFFF_FFFF,
@@ -177,7 +181,10 @@ impl NpcKk1 {
             0x1C88 => self.curr_msg = 0x1C89,
             0x1C89 => self.curr_msg = 0x1C8A,
             0x1C8A => self.curr_msg = 0x1CA9,
-            0x1C8B => self.curr_msg = 0x1CAC,
+            0x1C8B => {
+                self.curr_msg = 0x1CAC;
+                self.talk_flag = true;
+            }
             0x1C8D => self.curr_msg = 0x1C8E,
             0x1C8E => self.curr_msg = 0x1C8F,
             0x1C8F => match select {
@@ -339,6 +346,7 @@ pub fn control(
     mut active: ResMut<ActiveEvent>,
     do_intent: Res<DoIntent>,
     paths: Option<Res<StagePaths>>,
+    switches: Res<Switches>,
     mut npcs: Query<(Entity, &mut Actor, &mut NpcKk1), Without<Player>>,
 ) {
     let Some(player) = msg.players.iter().next().copied() else {
@@ -399,7 +407,7 @@ pub fn control(
             .and_then(|p| p.get(usize::from(npc.path_idx), i32::from(actor.room)))
             .map(|path| path.points.iter().map(|p| p.pos).collect())
             .unwrap_or_default();
-        wait_action(npc, actor, &path_points, &mut ctx);
+        wait_action(npc, actor, &path_points, &switches, &mut ctx);
         event_order(npc, &mut ctx);
     }
 }
@@ -411,7 +419,13 @@ fn attention(pos: Vec3, angle: i16, player: Vec3) -> bool {
 }
 
 /// `wait_action1` (`:2186-2231`): night runs the second wait, day the first.
-fn wait_action(npc: &mut NpcKk1, actor: &mut Actor, path_points: &[Vec3], ctx: &mut Ctx<'_>) {
+fn wait_action(
+    npc: &mut NpcKk1,
+    actor: &mut Actor,
+    path_points: &[Vec3],
+    switches: &Switches,
+    ctx: &mut Ctx<'_>,
+) {
     if npc.action_state == 0 {
         if ctx.day {
             npc.path_ready = false;
@@ -429,7 +443,7 @@ fn wait_action(npc: &mut NpcKk1, actor: &mut Actor, path_points: &[Vec3], ctx: &
         ST_WAIT => wait_1(npc, actor),
         ST_TALK => talk_1(npc, ctx),
         ST_WALK => walk_1(npc, actor, path_points),
-        ST_WAIT_2 => {}
+        ST_WAIT_2 => wait_2(npc, actor, switches),
         _ => {}
     }
 }
@@ -463,6 +477,25 @@ fn wait_1(npc: &mut NpcKk1, actor: &mut Actor) {
     if calc_timer(&mut npc.path_timer) == 0 {
         npc.path_ready = false;
     }
+}
+
+/// `wait_2` (`:1900-1960`): turns back to the initial facing, then the partner
+/// event row the switch arms. The partner actor lookup is dropped, so the row
+/// sets the order without the facing split.
+fn wait_2(npc: &mut NpcKk1, actor: &mut Actor, switches: &Switches) {
+    actor.angle[1] = add_calc_angle_s(actor.angle[1], npc.initial_angle, 4, 0x800, 0x80);
+    if npc.talking {
+        npc.set_state(ST_TALK);
+        return;
+    }
+    if npc.order == 3 || npc.order == 4 {
+        return;
+    }
+    if npc.talk_flag && npc.switch_no != 0xFF && switches.test(npc.switch_no) {
+        npc.order = 3;
+        return;
+    }
+    npc.order = 2;
 }
 
 /// `walk_1` (`:1798-1900`): the path point walk, the arrival distance from
