@@ -294,6 +294,7 @@ pub mod npc_sarace;
 pub mod npc_tc;
 pub mod npc_tt;
 pub mod npc_uk;
+pub mod npc_ym1;
 pub mod npc_yw1;
 pub mod nz;
 pub mod obj_akabe;
@@ -1170,6 +1171,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world.spawn((actor, v)).id()
     } else if knob00::is_knob00(&source.name) {
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
+        world.spawn((actor, v)).id()
+    } else if npc_ym1::YM1_ACTORS.contains(&source.name.as_str()) {
+        let v = npc_ym1::NpcYm1::spawn(&source.name, source.parameters, &actor);
         world.spawn((actor, v)).id()
     } else if npc_sarace::SARACE_ACTORS.contains(&source.name.as_str()) {
         world.spawn((actor, npc_sarace::NpcSarace::spawn())).id()
@@ -2788,6 +2792,7 @@ pub fn build(
                             npc_kg1::control,
                             npc_kp1::control,
                             npc_gk1::control,
+                            npc_ym1::control,
                             npc_sarace::control,
                             npc_yw1::control,
                             mgboard::control,
