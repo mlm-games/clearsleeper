@@ -155,7 +155,7 @@ impl Tribox {
             face: 0,
             side: 0,
             push_pull: 0,
-            pp_active_prev: 0,
+            pp_active_prev: false,
             face_prev: 0,
             side_prev: 0,
             push_pull_prev: 0,
