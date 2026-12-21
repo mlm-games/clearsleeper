@@ -286,6 +286,7 @@ pub const CITATIONS: &[(&str, &str)] = &[
     ("Vtil3", "obj_vtil.cpp:30-56"),
     ("Vtil4", "obj_vtil.cpp:30-56"),
     ("Vtil5", "obj_vtil.cpp:30-56"),
+    ("Yfire00", "obj_flame.cpp:24-45"),
     ("Zl1", "npc_zl1.cpp:2842"),
     ("amos", "am.cpp:1237,1268,1299,1331"),
     ("amos2", "am2.cpp:1353,1385,1417,1449"),
@@ -691,6 +692,22 @@ const TABLE: &[(&str, &[Volume])] = &[
             set(0x00, 0x00, 0, 0x03, 0xFFFFFFBF, 0x75),
             gobj(0x00, 0x04, 0x00, 0x00),
             None,
+        )],
+    ),
+    (
+        "Yfire00",
+        &[cps(
+            [0.0, 0.0, 0.0],
+            30.0,
+            0.0,
+            set(0x05, 0x200, 1, 0x09, 0x00, 0x00),
+            gobj(0x00, 0x00, 0x00, 0x00),
+            Some(AtMeta {
+                at_type: AtkType(0x200),
+                at_se: 0,
+                at_spl: 1,
+                at_atp: 1,
+            }),
         )],
     ),
     (
