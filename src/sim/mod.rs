@@ -401,6 +401,7 @@ pub mod syan;
 pub mod table;
 pub mod tact;
 pub mod tag;
+pub mod tag_kf1;
 pub mod tag_msg;
 pub mod tag_volcano;
 pub mod tagba1;
@@ -1097,6 +1098,8 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
                 collision::MovingBg { tris },
             ))
             .id()
+    } else if tag_kf1::TAG_KF1_ACTORS.contains(&source.name.as_str()) {
+        world.spawn((actor, tag_kf1::TagKf1::spawn())).id()
     } else if tntrap::is_tntrap(&source.name) {
         world
             .spawn((actor, tntrap::Trap::spawn(source.parameters)))
@@ -2439,10 +2442,14 @@ pub fn build(
                             acorn_leaf::control.in_set(WwSimSet::Execute),
                             molgera::control.in_set(WwSimSet::Execute),
                             magma::control.in_set(WwSimSet::Execute),
+                        )
+                            .chain(),
+                        (
                             flame::control.in_set(WwSimSet::Execute),
                             vyasi::control.in_set(WwSimSet::Execute),
                             firewall::control.in_set(WwSimSet::Execute),
                             tntrap::control.in_set(WwSimSet::Execute),
+                            tag_kf1::control.in_set(WwSimSet::Execute),
                             magrock::control.in_set(WwSimSet::Execute),
                             daiocta::control.in_set(WwSimSet::Execute),
                             buoybarrel::control.in_set(WwSimSet::Execute),
