@@ -28,6 +28,7 @@ pub mod balloon;
 pub mod barrel;
 pub mod barricade;
 pub mod barrier;
+pub mod beam;
 pub mod bemos;
 pub mod bg;
 pub mod bgn;
@@ -660,6 +661,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if ftree::is_ftree(&source.name) {
         let tree = ftree::FTree::spawn(source.parameters, &actor);
         world.spawn((actor, tree)).id()
+    } else if beam::is_beam(&source.name) {
+        world
+            .spawn((actor, beam::Beam::spawn(source.parameters)))
+            .id()
     } else if source.name == gull::GULL_ACTOR {
         let state = gull::Gull::spawn(source.parameters, &actor);
         world.spawn((actor, state)).id()
@@ -2491,6 +2496,7 @@ pub fn build(
                         (
                             sie_flag::control.in_set(WwSimSet::Execute),
                             ftree::control.in_set(WwSimSet::Execute),
+                            beam::control.in_set(WwSimSet::Execute),
                             barrel::control.in_set(WwSimSet::Execute),
                             fallrock::control.in_set(WwSimSet::Execute),
                             windmill::control.in_set(WwSimSet::Execute),
