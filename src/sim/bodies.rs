@@ -162,7 +162,7 @@ const fn cps(
     }
 }
 
-pub fn tri(corners: [Vec3; 3], set: ObjSet, gobj: GObjInf, atk: Option<AtMeta>) -> Volume {
+pub const fn tri(corners: [Vec3; 3], set: ObjSet, gobj: GObjInf, atk: Option<AtMeta>) -> Volume {
     Volume {
         kind: ShapeKind::Triangle,
         center: [0.0, 0.0, 0.0],
@@ -279,6 +279,7 @@ pub const CITATIONS: &[(&str, &str)] = &[
     ("Tbox", "tbox.cpp:899"),
     ("Tc", "npc_tc.cpp:1799"),
     ("Tn", "tn.cpp:4010,4039,4068,4096,4124,4152"),
+    ("TnTrap", "tntrap.cpp:40-62"),
     ("Tt", "npc_tt.cpp:188"),
     ("Vfan", "obj_vfan.cpp:19"),
     ("Vtil1", "obj_vtil.cpp:30-56"),
@@ -287,6 +288,8 @@ pub const CITATIONS: &[(&str, &str)] = &[
     ("Vtil4", "obj_vtil.cpp:30-56"),
     ("Vtil5", "obj_vtil.cpp:30-56"),
     ("Yfire00", "obj_flame.cpp:24-45"),
+    ("Ylesr00", "beam.cpp:20-79"),
+    ("Yswdr00", "obj_firewall.cpp:16-19"),
     ("Zl1", "npc_zl1.cpp:2842"),
     ("amos", "am.cpp:1237,1268,1299,1331"),
     ("amos2", "am2.cpp:1353,1385,1417,1449"),
@@ -709,6 +712,118 @@ const TABLE: &[(&str, &[Volume])] = &[
                 at_atp: 1,
             }),
         )],
+    ),
+    (
+        "Yswdr00",
+        &[cyl(
+            [0.0, 0.0, 0.0],
+            1000.0,
+            10000.0,
+            set(0x07, 0x200, 1, 0x00, 0x00, 0x00),
+            gobj(0x03, 0x00, 0x00, 0x00),
+            Some(AtMeta {
+                at_type: AtkType(0x200),
+                at_se: 0,
+                at_spl: 9,
+                at_atp: 1,
+            }),
+        )],
+    ),
+    (
+        "Ylesr00",
+        &[
+            cps(
+                [0.0, 0.0, 0.0],
+                50.0,
+                0.0,
+                set(0x0F, 0x800, 1, 0x00, 0xFFFFFFFF, 0x00),
+                gobj(0x00, 0x04, 0x00, 0x00),
+                Some(AtMeta {
+                    at_type: AtkType(0x800),
+                    at_se: 0,
+                    at_spl: 1,
+                    at_atp: 1,
+                }),
+            ),
+            cps(
+                [0.0, 0.0, 0.0],
+                50.0,
+                0.0,
+                set(0x0F, 0x800, 0, 0x00, 0xFFFFFFFF, 0x00),
+                gobj(0x00, 0x04, 0x00, 0x00),
+                Some(AtMeta {
+                    at_type: AtkType(0x800),
+                    at_se: 0,
+                    at_spl: 1,
+                    at_atp: 0,
+                }),
+            ),
+        ],
+    ),
+    (
+        "TnTrap",
+        &[
+            tri(
+                [
+                    Vec3::new(300.0, -70.0, 0.0),
+                    Vec3::new(-300.0, -70.0, 0.0),
+                    Vec3::new(-300.0, 55.0, 0.0),
+                ],
+                set(0x05, 0x800, 1, 0x00, 0x00, 0x00),
+                gobj(0x00, 0x00, 0x00, 0x00),
+                Some(AtMeta {
+                    at_type: AtkType(0x800),
+                    at_se: 0,
+                    at_spl: 11,
+                    at_atp: 1,
+                }),
+            ),
+            tri(
+                [
+                    Vec3::new(300.0, -70.0, 0.0),
+                    Vec3::new(-300.0, 55.0, 0.0),
+                    Vec3::new(300.0, 55.0, 0.0),
+                ],
+                set(0x05, 0x800, 1, 0x00, 0x00, 0x00),
+                gobj(0x00, 0x00, 0x00, 0x00),
+                Some(AtMeta {
+                    at_type: AtkType(0x800),
+                    at_se: 0,
+                    at_spl: 11,
+                    at_atp: 1,
+                }),
+            ),
+            tri(
+                [
+                    Vec3::new(300.0, 55.0, 0.0),
+                    Vec3::new(-300.0, 55.0, 0.0),
+                    Vec3::new(-300.0, 180.0, 0.0),
+                ],
+                set(0x05, 0x800, 1, 0x00, 0x00, 0x00),
+                gobj(0x00, 0x00, 0x00, 0x00),
+                Some(AtMeta {
+                    at_type: AtkType(0x800),
+                    at_se: 0,
+                    at_spl: 11,
+                    at_atp: 1,
+                }),
+            ),
+            tri(
+                [
+                    Vec3::new(300.0, 55.0, 0.0),
+                    Vec3::new(-300.0, 180.0, 0.0),
+                    Vec3::new(300.0, 180.0, 0.0),
+                ],
+                set(0x05, 0x800, 1, 0x00, 0x00, 0x00),
+                gobj(0x00, 0x00, 0x00, 0x00),
+                Some(AtMeta {
+                    at_type: AtkType(0x800),
+                    at_se: 0,
+                    at_spl: 11,
+                    at_atp: 1,
+                }),
+            ),
+        ],
     ),
     (
         "Boko",
