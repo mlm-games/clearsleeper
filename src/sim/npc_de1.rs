@@ -24,7 +24,7 @@ use glam::Vec3;
 
 use super::actor::Actor;
 use super::event::{ActiveEvent, EventList, Stage as EventStage};
-use super::flags::{Collect, MemBits, StoryBits};
+use super::flags::{Collect, MemBits, StoryBits, TmpBits};
 use super::intent::DoIntent;
 use super::inventory::{self, Equipped};
 use super::leaflift::Olift;
@@ -64,6 +64,10 @@ const EV_1820: u16 = 0x1820;
 const EV_1C40: u16 = 0x1C40;
 const EV_1D40: u16 = 0x1D40;
 const EV_3940: u16 = 0x3940;
+/// `dComIfGs_onTmpBit(0x308)` at the `DE_CHUCHU` end (`:663`).
+const TMP_308: u16 = 0x0308;
+/// The three demo names (`:392-394`), ordered by `mOrder` 3..5.
+const DEMO_NAMES: [&str; 3] = ["LIFT_UP", "DE_CHUCHU", "contact"];
 
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct NpcDe1 {
@@ -302,6 +306,7 @@ pub struct Env<'w> {
     pub collect: Res<'w, Collect>,
     pub memory: Res<'w, MemBits>,
     pub equipped: Res<'w, Equipped>,
+    pub tmp: ResMut<'w, TmpBits>,
     pub archive: Option<Res<'w, MsgArchives>>,
 }
 
@@ -388,7 +393,15 @@ pub fn control(
             &world.memory,
             &mut text,
         );
-        event_order(npc, &list, &mut active, entity, demo_accept);
+        event_order(
+            npc,
+            &list,
+            &mut active,
+            entity,
+            demo_accept,
+            &mut world.stories,
+            &mut world.tmp,
+        );
     }
 }
 
@@ -557,13 +570,17 @@ fn talk02(
     }
 }
 
-/// `eventOrder`/`checkOrder` (`:392-425`).
+/// `eventOrder` (`:392-407`), `checkOrder` (`:408-425`) and the
+/// `event_proc` end rows (`:657-673`).
+#[allow(clippy::too_many_arguments)]
 fn event_order(
     npc: &mut NpcDe1,
     list: &EventList,
     active: &mut ActiveEvent,
     entity: Entity,
     demo_accept: bool,
+    stories: &mut StoryBits,
+    tmp: &mut TmpBits,
 ) {
     if npc.order == 1 || npc.order == 2 {
         if npc.order == 1
@@ -575,11 +592,58 @@ fn event_order(
         {
             active.order(list, index, entity);
         }
+    } else if npc.order >= 3 {
+        let slot = usize::try_from(npc.order - 3).unwrap_or(usize::MAX);
+        if let Some(name) = DEMO_NAMES.get(slot)
+            && let Some(index) = list.event_index(name)
+            && active.stage_of(index).is_none()
+        {
+            active.order(list, index, entity);
+        }
     }
     if demo_accept {
-        return;
-    }
-    if npc.talking && (npc.order == 1 || npc.order == 2) {
+        // checkOrder's start rows (`:409-424`).
+        let started = |name: &str| {
+            list.event_index(name)
+                .and_then(|index| active.stage_of(index))
+                == Some(EventStage::Play)
+        };
+        if npc.order == 3 && started(DEMO_NAMES[0]) {
+            npc.order = 0;
+        } else if npc.order == 4 && started(DEMO_NAMES[1]) {
+            npc.order = 0;
+        } else if npc.order == 5 && started(DEMO_NAMES[2]) {
+            // `:422-423`: the contact demo marks the tree met. The next-stage
+            // hand-off has no consumer in the sim, so it is not done here.
+            stories.set(EV_1801);
+            npc.order = 0;
+        }
+    } else if npc.talking && (npc.order == 1 || npc.order == 2) {
         npc.order = 0;
+    }
+    // event_proc's end rows (`:657-673`): each demo's end moves the NPC on.
+    for (slot, name) in DEMO_NAMES.iter().enumerate() {
+        let Some(index) = list.event_index(name) else {
+            continue;
+        };
+        if !active.end_check(index) {
+            continue;
+        }
+        active.end(index);
+        match slot {
+            0 => {
+                npc.order = 1;
+                npc.set_state(ST_WAIT2);
+            }
+            1 => {
+                tmp.set(TMP_308);
+                npc.set_state(ST_CC_WAIT);
+            }
+            _ => {
+                npc.action = 2;
+                npc.action_state = 0;
+            }
+        }
+        break;
     }
 }
