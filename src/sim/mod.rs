@@ -371,6 +371,7 @@ pub mod schedule;
 pub mod scope;
 pub mod sea;
 pub mod seafight;
+pub mod search;
 pub mod seatag;
 pub mod select;
 pub mod servant;
@@ -1591,6 +1592,14 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world.spawn((actor, rectangle::Rectangle::spawn())).id()
     } else if seatag::is_seatag(&source.name) {
         world.spawn((actor, seatag::Seatag::spawn())).id()
+    } else if search::is_search(&source.name) {
+        let joints = crate::assets::load_actor_model("Search");
+        world
+            .spawn((
+                actor,
+                search::Search::spawn(source.parameters, &actor, joints.as_ref()),
+            ))
+            .id()
     } else if mozo::is_mozo(&source.name) {
         let joints = crate::assets::load_actor_model("Mozo");
         world
@@ -2516,6 +2525,7 @@ pub fn build(
                             molgera::control.in_set(WwSimSet::Execute),
                             magma::control.in_set(WwSimSet::Execute),
                             mozo::control.in_set(WwSimSet::Execute),
+                            search::control.in_set(WwSimSet::Execute),
                         )
                             .chain(),
                         (
