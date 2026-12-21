@@ -424,6 +424,8 @@ impl Gull {
 
     /// The landing start (`:558-567`, `:816-822`).
     fn start_dive(&mut self, actor: &mut Actor) {
+        // `anm_init(BCK_KA_LAND1_e, 5.0f, EMode_NONE, 1.0f, BAS_KA_LAND1_e)`.
+        self.morph.init(KA_LAND1, false, 1.0);
         self.move_state = MOVE_DIVE;
         self.anim_state = 10;
         actor.speed.y = 0.0;
@@ -539,6 +541,10 @@ impl Gull {
             MOVE_DIVE => {
                 move_type = -1;
                 self.dive(actor, collision);
+                // `if (mpMorf->isStop()) anm_init(BCK_KA_WAIT3_e, 5, LOOP, 1.0, 0)`.
+                if self.morph.stop {
+                    self.morph.init(KA_WAIT3, true, 1.0);
+                }
                 if self.timers[TIMER_DIVE] == 0 {
                     self.move_state = MOVE_FISH_HOVER;
                 }
@@ -758,6 +764,10 @@ impl Gull {
             MOVE_DIVE => {
                 move_type = -1;
                 self.dive(actor, collision);
+                // `if (mpMorf->isStop()) anm_init(BCK_KA_WAIT3_e, 5, LOOP, 1.0, 0)`.
+                if self.morph.stop {
+                    self.morph.init(KA_WAIT3, true, 1.0);
+                }
                 if self.timers[TIMER_DIVE] == 0 {
                     self.move_state = MOVE_FISH_HOVER;
                 }
@@ -838,6 +848,8 @@ impl Gull {
             if too_high || near_player {
                 self.move_state = MOVE_IDLE;
                 self.anim_state = 0;
+                // `anm_init(BCK_KA_WAIT2_e, 3.0f, LOOP, 1.5f, BAS_KA_WAIT2_e)`.
+                self.morph.init(KA_WAIT2, true, 1.5);
                 self.timers[TIMER_WAIT] = self.rnd(60.0) as i16 + 20;
                 if self.path_idx != 0xFF {
                     self.use_path = true;
