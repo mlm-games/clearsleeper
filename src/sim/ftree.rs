@@ -212,7 +212,7 @@ impl FTree {
     }
 
     /// `set_first_stat` (`:319-336`): the symbol gates whether any tree lives.
-    fn set_first_stat(&mut self, stories: &StoryBits, collect: &Collect) {
+    fn set_first_stat(&mut self, stories: &mut StoryBits, collect: &Collect) {
         if collect.symbol & (1 << 2) != 0 {
             if stories.test(EV_0102) {
                 let _ = self.process(stories, MODE_WAIT_L, 0);
@@ -531,7 +531,7 @@ pub fn control(
         if !tree.entered {
             tree.entered = true;
             tree.ground_y = actor.pos.y;
-            tree.set_first_stat(&stories, &collect);
+            tree.set_first_stat(&mut stories, &collect);
         }
         if tree.mode == MODE_NONE {
             continue;
