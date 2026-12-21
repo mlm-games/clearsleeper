@@ -262,6 +262,7 @@ pub mod mmusic;
 pub mod molgera;
 pub mod morth;
 pub mod movebox;
+pub mod mozo;
 pub mod msdan;
 pub mod msdan2;
 pub mod msdansb;
@@ -1590,6 +1591,11 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world.spawn((actor, rectangle::Rectangle::spawn())).id()
     } else if seatag::is_seatag(&source.name) {
         world.spawn((actor, seatag::Seatag::spawn())).id()
+    } else if mozo::is_mozo(&source.name) {
+        let joints = crate::assets::load_actor_joints("Mozo");
+        world
+            .spawn((actor, mozo::Mozo::spawn(source.parameters, joints.as_ref())))
+            .id()
     } else if magma::is_magma(&source.name) {
         world.spawn((actor, magma::MagmaTag::spawn())).id()
     } else if tapestry::is_tapestry(&source.name) {
@@ -2509,6 +2515,7 @@ pub fn build(
                             acorn_leaf::control.in_set(WwSimSet::Execute),
                             molgera::control.in_set(WwSimSet::Execute),
                             magma::control.in_set(WwSimSet::Execute),
+                            mozo::control.in_set(WwSimSet::Execute),
                         )
                             .chain(),
                         (
