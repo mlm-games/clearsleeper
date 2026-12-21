@@ -272,6 +272,7 @@ pub mod nh;
 pub mod npc_ac1;
 pub mod npc_ah;
 pub mod npc_aj1;
+pub mod npc_bj1;
 pub mod npc_bmsw;
 pub mod npc_btsw;
 pub mod npc_btsw2;
@@ -1181,6 +1182,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if knob00::is_knob00(&source.name) {
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
         world.spawn((actor, v)).id()
+    } else if npc_bj1::BJ1_ACTORS.contains(&source.name.as_str()) {
+        let npc = npc_bj1::NpcBj1::spawn(&source.name, source.parameters, &actor);
+        world.spawn((actor, npc)).id()
     } else if npc_ko1::KO1_ACTORS.contains(&source.name.as_str()) {
         let npc = npc_ko1::NpcKo1::spawn(&source.name, source.parameters, &actor);
         world.spawn((actor, npc)).id()
@@ -2204,6 +2208,7 @@ pub fn build(
     sim.world.insert_resource(chest::Chests::default());
     sim.world.insert_resource(flags::StoryBits::default());
     sim.world.insert_resource(flags::TmpBits::default());
+    sim.world.insert_resource(flags::BeastNum::default());
     sim.world.insert_resource(flags::Switches::default());
     sim.world.insert_resource(flags::Charts::default());
     sim.world.insert_resource(flags::Arrivals::default());
@@ -2824,6 +2829,7 @@ pub fn build(
                                 npc_zk1::control,
                                 npc_de1::control,
                                 npc_ko1::control,
+                                npc_bj1::control,
                                 npc_gk1::control,
                                 npc_kf1::control,
                                 npc_ym1::control,

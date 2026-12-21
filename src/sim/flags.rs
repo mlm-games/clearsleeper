@@ -213,6 +213,31 @@ pub const DI_STAGE_LIFE: u8 = 4;
 pub const DI_STAGE_BOSS_DEMO: u8 = 5;
 pub const DI_COUNT: u8 = 6;
 
+/// `dSv_player_item_record_c`'s beast counts, `dComIfGs_getBeastNum` and
+/// `setItemBeastNumCount` (`d_com_inf_game.h`): one byte per beast index, the
+/// bokobaba seed's being `dBeastIdx_BOKOBABA_SEED_e`.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BeastNum(pub [u8; 8]);
+
+impl Default for BeastNum {
+    fn default() -> Self {
+        Self([0; 8])
+    }
+}
+
+impl BeastNum {
+    pub fn get(&self, index: u8) -> u8 {
+        self.0.get(usize::from(index)).copied().unwrap_or(0)
+    }
+
+    pub fn add(&mut self, index: u8, delta: i16) {
+        if let Some(slot) = self.0.get_mut(usize::from(index)) {
+            let value = i16::from(*slot) + delta;
+            *slot = value.clamp(0, 0xFF) as u8;
+        }
+    }
+}
+
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MemBits {
     pub dungeon_item: u8,
