@@ -596,7 +596,7 @@ fn wait_action(npc: &mut NpcYm1, actor: &mut Actor, ctx: &mut Ctx<'_>) {
         _ => {}
     }
     if npc.turning {
-        add_calc_angle_s(&mut actor.angle[1], npc.turn_target, 4, TURN_SPEED, 128);
+        actor.angle[1] = add_calc_angle_s(actor.angle[1], npc.turn_target, 4, TURN_SPEED, 128);
     }
 }
 
