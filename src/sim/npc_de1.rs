@@ -321,7 +321,7 @@ pub fn control(
     list: Res<EventList>,
     mut active: ResMut<ActiveEvent>,
     do_intent: Res<DoIntent>,
-    lifts: Query<(Entity, &Actor, &Olift)>,
+    lifts: Query<(Entity, &Actor, &Olift), Without<NpcDe1>>,
     mut npcs: Query<(Entity, &mut Actor, &mut NpcDe1), Without<Player>>,
 ) {
     let Some(player) = msg.players.iter().next().copied() else {
