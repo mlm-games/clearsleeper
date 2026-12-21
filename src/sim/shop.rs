@@ -342,19 +342,19 @@ const SET3_FEEDBAG_OVERRIDE: &Entry = &FOOD_HYOI;
 const BOMB10_BM_DATA: ItemData = item_data(
     ITEM_BOMB_10,
     ITEM_BOMB_10,
-    ITEM_BOMB_BAG,
+    i32::from(ITEM_BOMB_BAG),
     BUY_RUPEES | BUY_MAXIMUM,
 );
 const BOMB20_BM_DATA: ItemData = item_data(
     ITEM_BOMB_20,
     ITEM_BOMB_20,
-    ITEM_BOMB_BAG,
+    i32::from(ITEM_BOMB_BAG),
     BUY_RUPEES | BUY_MAXIMUM,
 );
 const BOMB30_BM_DATA: ItemData = item_data(
     ITEM_BOMB_30,
     ITEM_BOMB_30,
-    ITEM_BOMB_BAG,
+    i32::from(ITEM_BOMB_BAG),
     BUY_RUPEES | BUY_MAXIMUM,
 );
 const BOMB10_BM: Entry = set_data(&BOMB10_BM_DATA, 0x0000_2788, 0x0000_278B, 0, 10);
