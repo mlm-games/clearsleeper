@@ -423,6 +423,7 @@ pub mod taglight;
 pub mod tagmk;
 pub mod talk;
 pub mod tama;
+pub mod tapestry;
 pub mod tbox;
 pub mod tenmado;
 pub mod tide;
@@ -1579,6 +1580,8 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world.spawn((actor, seatag::Seatag::spawn())).id()
     } else if magma::is_magma(&source.name) {
         world.spawn((actor, magma::MagmaTag::spawn())).id()
+    } else if tapestry::is_tapestry(&source.name) {
+        world.spawn((actor, tapestry::Tapestry::spawn(&actor))).id()
     } else if vds::is_vds(&source.name) {
         world
             .spawn((actor, vds::Vds::spawn(source.parameters)))
@@ -2510,6 +2513,7 @@ pub fn build(
                             ftree::control.in_set(WwSimSet::Execute),
                             beam::control.in_set(WwSimSet::Execute),
                             vds::control.in_set(WwSimSet::Execute),
+                            tapestry::control.in_set(WwSimSet::Execute),
                             barrel::control.in_set(WwSimSet::Execute),
                             fallrock::control.in_set(WwSimSet::Execute),
                             windmill::control.in_set(WwSimSet::Execute),
