@@ -228,6 +228,12 @@ impl Text<'_> {
         self.proc_name().is_some()
     }
 
+    /// `dComIfGp_checkMesgSendButton` (`d_com_inf_game.h`): the send button the
+    /// player pressed on the current message.
+    pub fn send_button(&self) -> u8 {
+        self.one.mesg_send_button
+    }
+
     /// The select row the player picked, read the way the chain does (`:225`).
     pub fn select(&self) -> u8 {
         self.one.select_num
@@ -346,8 +352,14 @@ pub fn control(
 }
 
 fn spawn_barrels(npc: &mut NpcSarace, commands: &mut Commands) {
+    // `:400-401`: `make_prm(Type_01_e, 1, true, false, Texture_00_e)` for the
+    // horizontal barrel and `Type_00_e` for the vertical one.
+    let prms = [
+        super::coming::Coming::make_prm(1, 1, true, 0),
+        super::coming::Coming::make_prm(0, 1, true, 0),
+    ];
     for slot in 0..2 {
-        let parameters = if slot == 0 { 0x0101_0000 } else { 0x0001_0000 };
+        let parameters = prms[slot];
         npc.barrels[slot] = Some(
             commands
                 .spawn((
@@ -425,6 +437,20 @@ fn talk01(npc: &mut NpcSarace, ctx: &mut Ctx<'_>) {
     }
     match ctx.text.status() {
         Some(STATUS_MSG_DISPLAYED) => {
+            // `:416-421`: the race reward line pays out on the send button.
+            if npc.curr_msg == 0xFB6 && ctx.text.send_button() == 1 {
+                ctx.rupees.count += ctx.race.race_rupee.max(0) as u32;
+                let previous = ctx.stories.reg(EV_AAFF);
+                let count = if previous + 1 > RACE_REGISTER_MAX {
+                    RACE_REGISTER_MAX
+                } else {
+                    previous + 1
+                };
+                ctx.stories.set_reg(EV_AAFF, count);
+                if previous != count {
+                    ctx.stories.set(EV_2820);
+                }
+            }
             let select = ctx.text.select();
             if npc.next_msg_status(ctx.stories, ctx.rupees, select) {
                 ctx.text.set_status(STATUS_MSG_CONTINUES);
