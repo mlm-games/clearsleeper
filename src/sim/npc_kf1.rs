@@ -34,6 +34,7 @@ use super::intent::DoIntent;
 use super::path::StagePaths;
 use super::pickup::Rupees;
 use super::player::Player;
+use super::tsubo::Tsubo;
 use super::walk::{add_calc_angle_s, to_s16};
 use crate::assets::MsgArchives;
 use crate::text::driver::TextFlags;
