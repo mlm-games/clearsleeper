@@ -653,9 +653,8 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
             .spawn((actor, fire::spawn(source.parameters, world.resource())))
             .id()
     } else if ftree::is_ftree(&source.name) {
-        world
-            .spawn((actor, ftree::FTree::spawn(source.parameters, &actor)))
-            .id()
+        let tree = ftree::FTree::spawn(source.parameters, &actor);
+        world.spawn((actor, tree)).id()
     } else if source.name == gull::GULL_ACTOR {
         let state = gull::Gull::spawn(source.parameters, &actor);
         world.spawn((actor, state)).id()
