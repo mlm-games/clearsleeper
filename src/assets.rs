@@ -2400,22 +2400,6 @@ pub fn load_actor_anm_frames(archive_name: &str, kind: AnmKind) -> Option<u16> {
     anm_block(&data, magic, tag).map(|(_, frames)| frames.max(0) as u16)
 }
 
-/// The bind-pose joint table of an object archive's first model: the joint
-/// names and world matrices a node callback multiplies its offsets by
-/// (`J3DModel::getAnmMtx`, `d_a_mozo.cpp:123-190`).
-pub fn load_actor_joints(archive_name: &str) -> Option<crate::j3d::bdl::RoomMesh> {
-    let root = AssetRoot::from_env().ok()?;
-    let archive = root
-        .read_archive(&format!("files/res/Object/{archive_name}.arc"))
-        .ok()?;
-    let name = archive
-        .entries()
-        .into_iter()
-        .find(|name| name.ends_with(".bdl"))?;
-    let data = archive.read(name).ok()?;
-    crate::j3d::bdl::parse(&data, [0.0, 0.0], 0.0, None).ok()
-}
-
 /// The stage file's own `RPAT`/`RPPN` table (`dStage_rpatInfoInit`, `d_stage.cpp`).
 pub fn load_stage_paths(stage: &str) -> crate::sim::path::RoomPaths {
     stage_dzs(stage)
