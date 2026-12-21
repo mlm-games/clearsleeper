@@ -1179,7 +1179,8 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
         world.spawn((actor, v)).id()
     } else if npc_pm1::PM1_ACTORS.contains(&source.name.as_str()) {
-        world.spawn((actor, npc_pm1::NpcPm1::spawn(&actor))).id()
+        let npc = npc_pm1::NpcPm1::spawn(&actor);
+        world.spawn((actor, npc)).id()
     } else if npc_kf1::KF1_ACTORS.contains(&source.name.as_str()) {
         let v = npc_kf1::NpcKf1::spawn(source.parameters, &actor);
         world.spawn((actor, v)).id()
