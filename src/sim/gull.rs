@@ -73,6 +73,7 @@ const MOVE_DIVE: i16 = 0x14;
 const MOVE_FISH_CIRCLE: i16 = 0x15;
 const MOVE_FISH_HOVER: i16 = 0x16;
 const MOVE_EAT: i16 = 0x17;
+const MOVE_EAT_BITE: i16 = 0x18;
 const MOVE_TAKEOFF: i16 = 0x19;
 const MOVE_SING: i16 = 0x13;
 
@@ -80,6 +81,98 @@ const MOVE_SING: i16 = 0x13;
 const FISH_START: f32 = 50.0;
 const FISH_MAX: f32 = 10000.0;
 const FISH_STEP: f32 = 50.0;
+
+/// The `Kamome` archive's `bck` ids in its own order, and their frame counts
+/// read from the disc archive's `ANK1` blocks.
+const KA_WAIT1: u8 = 0;
+const KA_WAIT2: u8 = 1;
+const KA_WAIT3: u8 = 2;
+const KA_FLY1: u8 = 3;
+const KA_LAND1: u8 = 4;
+const KA_MOVE1: u8 = 5;
+const KA_EAT1: u8 = 6;
+const KA_SING1: u8 = 7;
+const KA_SING2: u8 = 8;
+
+fn bck_end(bck: u8) -> f32 {
+    match bck {
+        KA_WAIT1 => 60.0,
+        KA_WAIT2 => 34.0,
+        KA_WAIT3 => 60.0,
+        KA_FLY1 => 34.0,
+        KA_LAND1 => 45.0,
+        KA_MOVE1 => 12.0,
+        KA_EAT1 => 20.0,
+        KA_SING1 => 31.0,
+        KA_SING2 => 31.0,
+        _ => 60.0,
+    }
+}
+
+/// `mDoExt_McaMorf`'s frame control (`J3DFrameCtrl`): the small model the two
+/// seagull machines read through `getFrame()` and `isStop()`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Morph {
+    pub bck: u8,
+    pub frame: f32,
+    pub end: f32,
+    pub speed: f32,
+    /// `J3DFrameCtrl::EMode_LOOP`; `false` is `EMode_NONE`.
+    pub looping: bool,
+    pub stop: bool,
+}
+
+impl Morph {
+    fn new(bck: u8) -> Self {
+        Self {
+            bck,
+            frame: 0.0,
+            end: bck_end(bck),
+            speed: 1.0,
+            looping: true,
+            stop: false,
+        }
+    }
+
+    /// `anm_init`: `setAnm(bck, loopMode, morf, speed, ...)`.
+    fn init(&mut self, bck: u8, looping: bool, speed: f32) {
+        self.bck = bck;
+        self.end = bck_end(bck);
+        self.frame = 0.0;
+        self.speed = speed;
+        self.looping = looping;
+        self.stop = false;
+    }
+
+    /// `J3DFrameCtrl::update`.
+    fn play(&mut self) {
+        self.stop = false;
+        if self.speed == 0.0 {
+            return;
+        }
+        self.frame += self.speed;
+        if self.looping {
+            if self.frame >= self.end {
+                self.frame -= self.end;
+            }
+            if self.frame < 0.0 {
+                self.frame += self.end;
+            }
+        } else if self.frame >= self.end {
+            self.frame = self.end - 0.001;
+            self.speed = 0.0;
+            self.stop = true;
+        } else if self.frame < 0.0 {
+            self.frame = 0.0;
+            self.speed = 0.0;
+            self.stop = true;
+        }
+    }
+
+    fn frame(&self) -> i32 {
+        self.frame as i32
+    }
+}
 
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct Gull {
@@ -94,6 +187,9 @@ pub struct Gull {
     pub home: Vec3,
     pub global_timer: i32,
     pub anim_state: i8,
+    pub morph: Morph,
+    /// The fish the eat animation's ninth frame bites, dropped by `control`.
+    pub fish_to_delete: Option<Entity>,
     pub move_state: i16,
     pub target: Vec3,
     pub vel_fwd: f32,
@@ -147,6 +243,8 @@ impl Gull {
             home: actor.pos,
             global_timer: 0,
             anim_state: 0,
+            morph: Morph::new(KA_WAIT2),
+            fish_to_delete: None,
             move_state: MOVE_IDLE,
             target: actor.pos,
             vel_fwd: 0.0,
@@ -279,7 +377,7 @@ impl Gull {
     /// turn to the landing heading, settle on the ground or over the target.
     fn dive(&mut self, actor: &mut Actor, collision: Option<&Collision>) {
         actor.pos.y += actor.speed.y;
-        if self.timers[TIMER_DIVE] < 0x30 - 0xF {
+        if self.morph.frame() > 15 {
             actor.speed.y -= 0.8;
             add_calc_angle_s2(&mut actor.angle[1], self.land_yaw, 2, 1000);
         }
@@ -297,6 +395,12 @@ impl Gull {
     /// The take-off both machines share (`:626-651`, `:947-972`).
     fn takeoff(&mut self, actor: &mut Actor) {
         actor.speed.y = 0.0;
+        // `:626-641` / `:947-961`: the flap's first frames only slow it down.
+        if self.morph.frame() < 5 {
+            self.vel_fwd = 0.0;
+            self.vel_fwd_max = 1.0;
+            return;
+        }
         self.move_state = MOVE_IDLE;
         self.anim_state = 20;
         self.timers[TIMER_FISH] = self.rnd(100.0) as i16 + 100;
@@ -361,6 +465,40 @@ impl Gull {
         if points.is_empty() {
             return;
         }
+        // `mAnimState` (`:432-495`).
+        match self.anim_state {
+            0 => {
+                if actor.pos.y > self.target.y && self.morph.frame() == 9 {
+                    self.anim_state = 1;
+                    self.timers[TIMER_WAIT] = self.rnd(200.0) as i16 + 50;
+                    self.morph.init(KA_WAIT1, true, 1.0);
+                }
+            }
+            1 => {
+                if self.global_timer & 0x3F == 0 && self.rnd(1.0) < 0.5 {
+                    self.global_timer = self.rnd(10000.0) as i32;
+                    self.anim_state = 2;
+                    self.morph.init(KA_SING1, false, 1.0);
+                } else if actor.pos.y <= self.target.y {
+                    self.anim_state = 0;
+                    self.morph.init(KA_WAIT2, true, 1.0);
+                }
+            }
+            2 => {
+                if self.morph.stop {
+                    self.anim_state = 1;
+                    self.timers[TIMER_WAIT] = self.rnd(100.0) as i16 + 20;
+                    self.morph.init(KA_WAIT1, true, 1.0);
+                }
+            }
+            20 => {
+                if self.morph.stop {
+                    self.anim_state = 0;
+                    self.morph.init(KA_WAIT2, true, 1.0);
+                }
+            }
+            _ => {}
+        }
         let mut move_type = 0_i8;
         match self.move_state {
             MOVE_IDLE => {
@@ -412,7 +550,9 @@ impl Gull {
                         self.target = pos;
                         if arg3 == 2 {
                             self.move_state = MOVE_TAKEOFF;
+                            self.morph.init(KA_FLY1, false, 1.0);
                         } else {
+                            self.move_state = MOVE_EAT;
                             self.rot_vel = 2500.0;
                             self.rot_fade = 1.0;
                         }
@@ -423,9 +563,44 @@ impl Gull {
             }
             MOVE_SING => {
                 move_type = 1;
-                self.move_state = MOVE_FISH_HOVER;
+                if self.morph.stop {
+                    self.move_state = MOVE_FISH_HOVER;
+                }
                 self.vel_fwd = 0.0;
                 actor.speed_f = 0.0;
+            }
+            MOVE_EAT => {
+                move_type = 1;
+                let frame = self.morph.frame();
+                if (i32::from(HIO_M06)..=i32::from(HIO_M08)).contains(&frame) {
+                    self.vel_fwd = self.scale * 5.0;
+                    actor.speed_f = self.scale * 5.0;
+                } else {
+                    self.vel_fwd = 0.0;
+                    actor.speed_f = 0.0;
+                    let flat = Vec3::new(
+                        self.target.x - actor.pos.x,
+                        0.0,
+                        self.target.z - actor.pos.z,
+                    )
+                    .length();
+                    if flat < 50.0 {
+                        let arg3 = points
+                            .get(self.path_point.max(0) as usize)
+                            .map(|(_, arg3)| *arg3)
+                            .unwrap_or(0);
+                        if self.rnd(1.0) < 0.5 {
+                            self.move_state = MOVE_SING;
+                            self.morph.init(KA_SING2, false, 1.0);
+                        } else {
+                            self.move_state = MOVE_FISH_HOVER;
+                            if arg3 == 3 {
+                                self.morph.init(KA_WAIT3, true, 1.0);
+                                self.timers[TIMER_DIVE] = self.rnd(50.0) as i16 + 50;
+                            }
+                        }
+                    }
+                }
             }
             MOVE_TAKEOFF => {
                 move_type = 1;
@@ -500,6 +675,40 @@ impl Gull {
         fishes: &[(Entity, Vec3)],
         player: Option<Vec3>,
     ) {
+        // `mAnimState` (`:714-765`).
+        match self.anim_state {
+            0 => {
+                if self.timers[TIMER_WAIT] == 0 && self.morph.frame() == 9 {
+                    self.anim_state = 1;
+                    self.morph.init(KA_WAIT1, true, 1.0);
+                }
+            }
+            1 => {
+                if self.global_timer & 0x3F == 0 && self.rnd(1.0) < 0.5 {
+                    self.global_timer = self.rnd(10000.0) as i32;
+                    self.anim_state = 2;
+                    self.morph.init(KA_SING1, false, 1.0);
+                } else if self.timers[TIMER_WAIT] == 0 && actor.pos.y < self.target.y {
+                    self.anim_state = 0;
+                    self.timers[TIMER_WAIT] = self.rnd(60.0) as i16 + 20;
+                    self.morph.init(KA_WAIT2, true, 1.0);
+                }
+            }
+            2 => {
+                if self.morph.stop {
+                    self.anim_state = 1;
+                    self.morph.init(KA_WAIT1, true, 1.0);
+                }
+            }
+            20 => {
+                if self.morph.stop {
+                    self.anim_state = 0;
+                    self.timers[TIMER_WAIT] = self.rnd(60.0) as i16 + 20;
+                    self.morph.init(KA_WAIT2, true, 0.0);
+                }
+            }
+            _ => {}
+        }
         let mut move_type = 0_i8;
         match self.move_state {
             MOVE_IDLE => {
@@ -570,12 +779,47 @@ impl Gull {
             }
             MOVE_EAT => {
                 move_type = 1;
+                self.m2ab = 1;
+                let frame = self.morph.frame();
+                if (i32::from(HIO_M06)..=i32::from(HIO_M08)).contains(&frame) {
+                    self.vel_fwd = self.scale * 5.0;
+                    actor.speed_f = self.scale * 5.0;
+                    self.rot_vel = 4000.0;
+                    self.rot_fade = 1.0;
+                } else {
+                    self.vel_fwd = 0.0;
+                    actor.speed_f = 0.0;
+                    self.rot_vel = 0.0;
+                    let flat = Vec3::new(
+                        self.target.x - actor.pos.x,
+                        0.0,
+                        self.target.z - actor.pos.z,
+                    )
+                    .length();
+                    if flat < 85.0 {
+                        self.morph.init(KA_EAT1, false, 1.0);
+                        self.move_state = MOVE_EAT_BITE;
+                    }
+                }
+            }
+            MOVE_EAT_BITE => {
+                move_type = 1;
                 self.vel_fwd = 0.0;
                 actor.speed_f = 0.0;
-                // `:918-945`: the eat animation's end picks between the sing
-                // and the hover; with no animation the hover path is kept.
-                self.move_state = MOVE_FISH_CIRCLE;
-                self.timers[TIMER_DIVE] = self.rnd(20.0) as i16;
+                // `:918-923`: the ninth frame bites the fish.
+                if self.morph.frame() == 9 {
+                    self.fish_to_delete = self.fish.take();
+                }
+                if self.morph.stop {
+                    if self.rnd(1.0) < 0.2 {
+                        self.move_state = MOVE_SING;
+                        self.morph.init(KA_SING2, false, 1.0);
+                    } else {
+                        self.move_state = MOVE_FISH_CIRCLE;
+                        self.timers[TIMER_DIVE] = self.rnd(20.0) as i16;
+                        self.morph.init(KA_WAIT3, true, 1.0);
+                    }
+                }
             }
             MOVE_TAKEOFF => {
                 move_type = 1;
@@ -693,6 +937,10 @@ pub fn control(
             if *timer != 0 {
                 *timer -= 1;
             }
+        }
+        gull.morph.play();
+        if let Some(fish) = gull.fish_to_delete.take() {
+            let _ = commands.entity(fish).despawn();
         }
         if gull.kind == TYPE_HEISOU {
             // `heisou_control` (`:275-293`): in the ship, in daylight with
