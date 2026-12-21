@@ -57,6 +57,9 @@ const TYPE_KO: u8 = 7;
 
 /// HIO defaults (`:19-26`).
 pub const HIO_M0C: f32 = 400.0;
+/// `l_kamomeHIO.m06`/`m08` (`:20-21`), the eat animation's speed window.
+const HIO_M06: i16 = 1;
+const HIO_M08: i16 = 8;
 
 const TIMER_COUNT: usize = 6;
 const TIMER_WAIT: usize = 0;
