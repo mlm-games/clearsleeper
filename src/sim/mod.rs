@@ -437,6 +437,7 @@ pub mod tsubo;
 pub mod turu;
 pub mod usovmc;
 pub mod vdora;
+pub mod vds;
 pub mod vfan;
 pub mod vgnfd;
 pub mod vibration;
@@ -1570,6 +1571,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world.spawn((actor, seatag::Seatag::spawn())).id()
     } else if magma::is_magma(&source.name) {
         world.spawn((actor, magma::MagmaTag::spawn())).id()
+    } else if vds::is_vds(&source.name) {
+        world
+            .spawn((actor, vds::Vds::spawn(source.parameters)))
+            .id()
     } else if vyasi::is_vyasi(&source.name) {
         world
             .spawn((actor, vyasi::Vyasi::spawn(source.parameters)))
@@ -2496,6 +2501,7 @@ pub fn build(
                             sie_flag::control.in_set(WwSimSet::Execute),
                             ftree::control.in_set(WwSimSet::Execute),
                             beam::control.in_set(WwSimSet::Execute),
+                            vds::control.in_set(WwSimSet::Execute),
                             barrel::control.in_set(WwSimSet::Execute),
                             fallrock::control.in_set(WwSimSet::Execute),
                             windmill::control.in_set(WwSimSet::Execute),
