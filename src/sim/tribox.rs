@@ -206,9 +206,9 @@ impl Tribox {
         } else {
             self.push_pull = 1;
         }
-        let diff = angle
-            .wrapping_sub(-0x8000i16.wrapping_neg())
-            .wrapping_sub(self.home_angle_y);
+        // `(s16)(angle - 0x8000)`: `0x8000` as an `s16` is `i16::MIN`, so the
+        // subtraction wraps by that value.
+        let diff = angle.wrapping_sub(i16::MIN).wrapping_sub(self.home_angle_y);
         if (-0x2AAA..0x2AAA).contains(&diff) {
             self.face = 0;
         } else if diff >= 0x2AAA {
