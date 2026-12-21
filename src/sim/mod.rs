@@ -650,7 +650,7 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
             .spawn((actor, fire::spawn(source.parameters, world.resource())))
             .id()
     } else if source.name == gull::GULL_ACTOR {
-        let state = gull::spawn(source.parameters, &actor);
+        let state = gull::Gull::spawn(source.parameters, &actor);
         world.spawn((actor, state)).id()
     } else if source.name == cleared::CLEARED_ACTOR {
         world

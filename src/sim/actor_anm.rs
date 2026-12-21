@@ -909,7 +909,7 @@ publish_actor!(
     gull_bodies,
     super::gull::Gull,
     "Kamome",
-    |c: &super::gull::Gull| if c.flying { 0xF } else { 0x12 },
+    |c: &super::gull::Gull| if c.move_state == 0 { 0x12 } else { 0xF },
     |_c: &super::gull::Gull| 0.0,
     |_c: &super::gull::Gull| false,
     0xC,

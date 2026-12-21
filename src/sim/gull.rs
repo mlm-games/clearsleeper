@@ -316,7 +316,7 @@ impl Gull {
     }
 
     /// The landing start (`:558-567`, `:816-822`).
-    fn start_dive(&mut self, actor: &Actor) {
+    fn start_dive(&mut self, actor: &mut Actor) {
         self.move_state = MOVE_DIVE;
         self.anim_state = 10;
         actor.speed.y = 0.0;
