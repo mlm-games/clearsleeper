@@ -299,6 +299,7 @@ pub mod npc_tt;
 pub mod npc_uk;
 pub mod npc_ym1;
 pub mod npc_yw1;
+pub mod npc_zk1;
 pub mod nz;
 pub mod obj_akabe;
 pub mod obj_correct;
@@ -1178,6 +1179,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if knob00::is_knob00(&source.name) {
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
         world.spawn((actor, v)).id()
+    } else if npc_zk1::ZK1_ACTORS.contains(&source.name.as_str()) {
+        let npc = npc_zk1::NpcZk1::spawn(&actor);
+        world.spawn((actor, npc)).id()
     } else if npc_pm1::PM1_ACTORS.contains(&source.name.as_str()) {
         let npc = npc_pm1::NpcPm1::spawn(&actor);
         world.spawn((actor, npc)).id()
@@ -2809,6 +2813,7 @@ pub fn build(
                                 .chain(),
                             (
                                 npc_pm1::control,
+                                npc_zk1::control,
                                 npc_gk1::control,
                                 npc_kf1::control,
                                 npc_ym1::control,
