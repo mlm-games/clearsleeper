@@ -282,6 +282,7 @@ pub mod npc_gp1;
 pub mod npc_hi1;
 pub mod npc_ho;
 pub mod npc_jb1;
+pub mod npc_kf1;
 pub mod npc_kg1;
 pub mod npc_kg2;
 pub mod npc_km1;
@@ -1171,6 +1172,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
         world.spawn((actor, v)).id()
     } else if knob00::is_knob00(&source.name) {
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
+        world.spawn((actor, v)).id()
+    } else if npc_kf1::KF1_ACTORS.contains(&source.name.as_str()) {
+        let v = npc_kf1::NpcKf1::spawn(source.parameters, &actor);
         world.spawn((actor, v)).id()
     } else if npc_ym1::YM1_ACTORS.contains(&source.name.as_str()) {
         let v = npc_ym1::NpcYm1::spawn(&source.name, source.parameters, &actor);
@@ -2780,26 +2784,33 @@ pub fn build(
                         ritem::control.in_set(WwSimSet::Execute),
                         qtkhd::control.in_set(WwSimSet::Execute),
                         (
-                            touseki::control,
-                            pt::control,
-                            ss::control,
-                            oq::control,
-                            bl::control,
-                            nz::control,
-                            ph::control,
-                            pw::control,
-                            npc_kg2::control,
-                            npc_kg1::control,
-                            npc_kp1::control,
-                            npc_gk1::control,
-                            npc_ym1::control,
-                            npc_sarace::control,
-                            npc_yw1::control,
-                            mgboard::control,
-                            mswing::control,
-                            hjump::control,
-                            mkanoke::control,
-                            klft::control,
+                            (
+                                touseki::control,
+                                pt::control,
+                                ss::control,
+                                oq::control,
+                                bl::control,
+                                nz::control,
+                                ph::control,
+                                pw::control,
+                                npc_kg2::control,
+                                npc_kg1::control,
+                                npc_kp1::control,
+                            )
+                                .chain(),
+                            (
+                                npc_gk1::control,
+                                npc_kf1::control,
+                                npc_ym1::control,
+                                npc_sarace::control,
+                                npc_yw1::control,
+                                mgboard::control,
+                                mswing::control,
+                                hjump::control,
+                                mkanoke::control,
+                                klft::control,
+                            )
+                                .chain(),
                         )
                             .chain()
                             .in_set(WwSimSet::Execute),
