@@ -139,6 +139,8 @@ pub struct Tribox {
     pub event_index: Option<usize>,
     pub home_angle_y: i16,
     pub home_pos: Vec3,
+    /// The background slot was claimed.
+    pub claimed: bool,
 }
 
 impl Tribox {
@@ -173,6 +175,7 @@ impl Tribox {
             event_index: None,
             home_angle_y: actor.shape_angle[1],
             home_pos: actor.pos,
+            claimed: false,
         }
     }
 
@@ -299,7 +302,7 @@ pub fn control(
     collision: Option<Res<Collision>>,
     switches: Res<Switches>,
     mut shared: ResMut<TriboxShared>,
-    mut polys: ResMut<PushPulls>,
+    mut polys: Option<ResMut<PushPulls>>,
     list: Res<EventList>,
     mut active: ResMut<ActiveEvent>,
     mut blocks: Query<(Entity, &mut Actor, &mut Tribox), Without<Player>>,
@@ -332,8 +335,14 @@ pub fn control(
                 block.controll = shared.b_cont_cnt == 0;
                 shared.b_cont_cnt += 1;
             }
-            // `block_init` (`:150-178`) registers the background.
-            let _ = polys.claim(entity, None, true, false);
+        }
+        // `block_init` (`:150-178`) registers the background; the table is the
+        // movebox world's, which some rooms never build.
+        if !block.claimed
+            && let Some(polys) = polys.as_deref_mut()
+        {
+            polys.claim(entity, None, true, false);
+            block.claimed = true;
         }
         match block.state {
             STATE_BLOCK_BEFORE => {
