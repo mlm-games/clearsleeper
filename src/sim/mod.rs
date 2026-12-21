@@ -275,6 +275,7 @@ pub mod npc_ah;
 pub mod npc_aj1;
 pub mod npc_bj1;
 pub mod npc_bmcon1;
+pub mod npc_bms1;
 pub mod npc_bmsw;
 pub mod npc_btsw;
 pub mod npc_btsw2;
@@ -1195,6 +1196,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if knob00::is_knob00(&source.name) {
         let v = knob00::Knob00::spawn(source.parameters, actor.angle);
         world.spawn((actor, v)).id()
+    } else if npc_bms1::BMS1_ACTORS.contains(&source.name.as_str()) {
+        let npc = npc_bms1::NpcBms1::spawn(&actor);
+        world.spawn((actor, npc)).id()
     } else if npc_kk1::KK1_ACTORS.contains(&source.name.as_str()) {
         let npc = npc_kk1::NpcKk1::spawn(source.parameters, &actor);
         world.spawn((actor, npc)).id()
@@ -2867,6 +2871,7 @@ pub fn build(
                                 npc_bmcon1::control,
                                 npc_ob1::control,
                                 npc_kk1::control,
+                                npc_bms1::control,
                                 npc_gk1::control,
                                 npc_kf1::control,
                                 npc_ym1::control,

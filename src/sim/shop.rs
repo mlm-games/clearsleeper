@@ -98,10 +98,10 @@ const NO_STATUS: u8 = 0xFF;
 /// `ShopItems_c__BuyConditions` — `d_shop.h:19-26`.
 const BUY_MUST_OWN_ITEM: u8 = 0x01; // <- d_shop.h:20
 const BUY_MUST_NOT_OWN_ITEM: u8 = 0x02; // <- d_shop.h:21
-const BUY_MAXIMUM: u8 = 0x04; // <- d_shop.h:22
+pub(crate) const BUY_MAXIMUM: u8 = 0x04; // <- d_shop.h:22
 const BUY_ANY_BOTTLE: u8 = 0x08; // <- d_shop.h:23
 const BUY_EMPTY_BOTTLE: u8 = 0x10; // <- d_shop.h:24
-const BUY_RUPEES: u8 = 0x20; // <- d_shop.h:25
+pub(crate) const BUY_RUPEES: u8 = 0x20; // <- d_shop.h:25
 
 /// `ShopItems_c__ItemData::mMustOwnItemNo` / `mMustNotOwnItemNo` sentinel — `:36`.
 pub const NO_ITEM_ID: i32 = -1;
@@ -335,6 +335,35 @@ const SET5: [&Entry; SLOT_COUNT] = [&ARROW30, &BOMB30_BS, &RED_BOTTLE_BS];
 const SET_BS2: [&Entry; SLOT_COUNT] = [&EMPTYBOTTLE, &HEART, &MAP];
 /// `Item_set_data3[3]`, the `pDataSet[i + 3][0]` fallback — `:1431`, read at `:1474`.
 const SET3_FEEDBAG_OVERRIDE: &Entry = &FOOD_HYOI;
+
+// The bomb shop's own three rows (`d_shop.cpp:89-115`, `:239-261`,
+// `:510-522`): Bomb-Master Cannon sells bombs 10/20/30 from the two
+// `bmshop1`/`bmshop2` sets.
+const BOMB10_BM_DATA: ItemData = item_data(
+    ITEM_BOMB_10,
+    ITEM_BOMB_10,
+    ITEM_BOMB_BAG,
+    BUY_RUPEES | BUY_MAXIMUM,
+);
+const BOMB20_BM_DATA: ItemData = item_data(
+    ITEM_BOMB_20,
+    ITEM_BOMB_20,
+    ITEM_BOMB_BAG,
+    BUY_RUPEES | BUY_MAXIMUM,
+);
+const BOMB30_BM_DATA: ItemData = item_data(
+    ITEM_BOMB_30,
+    ITEM_BOMB_30,
+    ITEM_BOMB_BAG,
+    BUY_RUPEES | BUY_MAXIMUM,
+);
+const BOMB10_BM: Entry = set_data(&BOMB10_BM_DATA, 0x0000_2788, 0x0000_278B, 0, 10);
+const BOMB20_BM: Entry = set_data(&BOMB20_BM_DATA, 0x0000_2789, 0x0000_278C, 0, 20);
+const BOMB30_BM: Entry = set_data(&BOMB30_BM_DATA, 0x0000_278A, 0x0000_278D, 0, 30);
+
+/// `Item_set_data_bmshop1`/`bmshop2` (`:510-522`), the rows `daNpc_Bms1_c`
+/// sells from.
+pub const SET_BMSHOP: [&Entry; SLOT_COUNT] = [&BOMB10_BM, &BOMB20_BM, &BOMB30_BM];
 /// `dComIfGs_getItem(dInvSlot_BOW_e) != dItemNo_NONE_e` — `:1491`, `:1501`.
 fn has_bow(equipped: &Equipped) -> bool {
     equipped.item(SLOT_BOW) != ITEM_NONE
@@ -1529,7 +1558,7 @@ fn clamp_i32(value: i32, lo: i32, hi: i32) -> i32 {
 /// `dComIfGs_isGetItemBait` and `_empty_bottle` / `_red_bottle` read
 /// `dComIfGs_isGetBottleItem`; neither bitmap exists in the sim, so those arms
 /// are reported omitted and read `FALSE`.
-fn item_get_ok(item: u8) -> bool {
+pub(crate) fn item_get_ok(item: u8) -> bool {
     matches!(
         item,
         ITEM_BAIT_BAG // <- item_getcheck_func_esa_bag, d_item.cpp:2205-2207
@@ -1545,7 +1574,7 @@ fn item_get_ok(item: u8) -> bool {
 
 /// `dShop_BoughtErrorStatus` — `d_shop.cpp:1343-1407`, called with `param_2 == 0`
 /// (`:805`, `:877`), so it never charges and never grants.
-fn bought_error_status(
+pub(crate) fn bought_error_status(
     entry: &Entry,
     price: i16,
     rupees: u32,
