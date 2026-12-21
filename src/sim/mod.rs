@@ -120,6 +120,7 @@ pub mod flags;
 pub mod flame;
 pub mod floormaster;
 pub mod frame;
+pub mod ftree;
 pub mod ganon_form3;
 pub mod gaship;
 pub mod gaship2;
@@ -650,6 +651,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if source.name == fire::FIRE_ACTOR {
         world
             .spawn((actor, fire::spawn(source.parameters, world.resource())))
+            .id()
+    } else if ftree::is_ftree(&source.name) {
+        world
+            .spawn((actor, ftree::FTree::spawn(source.parameters, &actor)))
             .id()
     } else if source.name == gull::GULL_ACTOR {
         let state = gull::Gull::spawn(source.parameters, &actor);
@@ -2465,6 +2470,7 @@ pub fn build(
                             .chain(),
                         (
                             sie_flag::control.in_set(WwSimSet::Execute),
+                            ftree::control.in_set(WwSimSet::Execute),
                             barrel::control.in_set(WwSimSet::Execute),
                             fallrock::control.in_set(WwSimSet::Execute),
                             windmill::control.in_set(WwSimSet::Execute),

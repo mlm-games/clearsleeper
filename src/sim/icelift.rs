@@ -17,7 +17,7 @@ use super::movebox::{ExtraPlatforms, Platform};
 use super::path::StagePaths;
 use super::walk;
 
-pub const ICELIFT_ACTORS: [&str; 2] = ["Yllic", "Ylsic"];
+pub const ICELIFT_ACTORS: [&str; 3] = ["Yllic", "Ylsic", "Ylkic"];
 
 /// `daIlift_c::m_max_speed` (`d_a_icelift.cpp:30`).
 const MAX_SPEED: f32 = 4.0;
