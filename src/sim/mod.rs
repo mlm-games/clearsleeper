@@ -1581,7 +1581,8 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if magma::is_magma(&source.name) {
         world.spawn((actor, magma::MagmaTag::spawn())).id()
     } else if tapestry::is_tapestry(&source.name) {
-        world.spawn((actor, tapestry::Tapestry::spawn(&actor))).id()
+        let cloth = tapestry::Tapestry::spawn(&actor);
+        world.spawn((actor, cloth)).id()
     } else if vds::is_vds(&source.name) {
         world
             .spawn((actor, vds::Vds::spawn(source.parameters)))
