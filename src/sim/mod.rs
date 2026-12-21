@@ -437,6 +437,7 @@ pub mod tpota;
 pub mod transition;
 pub mod trap;
 pub mod trapdoor;
+pub mod tribox;
 pub mod tsubo;
 pub mod turu;
 pub mod usovmc;
@@ -1118,6 +1119,9 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
                 collision::MovingBg { tris },
             ))
             .id()
+    } else if tribox::is_tribox(&source.name) {
+        let block = tribox::Tribox::spawn(source.parameters, &actor);
+        world.spawn((actor, block)).id()
     } else if tag_kf1::TAG_KF1_ACTORS.contains(&source.name.as_str()) {
         world.spawn((actor, tag_kf1::TagKf1::spawn())).id()
     } else if tntrap::is_tntrap(&source.name) {
@@ -2117,6 +2121,7 @@ pub fn build(
 
     sim.world.insert_resource(magma::Magma::default());
     sim.world.insert_resource(flame::FlameTargets::default());
+    sim.world.insert_resource(tribox::TriboxShared::default());
     sim.world.insert_resource(balancelift::Balance::default());
     sim.world
         .insert_resource(npc_kg2::CanonGameResult::default());
@@ -2519,6 +2524,7 @@ pub fn build(
                             beam::control.in_set(WwSimSet::Execute),
                             vds::control.in_set(WwSimSet::Execute),
                             tapestry::control.in_set(WwSimSet::Execute),
+                            tribox::control.in_set(WwSimSet::Execute),
                             barrel::control.in_set(WwSimSet::Execute),
                             fallrock::control.in_set(WwSimSet::Execute),
                             windmill::control.in_set(WwSimSet::Execute),

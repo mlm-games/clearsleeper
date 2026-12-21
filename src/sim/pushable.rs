@@ -415,6 +415,17 @@ pub struct Call<'w, 's> {
     pub equipped: Res<'w, Equipped>,
     /// `m_chk_element[bg_index].m_actor_ptr`, which the dispatch hands the label to.
     pub actors: Query<'w, 's, &'static mut Movebox>,
+    /// Actors that take the label themselves without a `Movebox` body: the
+    /// Hyrule Castle triangle blocks, whose own `push_pullCB`
+    /// (`d_a_obj_tribox.cpp:342-377`) drives a puzzle instead of moving a box.
+    pub blocks: Query<
+        'w,
+        's,
+        (
+            &'static super::actor::Actor,
+            &'static mut super::tribox::Tribox,
+        ),
+    >,
 }
 
 impl Call<'_, '_> {
@@ -430,13 +441,23 @@ impl Call<'_, '_> {
         label: u32,
     ) -> Option<Answer> {
         let actor = polys.push_pull_actor(poly)?;
-        let mut box_ = self.actors.get_mut(actor).ok()?;
-        box_.pp_call_back(angle, label);
-        Some(Answer {
-            actor,
-            pos: box_.pos,
-            shape_yaw: box_.shape_angle[1],
-        })
+        if let Ok(mut box_) = self.actors.get_mut(actor) {
+            box_.pp_call_back(angle, label);
+            return Some(Answer {
+                actor,
+                pos: box_.pos,
+                shape_yaw: box_.shape_angle[1],
+            });
+        }
+        if let Ok((place, mut block)) = self.blocks.get_mut(actor) {
+            block.push_pull(angle, label);
+            return Some(Answer {
+                actor,
+                pos: place.pos,
+                shape_yaw: place.shape_angle[1],
+            });
+        }
+        None
     }
 
     /// `checkPowerGloveEquip`, `player_main.h:1874`, which reads the C-button item the player
