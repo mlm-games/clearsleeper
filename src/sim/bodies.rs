@@ -227,6 +227,7 @@ pub const CITATIONS: &[(&str, &str)] = &[
     ("Bk", "bk.cpp:5114,5145,5176,5206,5236"),
     ("Blift", "balancelift.cpp:45-73,294-297"),
     ("Bm1", "npc_bm1.cpp:4006"),
+    ("Bmdfoot", "bmdfoot.cpp:754-782"),
     ("Bmdhand", "bmdhand.cpp:760"),
     ("Bmsw", "npc_bmsw.cpp:53"),
     ("Boko", "daBoko_c sph_src 883, at_cps_src 911"),
@@ -247,6 +248,7 @@ pub const CITATIONS: &[(&str, &str)] = &[
     ("Eskban", "obj_eskban.cpp:19,48,77"),
     ("Fganon", "fganon.cpp:2788,2818,2847,2876"),
     ("Fgmahou", "fgmahou.cpp:343,371"),
+    ("FTree", "obj_ftree.cpp:69-90,351-360"),
     ("Figure", "obj_figure.cpp:63"),
     ("Fire", "fire.cpp:11,40,69"),
     ("Gtaki", "obj_gtaki.cpp:12"),
@@ -258,6 +260,8 @@ pub const CITATIONS: &[(&str, &str)] = &[
     ("Hr", "npc_hr.cpp:1233"),
     ("Hys", "hys.cpp:23"),
     ("Itnak", "obj_Itnak.cpp:23-51,165-185"),
+    ("Kamome", "kamome.cpp:1446-1473,1530-1533"),
+    ("Kamome2", "kamome2.cpp:292-316,341-343"),
     ("Kantera", "kantera.cpp:349"),
     ("Kita", "kita.cpp:391"),
     ("Km1", "npc_km1.cpp:671"),
@@ -672,6 +676,21 @@ const TABLE: &[(&str, &[Volume])] = &[
             set(0x00, 0x00, 0, 0x03, 0xFFFFFFBF, 0x75),
             gobj(0x00, 0x04, 0x00, 0x00),
             None,
+        )],
+    ),
+    (
+        "Bmdfoot",
+        &[sph(
+            [0.0, 0.0, 0.0],
+            40.0,
+            set(0x05, 0x800, 1, 0x03, 0xFF1DFEBF, 0x15),
+            gobj(0x01, 0x03, 0x00, 0x00),
+            Some(AtMeta {
+                at_type: AtkType(0x800),
+                at_se: 0,
+                at_spl: 0,
+                at_atp: 1,
+            }),
         )],
     ),
     (
@@ -1265,6 +1284,17 @@ const TABLE: &[(&str, &[Volume])] = &[
         ],
     ),
     (
+        "FTree",
+        &[cyl(
+            [0.0, 0.0, 0.0],
+            61.0,
+            96.0,
+            set(0x00, 0x00, 0, 0x0F, 0xFF1DFEFF, 0x79),
+            gobj(0x00, 0x03, 0x00, 0x00),
+            None,
+        )],
+    ),
+    (
         "Figure",
         &[cyl(
             [0.0, 0.0, 0.0],
@@ -1427,6 +1457,31 @@ const TABLE: &[(&str, &[Volume])] = &[
                 None,
             ),
         ],
+    ),
+    (
+        "Kamome",
+        &[sph(
+            [0.0, 0.0, 0.0],
+            40.0,
+            set(0x03, 0x00, 0, 0x00, 0x00, 0x75),
+            gobj(0x00, 0x00, 0x00, 0x00),
+            None,
+        )],
+    ),
+    (
+        "Kamome2",
+        &[sph(
+            [0.0, 0.0, 0.0],
+            40.0,
+            set(0x03, 0x02, 1, 0x00, 0x00, 0x00),
+            gobj(0x00, 0x00, 0x00, 0x00),
+            Some(AtMeta {
+                at_type: AtkType(0x02),
+                at_se: 0,
+                at_spl: 0,
+                at_atp: 1,
+            }),
+        )],
     ),
     (
         "Kantera",

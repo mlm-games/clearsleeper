@@ -1,3 +1,8 @@
+//! `kamome2_class` (`tww/src/d/actor/d_a_kamome2.cpp`): the controllable
+//! seagull. The `"Kamome2"` row in [`super::bodies`] carries its create-time
+//! sphere (`daKamome2_Create` `:341-343`, `at_sph_src` `:292-316`); no entry in
+//! [`KAMOME2_ACTORS`] spawns the actor yet.
+
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use glam::{Vec2, Vec3};

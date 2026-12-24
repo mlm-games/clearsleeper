@@ -11,7 +11,9 @@
 //!
 //! Dropped, each needing a system the port lacks: the models and all
 //! animations, the particles, the enemy ice/fire wrappers, the CcD cylinder
-//! (hits come through `HitPoints`), the `Kantera` lantern child, the big-Poe
+//! (`body_co_cyl_src` `:2593-2620`, whose Tg type is rewritten per state
+//! `:933`, `:1669` so it has no static row; hits come through `HitPoints`),
+//! the `Kantera` lantern child, the big-Poe
 //! merge with `BPW`, the attack and demo actions (`action_kougeki`,
 //! `action_demo`, `action_torituku`, `action_big_demo`) and the path walk's
 //! details beyond the point index.

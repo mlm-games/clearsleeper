@@ -24,6 +24,12 @@
 //! instead of carrying its own end frame; that is the one approximation left in
 //! this machine.
 //!
+//! The `"FTree"` row in [`super::bodies`] carries the small tree's cylinder
+//! (`set_collision` `:354-360`, radius 61 height 96). The grown tree's cylinder
+//! is scaled at runtime (`132.0 * mScaleMul`, `950.0 * mScaleMul` `:361-365`)
+//! and cannot be expressed by the name-keyed static row; that is the one
+//! documented collider exception here.
+//!
 //! Dropped, each needing a system the port lacks: the two models, their
 //! skeletal and tev-color animations, the joint callbacks and the shadows; the
 //! Hyoi-pear XY events (`XyEvent_*` `:202-283`), the give-item channel not

@@ -19,10 +19,15 @@
 //! targeted fish survives the dive; the dive's `frame > 0xf` gravity gate
 //! (`:831-834`) uses the dive timer instead.
 //!
+//! The `"Kamome"` row in [`super::bodies`] carries the type-4 sphere
+//! (`daKamome_Create` `:1530-1533`, `co_sph_src` `:1446-1473`). The reference
+//! registers it only when `mType == 4`; the name-keyed row gives the same
+//! sphere to every gull, which is the documented type-dependent exception.
+//!
 //! Dropped, each needing a system the port lacks: the model, the morph player
 //! and the joint callback; the shadow and `dSnap_RegistFig`; every sound and the
-//! `BAS` sound table; the collision sphere on type 4 (`:1496-1499`); the
-//! wall-hit flag (`mAcch.ChkWallHit`, `:884`); and the HIO.
+//! `BAS` sound table; the wall-hit flag (`mAcch.ChkWallHit`, `:884`); and the
+//! HIO.
 
 use bevy_ecs::prelude::*;
 use glam::Vec3;
