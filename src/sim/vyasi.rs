@@ -10,9 +10,13 @@
 //! `:547-557`).
 //!
 //! Dropped, each needing a system the port lacks: the model with its skeletal
-//! animation and the joint callback that would read these arrays; the three
-//! collision bodies; the hit sound and debris effect; and
-//! `fopAcM_rollPlayerCrash`, the player roll only the collision pass makes.
+//! animation and the joint callback that would read these arrays; the five
+//! capsule and eight sphere joint bodies (`set_collision` `:148-180`), which are
+//! repositioned every frame from the model's joint positions `m0400` that the
+//! port does not track (the trunk cylinder, radius `79.0` height `250.0` at
+//! `:143-146`, is registered through `super::bodies`); the hit sound and debris
+//! effect; and `fopAcM_rollPlayerCrash`, the player roll only the collision
+//! pass makes.
 
 use bevy_ecs::prelude::*;
 use glam::{Quat, Vec3};

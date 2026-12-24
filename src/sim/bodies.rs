@@ -242,6 +242,7 @@ pub const CITATIONS: &[(&str, &str)] = &[
     ("Doguu", "obj_doguu.cpp:15"),
     ("Ds1", "npc_ds1.cpp:10"),
     ("Ebomzo", "obj_ebomzo.cpp:22"),
+    ("Ekskz", "obj_ekskz.cpp:17-51"),
     ("Ep", "ep.cpp:579,607"),
     ("Eskban", "obj_eskban.cpp:19,48,77"),
     ("Fganon", "fganon.cpp:2788,2818,2847,2876"),
@@ -256,6 +257,7 @@ pub const CITATIONS: &[(&str, &str)] = &[
     ("Ho", "npc_ho.cpp:552"),
     ("Hr", "npc_hr.cpp:1233"),
     ("Hys", "hys.cpp:23"),
+    ("Itnak", "obj_Itnak.cpp:23-51,165-185"),
     ("Kantera", "kantera.cpp:349"),
     ("Kita", "kita.cpp:391"),
     ("Km1", "npc_km1.cpp:671"),
@@ -287,6 +289,7 @@ pub const CITATIONS: &[(&str, &str)] = &[
     ("Vtil3", "obj_vtil.cpp:30-56"),
     ("Vtil4", "obj_vtil.cpp:30-56"),
     ("Vtil5", "obj_vtil.cpp:30-56"),
+    ("Vyasi", "obj_vyasi.cpp:30-53,143-146"),
     ("Yfire00", "obj_flame.cpp:24-45"),
     ("Ylesr00", "beam.cpp:20-79"),
     ("Yswdr00", "obj_firewall.cpp:16-19"),
@@ -1135,6 +1138,17 @@ const TABLE: &[(&str, &[Volume])] = &[
         )],
     ),
     (
+        "Ekskz",
+        &[cyl(
+            [0.0, 0.0, 0.0],
+            100.0,
+            300.0,
+            set(0x00, 0x00, 0, 0x09, 0x10000, 0x00),
+            gobj(0x00, 0x00, 0x00, 0x00),
+            None,
+        )],
+    ),
+    (
         "Ep",
         &[
             sph(
@@ -1384,6 +1398,35 @@ const TABLE: &[(&str, &[Volume])] = &[
             gobj(0x00, 0x04, 0x00, 0x00),
             None,
         )],
+    ),
+    (
+        "Itnak",
+        &[
+            cyl(
+                [0.0, 0.0, 0.0],
+                68.0,
+                230.0,
+                set(0x00, 0x00, 0, 0x0F, 0xFF1DFEFF, 0x79),
+                gobj(0x00, 0x03, 0x00, 0x00),
+                None,
+            ),
+            cyl(
+                [41.0, 44.0, 84.0],
+                62.0,
+                121.0,
+                set(0x00, 0x00, 0, 0x0F, 0xFF1DFEFF, 0x79),
+                gobj(0x00, 0x03, 0x00, 0x00),
+                None,
+            ),
+            cyl(
+                [-88.0, 83.0, 86.0],
+                47.0,
+                205.0,
+                set(0x00, 0x00, 0, 0x0F, 0xFF1DFEFF, 0x79),
+                gobj(0x00, 0x03, 0x00, 0x00),
+                None,
+            ),
+        ],
     ),
     (
         "Kantera",
@@ -1804,6 +1847,17 @@ const TABLE: &[(&str, &[Volume])] = &[
             52.0,
             160.0,
             set(0x00, 0x00, 0, 0x09, 0xFF1DFEFF, 0x79),
+            gobj(0x00, 0x03, 0x00, 0x00),
+            None,
+        )],
+    ),
+    (
+        "Vyasi",
+        &[cyl(
+            [0.0, 0.0, 0.0],
+            79.0,
+            250.0,
+            set(0x00, 0x00, 0, 0x0F, 0xFF1DFEFF, 0x79),
             gobj(0x00, 0x03, 0x00, 0x00),
             None,
         )],
