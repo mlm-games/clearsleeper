@@ -1,3 +1,12 @@
+//! `daObjShmrgrd_c` (`tww/src/d/actor/d_a_obj_shmrgrd.cpp`): the hammerable stone guard.
+//!
+//! The `"Shmrgrd"` row in [`super::bodies`] carries its three at-origin cylinders:
+//! the co body (`M_cyl_src_co` `:45-73`, r 79 h 112.5), the spike attack body
+//! (`M_cyl_src_at` `:74-102`, r 80 h 260) and the Tg body (`M_cyl_src_tg`
+//! `:103-131`, r 50 h 112.5). The fourth, `M_cyl_src_gap_co` (`:132-160`), sits
+//! at the midpoint between this guard and its partner (`set_gap_co` `:350-362`),
+//! not on either actor, so it is the documented exception with no row.
+
 use bevy_ecs::prelude::*;
 use glam::Vec3;
 

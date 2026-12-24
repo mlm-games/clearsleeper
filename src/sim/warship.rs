@@ -1,3 +1,11 @@
+//! `daOship_c` (`tww/src/d/actor/d_a_oship.cpp`): the pirate ship.
+//!
+//! The ship's body is a five-cylinder array placed every frame along its yaw
+//! (`setCollision` `:406-439`: offsets `:408-411`, radii `:413-416`, heights
+//! `:418-421`), each built from `m_cyl_src` (`:20-48`, r 75 h 115). Those
+//! per-slot positions and sizes cannot be expressed by the name-keyed bodies
+//! row, so `"Oship"` has none; that is the documented exception.
+
 use bevy_ecs::prelude::*;
 use glam::Vec3;
 
