@@ -4,7 +4,7 @@ use glam::Vec3;
 use super::actor::Actor;
 use super::bodies::{self, AtMeta, Volume};
 use super::combat::Combat;
-use super::contact::{AT_SPRM_SET, AT_SPRM_VS_PLAYER, ObjSet, TG_SPRM_GRP_ALL, TG_SPRM_SET};
+use super::contact::{AT_SPRM_SET, ObjSet, TG_SPRM_GRP_ALL, TG_SPRM_SET};
 use super::contact_hit::{AtObj, TgObj};
 use super::contact_run::{ContactBodies, ContactObj};
 use super::damage_resolve::Attacker;
@@ -14,6 +14,9 @@ use super::health::Health;
 use super::magic_armor::MagicArmor;
 use super::player::Player;
 use super::shape::Shape;
+
+/// `cCcD_AtSPrm_VsPlayer_e` (`include/SSystem/SComponent/c_cc_d.h:23`).
+const AT_SPRM_VS_PLAYER: u32 = 0x04;
 
 /// `d_a_player_main.cpp:5153` sets `mDamageWaitTimer = m_HIO->mDam.m.field_0x2` on a landed
 /// blow; `d_a_player_HIO_data.inc:214` gives that field 20.
