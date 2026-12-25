@@ -1,6 +1,7 @@
 pub mod acorn_leaf;
 pub mod actor;
 pub mod actor_anm;
+pub mod actor_damage;
 pub mod adnno;
 pub mod agb;
 pub mod agbsw0;
@@ -2051,6 +2052,8 @@ pub fn build(
         .insert_resource(magic_armor::MagicArmor::default());
     sim.world.insert_resource(part_btk::PartBtk::default());
     sim.world.insert_resource(guard::Guard::default());
+    sim.world
+        .insert_resource(actor_damage::DamageWait::default());
     sim.world.insert_resource(deku_leaf::Fan::default());
     sim.world.insert_resource(spin::Spin::default());
     sim.world.insert_resource(vibration::Vibration::default());
@@ -3099,6 +3102,7 @@ pub fn build(
                         .in_set(WwSimSet::Execute)
                         .before(contact_run::run),),
                     contact_run::run.in_set(WwSimSet::Execute),
+                    actor_damage::control.in_set(WwSimSet::Execute),
                     frame::advance.in_set(WwSimSet::After),
                 )
                     .chain(),
