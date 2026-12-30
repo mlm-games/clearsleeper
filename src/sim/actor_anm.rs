@@ -1210,6 +1210,10 @@ fn scenery_model(name: &str) -> Option<(&'static str, i32)> {
         "Vtil1" | "Vtil2" | "Vtil3" | "Vtil4" | "Vtil5" => ("Vtil", -1),
         "WindTag" | "Ybgaf00" => ("Yaflw00", 0x5), // dRes_ID_YAFLW00_BCK_YAFLW00_e (tww/.../res/Object/Yaflw00.h)
         "LTag0" | "LTag1" | "LTagR0" => ("Mspot", -1),
+        // `d_a_waterfall.cpp:53`: `dRes_INDEX_WFALL_BDL_YSWTR00_e` (0xB, `Wfall.h`), the
+        // actor's own water gush; the gate and minamo bodies have separate matrices and are
+        // documented as dropped in `waterfall.rs`.
+        "Yswtr00" => ("Wfall", -1),
         _ => return None,
     };
     Some(found)

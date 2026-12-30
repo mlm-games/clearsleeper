@@ -469,6 +469,7 @@ pub mod warpmj;
 pub mod warpt;
 pub mod warship;
 pub mod water;
+pub mod waterfall;
 pub mod wbird;
 pub mod weather;
 pub mod weight;
@@ -1104,6 +1105,13 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if tagetc::is_tagetc(&source.name) {
         world
             .spawn((actor, tagetc::TagEtc::spawn(source.parameters)))
+            .id()
+    } else if waterfall::is_waterfall(&source.name) {
+        world
+            .spawn((
+                actor,
+                waterfall::Waterfall::spawn(source.parameters, &actor),
+            ))
             .id()
     } else if warpmj::is_warpmj(&source.name) {
         world
@@ -3172,6 +3180,7 @@ pub fn build(
                 tagetc::control.in_set(WwSimSet::Execute),
                 warpgn::control.in_set(WwSimSet::Execute),
                 warpmj::control.in_set(WwSimSet::Execute),
+                waterfall::control.in_set(WwSimSet::Execute),
                 canon2::control.in_set(WwSimSet::Execute),
                 ep::control.in_set(WwSimSet::Execute),
             )
