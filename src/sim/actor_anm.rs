@@ -1276,6 +1276,31 @@ pub fn scenery_bodies(
     }
 }
 
+/// The Ganon warp portal body, shared by `Warpmj` and `Warpgn`: both load
+/// `dRes_INDEX_GMJWP_BDL_GMJWP00_e` (0x9) and `dRes_INDEX_GMJWP_BCK_GMJWP01_e` (0x6)
+/// from `Gmjwp.arc` (`d_a_warpmj.cpp:34,38`, `d_a_warpgn.cpp:64,96`;
+/// `tww/assets/GZLE01/res/Object/Gmjwp.h`). `setEndAnm` (`d_a_warpmj.cpp:219-222`)
+/// parks the BCK on `getEndFrame()`, which `Warpmj::end_frame` carries from the
+/// archive's `ANK1` `mFrameMax`; `Warpgn` has no end-frame field yet and so uses
+/// the bind pose, a documented boundary rather than a guessed frame.
+pub fn gmjwp_bodies(
+    entities: Query<(Entity, &super::actor::Actor, Option<&super::warpmj::Warpmj>)>,
+    mut anms: ResMut<ActorAnms>,
+) {
+    for (entity, actor, portal) in &entities {
+        if actor.name != super::warpmj::WARPMJ_ACTOR && actor.name != super::warpgn::WARPGN_ACTOR {
+            continue;
+        }
+        anms.0.push(ActorAnm {
+            entity,
+            archive: super::warpmj::ARCHIVE,
+            bck: super::warpmj::BCK as i32,
+            frame: portal.map_or(0.0, |portal| portal.end_frame),
+            looping: false,
+        });
+    }
+}
+
 /// Treasure chests pick their body from the chest shape and their animation from the open
 /// action (`tww/src/d/actor/d_a_tbox.cpp:35-90`).
 pub fn chest_bodies(entities: Query<(Entity, &super::tbox::Tbox)>, mut anms: ResMut<ActorAnms>) {

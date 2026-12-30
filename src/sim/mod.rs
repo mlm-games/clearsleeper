@@ -465,6 +465,7 @@ pub mod warpf;
 pub mod warpfo;
 pub mod warpgn;
 pub mod warphr;
+pub mod warpmj;
 pub mod warpt;
 pub mod warship;
 pub mod water;
@@ -525,6 +526,12 @@ pub(crate) fn create_ok(world: &World, source: &crate::dzs::StageActor) -> bool 
             &stage,
         )
     {
+        return false;
+    }
+    // `daWarpmj_c::_create` (`d_a_warpmj.cpp:77`): `if
+    // (!dComIfGs_isEventBit(dSv_event_flag_c::UNK_3D02)) return cPhs_ERROR_e;`
+    // RULE 11c passes 0x3D02 (`d_save_event_flag.inc:471`) straight to `StoryBits::test`.
+    if warpmj::is_warpmj(&source.name) && !stories.test(warpmj::EVENT_BIT_APPEARED) {
         return false;
     }
     true
@@ -1097,6 +1104,10 @@ pub(crate) fn spawn_actor(world: &mut World, source: &crate::dzs::StageActor) ->
     } else if tagetc::is_tagetc(&source.name) {
         world
             .spawn((actor, tagetc::TagEtc::spawn(source.parameters)))
+            .id()
+    } else if warpmj::is_warpmj(&source.name) {
+        world
+            .spawn((actor, warpmj::Warpmj::spawn(source.parameters)))
             .id()
     } else if warpgn::is_warpgn(&source.name) {
         world
@@ -2799,6 +2810,7 @@ pub fn build(
                             actor_anm::doguu_bodies.in_set(WwSimSet::Execute),
                             actor_anm::homen_bodies.in_set(WwSimSet::Execute),
                             actor_anm::scenery_bodies.in_set(WwSimSet::Execute),
+                            actor_anm::gmjwp_bodies.in_set(WwSimSet::Execute),
                             actor_anm::knob_bodies.in_set(WwSimSet::Execute),
                             actor_anm::ikada_bodies.in_set(WwSimSet::Execute),
                             actor_anm::chest_bodies.in_set(WwSimSet::Execute),
@@ -3159,6 +3171,7 @@ pub fn build(
                 sbox::control.in_set(WwSimSet::Execute),
                 tagetc::control.in_set(WwSimSet::Execute),
                 warpgn::control.in_set(WwSimSet::Execute),
+                warpmj::control.in_set(WwSimSet::Execute),
                 canon2::control.in_set(WwSimSet::Execute),
                 ep::control.in_set(WwSimSet::Execute),
             )

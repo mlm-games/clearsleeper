@@ -443,6 +443,15 @@ pub fn load_actor_model(archive_name: &str) -> Option<crate::j3d::bdl::RoomMesh>
     actor_model_entry(archive_name, None)
 }
 
+/// A BCK's `ANK1` `mFrameMax`, which `mDoExt_bckAnm::getEndFrame` returns
+/// (`m_Do/m_Do_ext.h:349`; `crate::j3d::bck::Morph::frame_max` at `src/j3d/bck.rs:385`).
+/// The archive's own frame count rather than a guessed constant: `setEndAnm`
+/// (`d_a_warpmj.cpp:219-222`) parks the BCK on it.
+pub fn actor_bck_frame_count(archive_name: &str, id: u16) -> Option<u16> {
+    let anms = AnmArchive::open(&format!("{OBJECT_ROOT}/{archive_name}.arc")).ok()?;
+    anms.frame_count(AnmRef::Id(id), AnmKind::Bck)
+}
+
 /// [`load_actor_model`] for an archive whose body entry is known.
 pub fn load_actor_model_entry(
     archive_name: &str,
@@ -827,6 +836,15 @@ pub const ACTOR_ARCHIVES: &[(&str, &str, u16, i32, i32)] = &[
     ("VyatM_4", "files/res/Object/VyatM.arc", 0x4, 0x0, 0x0),
     ("key_01_4", "files/res/Object/key_01.arc", 0x4, 0x0, 0x0),
     ("tele_00_4", "files/res/Object/tele_00.arc", 0x4, 0x0, 0x0),
+    // The Ganon warp portal (`d_a_warpmj.cpp:17`, `:34`, `:38`; `d_a_warpgn.cpp:13`, `:64`,
+    // `:96`) and the waterfall gate's three bodies (`d_a_waterfall.cpp:25`, `:53`, `:65`,
+    // `:72`). Resource ids from `tww/assets/GZLE01/res/Object/Gmjwp.h` and `Wfall.h`; the two
+    // warp actors and the gate's water/gate/minamo meshes share one archive but carry distinct
+    // `dRes_ID_*` values.
+    ("Gmjwp", "files/res/Object/Gmjwp.arc", 0x9, 0x6, 0x6),
+    ("Wfall", "files/res/Object/Wfall.arc", 0xB, 0x0, 0x0),
+    ("WfallGate", "files/res/Object/Wfall.arc", 0x7, 0x0, 0x0),
+    ("WfallMinamo", "files/res/Object/Wfall.arc", 0xA, 0x0, 0x0),
 ];
 
 /// All data-driven actor bodies, keyed by archive name.
